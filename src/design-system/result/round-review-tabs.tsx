@@ -1,0 +1,84 @@
+import { View, type StyleProp, type ViewStyle } from 'react-native'
+import { PressableScale } from '../primitives/pressable-scale'
+import { Text } from '../primitives/text'
+import { useTheme } from '../theme/theme-provider'
+import { tokens } from '../tokens.generated'
+import { t, useT } from '@/lib/i18n'
+
+export type ReviewAnswer = 'correct' | 'wrong' | 'none'
+
+const LABELS = (): Record<ReviewAnswer, string> => ({ correct: t('ds.correctLower'), wrong: t('ds.wrongLower'), none: t('ds.noAnswer') })
+
+export interface ReviewRoundTab {
+  me: ReviewAnswer
+  opponent: ReviewAnswer
+  /** Points gagnés sur la manche. */
+  points: number
+}
+
+export interface RoundReviewTabsProps {
+  rounds: readonly ReviewRoundTab[]
+  value: number
+  onChange?: (index: number) => void
+  /** Pseudonymes, lus par les lecteurs d'écran (jamais « toi »). */
+  me: string
+  opponent: string
+  /** Écran court (iPhone Duo plié, 2026-11-14) : sans les points de la manche, gardés pour les lecteurs d'écran. */
+  compact?: boolean
+  style?: StyleProp<ViewStyle>
+}
+
+/** Sélecteur de manche de la revue : mon résultat à gauche, celui de l'adversaire à droite. */
+export function RoundReviewTabs({ rounds, value, onChange, me, opponent, compact = false, style }: RoundReviewTabsProps) {
+  const t = useT()
+  const { colors, radius } = useTheme()
+  const dot = (answer: ReviewAnswer) => (answer === 'correct' ? colors.correct : answer === 'wrong' ? colors.wrong : colors.raised)
+  return (
+    <View accessibilityLabel={t('ds.rounds')} style={[{ flexDirection: 'row', gap: tokens.space[2] }, style]}>
+      {rounds.map((round, index) => {
+        const current = index === value
+        return (
+          <PressableScale
+            key={index}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: current }}
+            accessibilityLabel={`Question ${index + 1} : ${me}, ${LABELS()[round.me]} ; ${opponent}, ${LABELS()[round.opponent]} ; ${round.points} points`}
+            onPress={() => onChange?.(index)}
+            style={{
+              flex: 1,
+              minWidth: 0,
+              alignItems: 'center',
+              gap: tokens.space[2],
+              paddingVertical: tokens.space[3],
+              paddingHorizontal: tokens.space[1],
+              borderRadius: radius.md,
+              // Filet constant : l'anneau de l'onglet courant se pose par-dessus, le contenu ne bouge pas.
+              borderWidth: 1,
+              borderColor: current ? colors.accent : colors.border,
+              backgroundColor: current ? colors.warm : 'transparent',
+            }}
+          >
+            {current && (
+              <View
+                pointerEvents="none"
+                style={{ position: 'absolute', top: -1, right: -1, bottom: -1, left: -1, borderRadius: radius.md, borderWidth: 2, borderColor: colors.accent }}
+              />
+            )}
+            <Text variant="caption" weight="600" color="muted">
+              Q{index + 1}
+            </Text>
+            <View style={{ flexDirection: 'row', gap: tokens.space[2] }}>
+              <View style={{ width: 8, height: 8, borderRadius: 2, backgroundColor: dot(round.me) }} />
+              <View style={{ width: 8, height: 8, borderRadius: 2, backgroundColor: dot(round.opponent) }} />
+            </View>
+            {!compact && (
+              <Text variant="caption" weight="600" mono>
+                {round.points}
+              </Text>
+            )}
+          </PressableScale>
+        )
+      })}
+    </View>
+  )
+}
