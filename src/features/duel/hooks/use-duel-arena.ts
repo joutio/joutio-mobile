@@ -148,7 +148,7 @@ export function useDuelArena({ gameId, game, now, serverNow, userId, language, r
       { round: round + 1, choice, clientElapsedMs },
       {
         // Refus ou tentatives épuisées : la sélection est levée (le joueur peut retenter tant que la manche est
-        // ouverte) et l'historique dit si la réponse a tout de même été enregistrée.
+        // ouverte) et la partie relue dit si la réponse a tout de même été enregistrée.
         onError: () => {
           setPending((current) => (current?.round === round ? null : current))
           refresh()

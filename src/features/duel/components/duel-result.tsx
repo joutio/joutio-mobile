@@ -146,7 +146,7 @@ function DuelResultContent({ gameId, game, topic, topicId, category, celebrate =
   const language = useLanguage()
   const myName = me.data?.pseudonym ?? t('common.me')
   const cancelled = game.status === 'CANCELED'
-  const result = useGameResult(cancelled ? undefined : gameId)
+  const result = useGameResult(cancelled ? undefined : gameId, useSessionUserId())
   const data = result.data
   const titles = useMyTitles()
   const wear = useWearTitle()

@@ -32,10 +32,9 @@ import { tierOf } from '@/shared/utils/tier'
 import { countryFlag, countryName } from '@joutio/client/core/geo'
 import {
   Arena,
-  Game,
   isBonusRound,
   useAbandonGame,
-  useGameStream,
+  useGame,
   MAX_SCORE,
   ROUNDS,
   VS_DURATION_MS,
@@ -102,9 +101,9 @@ function DuelScreenContent() {
   const screenTop = useScreenTopInset()
   const me = useMe(useSessionUserId())
   const userId = me.data?.userId ?? ''
-  const stream = useGameStream(gameId)
+  const stream = useGame(gameId)
   const now = useServerNow()
-  const game = stream.state
+  const game = stream.data ?? null
   // Lu ici, avec les autres hooks : jamais après les retours anticipés (chargement, résultat) ci-dessous.
   const answerDetails = useDeviceSettings((state) => state.answerDetails)
   // Avatars : le mien, et celui de l'adversaire lu sur son profil (le flux de la partie ne porte pas ses options).
@@ -120,12 +119,12 @@ function DuelScreenContent() {
   usePrefetchQuestionImages(game?.questionImageUrls ?? [])
   const arena = useDuelArena({
     gameId,
-    game: game ?? Game.empty(gameId),
+    game: game ?? ({ gameId, rounds: {} } as GameState),
     now,
     serverNow: () => now,
     userId,
     language: me.data?.language ?? 'fr',
-    refresh: stream.resync,
+    refresh: () => void stream.refetch(),
   })
   const scene = arena.scene
   // Fin de partie : la scène décide (`sceneAt`). `GAME_ENDED` arrive avec la clôture de la dernière manche, dont la
@@ -134,12 +133,12 @@ function DuelScreenContent() {
   // Le résultat n'est plus immersif : toasts et proposition de revanche y sont de nouveau affichés.
   useToastSuppression(!finished)
 
-  // Rattrapage : une transition serveur attendue tarde, ou l'écho de ma réponse : on rejoue l'historique.
+  // Rattrapage : une transition serveur attendue tarde, ou l'écho de ma réponse : la partie est relue.
   const overdue = 'overdue' in scene && scene.overdue
-  const { resync } = stream
+  const { refetch } = stream
   useEffect(() => {
-    if (overdue || arena.pendingEchoOverdue) resync()
-  }, [overdue, arena.pendingEchoOverdue, resync])
+    if (overdue || arena.pendingEchoOverdue) void refetch()
+  }, [overdue, arena.pendingEchoOverdue, refetch])
 
   // Haptiques de la séquence (`specs/components/duel.md`).
   const lastScene = useRef<string>('')
@@ -197,7 +196,7 @@ function DuelScreenContent() {
   const opponentTier = opponentProgression ? tierOf(opponentProgression.rating) : undefined
   const countryLabel = (code?: string | null) => (code ? `${countryFlag(code)} ${countryName(code, currentLanguage())}` : undefined)
 
-  if (!game || !stream.status?.loaded) {
+  if (!game) {
     return (
       <ForceDark>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg }}>
