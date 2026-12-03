@@ -10,9 +10,6 @@ import {
   useCreateRoom,
   useEnqueueMatchmaking,
   useJoinRefusal,
-  useMatchmakingStream,
-  useRoom as useRoomView,
-  useRoomStream,
   type JoinRefusal,
 } from '@joutio/client/rooms'
 import { toast } from '@/design-system'
@@ -166,16 +163,6 @@ export function useChallengePlayer() {
 }
 
 /* ───────────────────────── Temps réel ───────────────────────── */
-
-/** Salle : vue REST (sujet, adversaire) et salle repliée de ses événements (REST à l'ouverture, puis STOMP). */
-export function useRoom(roomId: string) {
-  const view = useRoomView(roomId)
-  const stream = useRoomStream(roomId)
-  return { view, room: stream.state, status: stream.status }
-}
-
-/** Ticket d'appariement, replié de ses événements. */
-export const useTicket = (ticketId: string) => useMatchmakingStream(ticketId)
 
 /** Abonnement sans message : seul le serveur en déduit quelque chose (canal de présence). */
 const silent = () => undefined

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useCreateChallenge, useRoomStream } from '@joutio/client/rooms'
+import { useCreateChallenge, useRoom } from '@joutio/client/rooms'
 import { toast } from '@/design-system'
 import { useSecondsUntil } from '@/features/play/lib/countdown'
 import { router } from '@/shared/navigation/router'
@@ -24,9 +24,8 @@ export function useRematchRequest({
   const create = useCreateChallenge()
   const [roomId, setRoomId] = useState<string>()
   const [refused, setRefused] = useState(false)
-  const stream = useRoomStream(roomId)
-  // Tant que l'historique n'a pas livré `ROOM_CREATED`, la salle repliée n'a pas d'origine : son statut ne dit rien.
-  const room = stream.status?.loaded && stream.state?.origin ? stream.state : null
+  // `null` tant que matchmaking n'a pas projeté la salle : son statut ne dit encore rien.
+  const room = useRoom(roomId).data ?? null
   const status = room?.status
   const seconds = useSecondsUntil(status === 'INVITED' ? room?.expiresAt : null)
 

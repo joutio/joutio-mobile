@@ -35,15 +35,17 @@ import {
   PREPARATION_STEPS,
   preparationComplete,
   preparationStep,
-  Room,
+  reminderState,
+  roomFailureKind,
   useCancelRooms,
   useRemindRoom,
+  useRoom,
   waitingStatusLabel,
   type JoinRefusal,
   type RoomFailureKind,
 } from '@joutio/client/rooms'
 import { useTopic } from '@joutio/client/topics'
-import { RoomPresenceChannel, useRoom, useRoomPresence } from '../hooks/use-play'
+import { RoomPresenceChannel, useRoomPresence } from '../hooks/use-play'
 import { userAvatar } from '@/shared/utils/avatar'
 import { useMyAvatar } from '@/features/avatar/lib/avatar-preview'
 import { countdownOf, useServerNow } from '../lib/countdown'
@@ -106,21 +108,24 @@ export function RoomScreen() {
   const me = useMe(useSessionUserId())
   const myAvatar = useMyAvatar()
   const userId = me.data?.userId ?? ''
-  const { view, room, status } = useRoom(roomId)
+  const view = useRoom(roomId)
+  const room = view.data ?? null
   const presence = useRoomPresence(roomId)
+  // Salle disparue : le canal de présence la réessaie 5 s avant de la refuser (une salle neuve se projette d'abord).
+  const missing = presence.refusal === 'GONE'
   const wizz = useRemindRoom()
-  const cancellation = useCancelRooms(userId || undefined)
+  const cancellation = useCancelRooms()
   const now = useServerNow()
   const focused = useIsFocused()
 
-  const topicResource = useTopic(view.data?.topicId ?? params.topicId).data
+  const topicResource = useTopic(room?.topicId ?? params.topicId).data
   const topic = topicResource ? topicName(topicResource.names) : (params.topicName ?? '')
   const category = topicResource?.category ?? params.category
-  const topicId = view.data?.topicId ?? params.topicId
-  const gameId = room?.gameId ?? view.data?.gameId ?? null
-  const roomStatus = room?.status ?? view.data?.status ?? 'WAITING_PLAYERS'
-  const vsBot = room?.vsBot ?? view.data?.vsBot ?? false
-  const isInitiator = (room?.initiatorId ?? view.data?.initiatorId) === userId
+  const topicId = room?.topicId ?? params.topicId
+  const gameId = room?.gameId ?? null
+  const roomStatus = room?.status ?? 'WAITING_PLAYERS'
+  const vsBot = room?.vsBot ?? false
+  const isInitiator = room?.initiatorId === userId
   // Salle nominative : l'adversaire est connu dès la création (défi, appariement) ; partagée : il arrive par le lien.
   const nominative = Boolean(room?.opponentId)
   const shared = !vsBot && !nominative
@@ -133,9 +138,9 @@ export function RoomScreen() {
   const opponentName = vsBot ? t('topic.bot') : fetched.data?.pseudonym
   const myPresent = room ? (isInitiator ? room.initiatorPresent : room.participantPresent) : false
   const opponentPresent = vsBot ? true : room ? (isInitiator ? room.participantPresent : room.initiatorPresent) : false
-  const countdown = waiting ? countdownOf(room?.expiresAt ?? view.data?.expiresAt ?? null, now) : null
+  const countdown = waiting ? countdownOf(room?.expiresAt ?? null, now) : null
   // Relance de l'adversaire absent : la cadence vient du flux de la salle (`ROOM_REMINDED`).
-  const wizzInfo = room ? room.reminderState(userId || null, now) : { available: false, cooldownEndsAt: null }
+  const wizzInfo = room ? reminderState(room, userId || null, now) : { available: false, cooldownEndsAt: null }
   const wizzSeconds = wizzInfo.cooldownEndsAt ? Math.max(0, Math.ceil((wizzInfo.cooldownEndsAt - now) / 1000)) : 0
   const wizzVisible = nominative && waiting && (wizzInfo.available || wizz.isPending || wizzSeconds > 0)
 
@@ -163,21 +168,21 @@ export function RoomScreen() {
       },
     )
   useEffect(() => {
-    if (params.fromPush === '1' && (roomStatus in TERMINAL() || status?.notFound)) {
+    if (params.fromPush === '1' && (roomStatus in TERMINAL() || missing)) {
       toast.info(t('mobile.room.unavailable'))
       router.replace('/challenges')
     }
-  }, [params.fromPush, roomStatus, status?.notFound])
+  }, [params.fromPush, roomStatus, missing])
   const close = () => router.back()
   // Avant tout `return` : l'écran terminal (salon fermé, expiré) ne doit pas sauter de hook (2026-11-14).
   const shareLink = useShare()
 
-  if (roomStatus in TERMINAL() || status?.notFound) {
+  if (roomStatus in TERMINAL() || missing) {
     const copy =
-      status?.notFound && !(roomStatus in TERMINAL())
+      missing && !(roomStatus in TERMINAL())
         ? { title: t('room.notFoundTitle'), description: t('room.notFoundText') }
         : roomStatus === 'FAILED'
-          ? { title: TERMINAL().FAILED.title, description: FAILURE_DESCRIPTION()[Room.failureKind(room?.failureReason)] }
+          ? { title: TERMINAL().FAILED.title, description: FAILURE_DESCRIPTION()[roomFailureKind(room?.failureReason)] }
           : TERMINAL()[roomStatus as keyof ReturnType<typeof TERMINAL>]
     return (
       <Screen header={<MobileTopBar variant="inline" back={t('topic.back')} title={t('room.title')} onBack={close} />} scroll={false}>

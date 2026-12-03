@@ -1,5 +1,6 @@
 import { countryName } from '@joutio/client/core/geo'
-import { useCancelMatchmaking, useCancelRooms, useCreateBotRoom, useEnqueueMatchmaking } from '@joutio/client/rooms'
+import { usePlayerProfile } from '@joutio/client/profile'
+import { useCancelMatchmaking, useCancelRooms, useCreateBotRoom, useEnqueueMatchmaking, useMatchmaking } from '@joutio/client/rooms'
 import { useLocalSearchParams } from 'expo-router'
 import { router } from '@/shared/navigation/router'
 import { useEffect, useRef, useState } from 'react'
@@ -25,13 +26,12 @@ import {
   TopBannerFrame,
   useScreenTopInset,
 } from '@/design-system'
-import { useSessionUserId } from '@/features/auth'
 import { usePlayerIdentity } from '@/features/me'
 import { PlayerPickerSheet } from '@/features/topic/components/duel-sheet'
 import { formatNumber } from '@/features/topic/lib/format'
 import { readServerNow, useServerClock } from '@/lib/realtime/server-clock'
 import { tierOf } from '@/shared/utils/tier'
-import { botRoomError, useAutoTrain, useBotDifficulty, useTicket, useTicketPresence, type PlayTopic } from '../hooks/use-play'
+import { botRoomError, useAutoTrain, useBotDifficulty, useTicketPresence, type PlayTopic } from '../hooks/use-play'
 import { userAvatar } from '@/shared/utils/avatar'
 import { currentLanguage, tierKey, useT } from '@/lib/i18n'
 
@@ -101,17 +101,17 @@ function MatchmakingScreenContent() {
   const { colors, radius } = useTheme()
   const insets = useSafeAreaInsets()
   const { width, height } = useWindowDimensions()
-  const ticket = useTicket(params.ticketId)
-  const status = ticket.state?.status ?? 'SEARCHING'
-  const seconds = useSecondsLeft(ticket.state?.deadlineAt ?? null)
+  const ticket = useMatchmaking(params.ticketId).data
+  const status = ticket?.status ?? 'SEARCHING'
+  const seconds = useSecondsLeft(ticket?.deadlineAt ?? null)
   const autoTrain = useAutoTrain()
   const difficulty = useBotDifficulty((state) => state.difficulty)
   const [pickerOpen, setPickerOpen] = useState(false)
 
-  const roomId = ticket.state?.roomId ?? null
-  // La notification MATCHED porte l'adversaire enrichi.
-  const opponent = ticket.state?.opponent
-  const opponentRating = opponent?.rating ?? null
+  const roomId = ticket?.roomId ?? null
+  // Adversaire trouvé : sa fiche (pseudonyme, avatar, Elo, pays, Premium).
+  const opponent = usePlayerProfile(ticket?.opponentId ?? undefined, identity.myId ?? undefined).data ?? null
+  const opponentRating = opponent?.progression?.rating ?? null
   const opponentTier = opponentRating !== null ? tierOf(opponentRating) : undefined
   const opponentMeta = [
     opponentTier ? t(tierKey(opponentTier)) : undefined,
@@ -129,7 +129,7 @@ function MatchmakingScreenContent() {
     },
     [],
   )
-  const cancelRooms = useCancelRooms(useSessionUserId())
+  const cancelRooms = useCancelRooms()
   const cancelTicket = useCancelMatchmaking()
   const toRoom = (id: string) => {
     // Écran quitté entre-temps (« Annuler l'entraînement ») : la salle créée trop tard est fermée.
@@ -160,9 +160,9 @@ function MatchmakingScreenContent() {
 
   // Adversaire trouvé : 1,2 s sur sa carte, puis la salle prépare le duel.
   useEffect(() => {
-    if (status !== 'MATCHED' || !roomId) return
+    if (status !== 'COMPLETED' || !roomId) return
     haptic('light')
-    const timer = setTimeout(() => toRoom(roomId), ticket.state?.vsBot ? 0 : FOUND_MS)
+    const timer = setTimeout(() => toRoom(roomId), ticket?.vsBot ? 0 : FOUND_MS)
     return () => clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, roomId])
@@ -186,7 +186,7 @@ function MatchmakingScreenContent() {
   useTicketPresence(params.ticketId, status === 'SEARCHING')
 
   const bottom = { position: 'absolute' as const, left: tokens.space[5], right: tokens.space[5], bottom: insets.bottom + tokens.space[5] }
-  const found = status === 'MATCHED'
+  const found = status === 'COMPLETED'
 
   return (
     <TopBannerFrame style={{ backgroundColor: colors.bg }}>

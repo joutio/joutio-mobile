@@ -131,9 +131,9 @@ modules/          modules Expo locaux (bottom-load)   patches/  patch-package (r
 - **Défis** : un défi est une salle `INVITED`. Onglet sur `useDefis` (Salons rangés par `origin`), chaque ligne
   composant l'adversaire (`useProfile(opponentIdOf(room, me))`) et le sujet (`useTopic`) ; pastille `useDefisBadge` ; Accepter = `useAcceptInvitation` puis la salle (même `roomId`) ; Refuser, Tout refuser, Annuler =
   `useDeclineInvitations`, `useCancelRooms` ; Relancer = `useRemindRoom`. Revanche : `useRematchRequest`
-  (`useCreateChallenge` + `useRoomStream`, échéance du serveur) ; reçue : `IncomingRematch` (`useIncomingRematch`).
+  (`useCreateChallenge` + `useRoom`, échéance du serveur) ; reçue : `IncomingRematch` (`useIncomingRematch`).
 - **Salon** : canal de présence `RoomPresenceChannel` (clé `attempt`) ; refus d'entrée `useJoinRefusal` ; relance de
-  l'absent sur `Room.reminderState` et `useRemindRoom`. La bande « Partie en cours » lit `useActiveGames` ;
+  l'absent sur `reminderState(room, …)` et `useRemindRoom`. La bande « Partie en cours » lit `useActiveGames` ;
   `ActiveGamesWatch` monte le flux de chaque partie en cours pour qu'une partie finie hors de son écran en sorte.
 - **Lien partagé** : `pendingJoin` garde `/join/{roomId}` pendant la connexion et l'onboarding, vidé à l'usage ou quand
   le salon a disparu ; le premier thème ne crée pas son salon tant qu'un lien attend.

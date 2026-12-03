@@ -28,7 +28,7 @@ export function IncomingRematch() {
   const seconds = useSecondsUntil(request?.expiresAt)
   const pathname = usePathname()
   const accept = useAcceptInvitation()
-  const decline = useDeclineInvitations(me)
+  const decline = useDeclineInvitations()
   const opponent = usePlayerRef(request ? opponentIdOf(request, me) : null).data
   const topicResource = useTopic(request?.topicId).data
 
