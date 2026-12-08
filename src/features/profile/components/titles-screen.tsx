@@ -88,14 +88,14 @@ export function TitlesScreen() {
   const [sort, setSort] = useState<Sort>('RECENT')
   const [pages, setPages] = useState(1)
   const [filtersOpen, setFiltersOpen] = useState(false)
-  const all = titles.data?.titles ?? []
-  const groups = useMemo(() => groupsOf(all, tier, query, sort), [all, tier, query, sort])
+  const all = titles.data?.titles
+  const groups = useMemo(() => groupsOf(all ?? [], tier, query, sort), [all, tier, query, sort])
   const count = groups.reduce((sum, group) => sum + group.titles.length, 0)
   const shown = groups.slice(0, pages * PAGE_SIZE)
   const source = clientSource(pages, setPages, shown.length < groups.length)
   const { refreshing, refresh } = useGuardedRefresh(() => titles.refetch())
   const filtered = tier !== undefined || sort !== 'RECENT'
-  const hasTitles = all.length > 0
+  const hasTitles = (all?.length ?? 0) > 0
   const change = (next: () => void) => {
     next()
     setPages(1)

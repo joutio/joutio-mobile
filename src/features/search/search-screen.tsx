@@ -27,7 +27,8 @@ import {
 import { usePlayerIdentity } from '@/features/me'
 import { openTopic } from '@/features/topic'
 import { useOnline } from '@/shared/hooks/use-online'
-import type { SuggestionView } from '@joutio/client/search'
+import { usePlayerRef } from '@joutio/client/profile'
+import { useTopic } from '@joutio/client/topics'
 import { avatarSvg } from '@/shared/utils/avatar'
 import { topicName } from '@/shared/utils/topic-name'
 import { useRecentSearches, useSuggestions } from './use-search'
@@ -37,6 +38,50 @@ export type SearchStack = 'home' | 'social'
 
 const PLAYER_PATH = { home: '/home/player/[id]', social: '/social/player/[id]' } as const
 
+/** Un sujet trouvé, composé depuis sa ressource `topic` ; rien s'il a disparu. */
+function TopicResult({ topicId, stack, last, onOpen }: { topicId: string; stack: SearchStack; last: boolean; onOpen: (label: string) => void }) {
+  const topic = useTopic(topicId).data
+  if (topic === undefined) return <Skeleton shape="row" />
+  if (topic === null) return null
+  const name = topicName(topic.names)
+  return (
+    <TopicRow
+      title={name}
+      official={topic.official}
+      category={toCategoryCode(topic.category ?? undefined)}
+      pictogram={topic.pictogramUrl ?? undefined}
+      image={topic.imageUrl ?? undefined}
+      onPress={() => {
+        onOpen(name)
+        openTopic(stack, { topicId, names: topic.names, bannerUrl: topic.bannerUrl ?? null, imageUrl: topic.imageUrl ?? null, category: topic.category })
+      }}
+      last={last}
+    />
+  )
+}
+
+/** Un joueur trouvé, composé depuis `profile` et `user-status`. */
+function PlayerResult({ userId, stack, last, onOpen }: { userId: string; stack: SearchStack; last: boolean; onOpen: (label: string) => void }) {
+  const t = useT()
+  const identity = usePlayerIdentity()
+  const player = usePlayerRef(userId).data
+  if (!player) return <Skeleton shape="row" />
+  return (
+    <PlayerRow
+      name={player.pseudonym}
+      premium={identity.premium(player, userId)}
+      sub={player.suspended ? t('onboarding.ended.suspendedTitle') : undefined}
+      src={avatarSvg(player.avatarOptions, userId) ?? undefined}
+      chevron
+      onPress={() => {
+        onOpen(player.pseudonym)
+        router.push({ pathname: PLAYER_PATH[stack], params: { id: userId } })
+      }}
+      last={last}
+    />
+  )
+}
+
 /**
  * Recherche globale (`recherche.md`, 2026-11-07) : un champ (focus à l'ouverture), les recherches récentes tant qu'il
  * est vide, puis les sujets et les joueurs (`GET /api/suggestions`). Un résultat entre dans les récentes et ouvre sa
@@ -44,7 +89,6 @@ const PLAYER_PATH = { home: '/home/player/[id]', social: '/social/player/[id]' }
  */
 export function SearchScreen({ stack }: { stack: SearchStack }) {
   const t = useT()
-  const identity = usePlayerIdentity()
   // Fin de liste au-dessus de la tab bar native iOS (`useTabBarInset`).
   const tabInset = useTabBarInset()
   const { colors } = useTheme()
@@ -54,20 +98,8 @@ export function SearchScreen({ stack }: { stack: SearchStack }) {
   const [query, setQuery] = useState(q ?? '')
   const results = useSuggestions(query)
   const { recents, remember, clear } = useRecentSearches()
-  const items = results.data ?? []
-  const topics = items.filter((item) => item.type === 'TOPIC')
-  const players = items.filter((item) => item.type === 'PLAYER')
-
-  const openItem = (item: SuggestionView) => {
-    if (item.type === 'TOPIC') {
-      const names = item.names ?? { fr: item.label }
-      remember(topicName(names))
-      openTopic(stack, { topicId: item.id, names, bannerUrl: null, imageUrl: item.imageUrl, category: item.category })
-    } else {
-      remember(item.label)
-      router.push({ pathname: PLAYER_PATH[stack], params: { id: item.id } })
-    }
-  }
+  const topics = results.data?.topicIds ?? []
+  const players = results.data?.playerIds ?? []
 
   const content = () => {
     if (!online) return <EmptyState icon={WifiSlashIcon} title={t('search.offline')} description={t('search.offlineText')} />
@@ -119,7 +151,7 @@ export function SearchScreen({ stack }: { stack: SearchStack }) {
           }
         />
       )
-    if (items.length === 0)
+    if (topics.length === 0 && players.length === 0)
       return <EmptyState icon={MagnifyingGlassIcon} title={t('search.noResult', { query: query.trim() })} description={t('search.noResultText')} />
     return (
       <>
@@ -127,18 +159,8 @@ export function SearchScreen({ stack }: { stack: SearchStack }) {
           <View style={{ gap: tokens.space[3] }}>
             <SectionHeader title={t('nav.topics')} />
             <ListGroup surface="surface">
-              {topics.map((item, index) => (
-                <TopicRow
-                  key={item.id}
-                  title={item.names ? topicName(item.names) : item.label}
-                  official={item.official ?? false}
-                  category={toCategoryCode(item.category ?? undefined)}
-                  pictogram={item.pictogramUrl ?? undefined}
-                  image={item.imageUrl ?? undefined}
-                  sub={item.subtitle ?? undefined}
-                  onPress={() => openItem(item)}
-                  last={index === topics.length - 1}
-                />
+              {topics.map((topicId, index) => (
+                <TopicResult key={topicId} topicId={topicId} stack={stack} onOpen={remember} last={index === topics.length - 1} />
               ))}
             </ListGroup>
           </View>
@@ -147,17 +169,8 @@ export function SearchScreen({ stack }: { stack: SearchStack }) {
           <View style={{ gap: tokens.space[3] }}>
             <SectionHeader title={t('board.scope')} />
             <ListGroup surface="surface">
-              {players.map((item, index) => (
-                <PlayerRow
-                  key={item.id}
-                  name={item.label}
-                  premium={identity.premium(item, item.id)}
-                  sub={item.suspended ? t('onboarding.ended.suspendedTitle') : (item.subtitle ?? undefined)}
-                  src={avatarSvg(item.avatarOptions, item.id) ?? undefined}
-                  chevron
-                  onPress={() => openItem(item)}
-                  last={index === players.length - 1}
-                />
+              {players.map((userId, index) => (
+                <PlayerResult key={userId} userId={userId} stack={stack} onOpen={remember} last={index === players.length - 1} />
               ))}
             </ListGroup>
           </View>

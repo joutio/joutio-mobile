@@ -15,6 +15,7 @@ import {
   Screen,
   SectionHeader,
   ShieldCheckIcon,
+  Skeleton,
   showDialog,
   Text,
   tokens,
@@ -25,9 +26,29 @@ import { usePlayerIdentity } from '@/features/me'
 import { useSuggestions } from '@/features/search/use-search'
 import { useCreationLimits, useMyTopic, useTeam, useTeamChange } from '../hooks/use-authoring'
 import type { TeamMember } from '@joutio/client/authoring'
+import { usePlayerRef, type UserRefView } from '@joutio/client/profile'
 import { topicName } from '@/shared/utils/topic-name'
 import { avatarSvg } from '@/shared/utils/avatar'
 import { useT } from '@/lib/i18n'
+
+/** Un joueur trouvé, composé depuis `profile` et `user-status` ; un compte suspendu n'est pas proposé. */
+function CandidateRow({ userId, last, disabled, onPick }: { userId: string; last: boolean; disabled: boolean; onPick: (player: UserRefView) => void }) {
+  const identity = usePlayerIdentity()
+  const player = usePlayerRef(userId).data
+  if (!player) return <Skeleton shape="row" />
+  if (player.suspended) return null
+  return (
+    <PlayerRow
+      name={player.pseudonym}
+      premium={identity.premium(player, userId)}
+      chevron
+      last={last}
+      disabled={disabled}
+      src={avatarSvg(player.avatarOptions, userId) ?? undefined}
+      onPress={() => onPick(player)}
+    />
+  )
+}
 
 export function TeamScreen() {
   const t = useT()
@@ -43,7 +64,7 @@ export function TeamScreen() {
   const suggestions = useSuggestions(query)
   const permissions = workshop.permissions
   const name = workshop.topic ? topicName(workshop.topic.names) : t('pending.topic')
-  const candidates = (suggestions.data ?? []).filter((p) => p.type === 'PLAYER' && !p.suspended && !team.data?.some((m) => m.userId === p.id))
+  const candidates = (suggestions.data?.playerIds ?? []).filter((userId) => !team.data?.some((m) => m.userId === userId))
   const remove = (member: TeamMember) =>
     showDialog({
       title: t('workshop.removeTitle', { name: member.pseudonym }),
@@ -116,21 +137,18 @@ export function TeamScreen() {
             {suggestions.isError && <Text>{t('mobile.authoring.searchFailed')}</Text>}
             {candidates.length > 0 && (
               <ListGroup>
-                {candidates.map((player, index) => (
-                  <PlayerRow
-                    key={player.id}
-                    name={player.label}
-                    premium={identity.premium(player, player.id)}
-                    chevron
+                {candidates.map((userId, index) => (
+                  <CandidateRow
+                    key={userId}
+                    userId={userId}
                     last={index === candidates.length - 1}
                     disabled={change.isPending}
-                    src={avatarSvg(player.avatarOptions, player.id) ?? undefined}
-                    onPress={() => {
+                    onPick={(player) =>
                       change.mutate(
-                        { member: { userId: player.id, pseudonym: player.label, avatarOptions: player.avatarOptions, role: 'WRITER', premium: false } },
+                        { member: { userId, pseudonym: player.pseudonym, avatarOptions: player.avatarOptions, role: 'WRITER', premium: false } },
                         { onSuccess: () => setAdding(false) },
                       )
-                    }}
+                    }
                   />
                 ))}
               </ListGroup>

@@ -5,7 +5,7 @@ import { countryFlag, countryName } from '@joutio/client/core/geo'
 import type { ApiError } from '@joutio/client/core/types'
 import { useNavigation, usePreventRemove } from 'expo-router'
 import { router } from '@/shared/navigation/router'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Controller, useForm, useFormState, useWatch } from 'react-hook-form'
 import { View } from 'react-native'
 import { z } from 'zod'
@@ -52,15 +52,22 @@ export function EditProfileScreen() {
   const navigation = useNavigation()
   const me = useMe(useSessionUserId()).data
   const avatar = useMyAvatar()
-  const initial = { pseudonym: me?.pseudonym ?? '', bio: me?.bio ?? '', country: me?.country ?? null, bannerUrl: me?.bannerUrl ?? null }
+  const initial = useMemo(
+    () => ({ pseudonym: me?.pseudonym ?? '', bio: me?.bio ?? '', country: me?.country ?? null, bannerUrl: me?.bannerUrl ?? null }),
+    [me?.pseudonym, me?.bio, me?.country, me?.bannerUrl],
+  )
   const form = useForm({ resolver: zodResolver(schema), mode: 'onChange', defaultValues: initial })
   // Lu à chaque rendu, avant tout court-circuit : react-hook-form ne suit `isValid` qu'une fois lu.
   const { isValid } = useFormState({ control: form.control })
   // Profil arrivé après l'ouverture : le brouillon part des valeurs enregistrées.
   const loaded = me !== undefined
+  const seeded = useRef(false)
   useEffect(() => {
-    if (loaded) form.reset(initial)
-  }, [loaded]) // une seule fois, à l'arrivée du profil
+    // Une seule fois, à l'arrivée du profil : un profil poussé ensuite n'écrase pas le brouillon.
+    if (!loaded || seeded.current) return
+    seeded.current = true
+    form.reset(initial)
+  }, [loaded, form, initial])
   const [pseudonym, bio, country, bannerUrl] = useWatch({ control: form.control, name: ['pseudonym', 'bio', 'country', 'bannerUrl'] })
   const draft = { pseudonym, bio, country, bannerUrl }
   const setCountry = (value: string | null) => form.setValue('country', value, { shouldValidate: true })

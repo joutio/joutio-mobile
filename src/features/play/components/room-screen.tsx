@@ -172,7 +172,7 @@ export function RoomScreen() {
       toast.info(t('mobile.room.unavailable'))
       router.replace('/challenges')
     }
-  }, [params.fromPush, roomStatus, missing])
+  }, [params.fromPush, roomStatus, missing, t])
   const close = () => router.back()
   // Avant tout `return` : l'écran terminal (salon fermé, expiré) ne doit pas sauter de hook (2026-11-14).
   const shareLink = useShare()
