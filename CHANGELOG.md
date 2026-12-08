@@ -1,3 +1,13 @@
+## [0.4.0](https://github.com/joutio/joutio-mobile/compare/v0.3.0...v0.4.0) (2026-12-08)
+
+### ⚠ BREAKING CHANGES
+
+* **search:** compose the search results from their resources
+
+### Bug Fixes
+
+* **search:** compose the search results from their resources ([998c577](https://github.com/joutio/joutio-mobile/commit/998c57726637a1d01750da5090fba7be9fe54335))
+
 ## [0.3.0](https://github.com/joutio/joutio-mobile/compare/v0.2.0...v0.3.0) (2026-12-08)
 
 ### ⚠ BREAKING CHANGES
