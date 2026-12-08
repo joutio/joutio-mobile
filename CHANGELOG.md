@@ -1,3 +1,9 @@
+## [0.4.1](https://github.com/joutio/joutio-mobile/compare/v0.4.0...v0.4.1) (2026-12-08)
+
+### Bug Fixes
+
+* **data:** keep the player's lists live with useLiveSession ([f0eb19f](https://github.com/joutio/joutio-mobile/commit/f0eb19f4ea368737460ecb60984959536ad8cec1))
+
 ## [0.4.0](https://github.com/joutio/joutio-mobile/compare/v0.3.0...v0.4.0) (2026-12-08)
 
 ### ⚠ BREAKING CHANGES
