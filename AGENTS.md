@@ -128,6 +128,8 @@ modules/          modules Expo locaux (bottom-load)   patches/  patch-package (r
   - Les événements d'un autre joueur arrivent par les ressources du catalogue, rouvertes à la reconnexion. Les toasts
     de notification lisent le flux personnel par `useSubscription` et `readPushedNotification` (`NotificationsRuntime`) ;
     la pastille est `useUnreadCount(userId)`.
+  - `SignedInNavigation` monte `useLiveSession(userId)` : les listes du joueur (historique, abonnés, inbox, défis
+    reçus) sont relues quand ses ressources signalent un changement.
 - **Défis** : un défi est une salle `INVITED`. Onglet sur `useDefis` (Salons rangés par `origin`), chaque ligne
   composant l'adversaire (`useProfile(opponentIdOf(room, me))`) et le sujet (`useTopic`) ; pastille `useDefisBadge` ; Accepter = `useAcceptInvitation` puis la salle (même `roomId`) ; Refuser, Tout refuser, Annuler =
   `useDeclineInvitations`, `useCancelRooms` ; Relancer = `useRemindRoom`. Revanche : `useRematchRequest`

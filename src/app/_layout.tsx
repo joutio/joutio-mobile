@@ -1,6 +1,6 @@
 import { onlineManager } from '@tanstack/react-query'
 import { createJoutioQueryClient, JoutioClientProvider } from '@joutio/client/core'
-import { useMe } from '@joutio/client/me'
+import { useLiveSession, useMe } from '@joutio/client/me'
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavigationThemeProvider } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
@@ -71,9 +71,14 @@ function Navigation() {
   return authenticated ? <SignedInNavigation /> : <Routes authenticated={false} onboarded={false} />
 }
 
-/** Session ouverte : le compte (`useMe`, composé de ses ressources) décide des étapes obligatoires et de l'onboarding. */
+/**
+ * Session ouverte : le compte (`useMe`, composé de ses ressources) décide des étapes obligatoires et de l'onboarding.
+ * `useLiveSession` suit les ressources du joueur qui font relire ses listes (partie finie, abonné, notification).
+ */
 function SignedInNavigation() {
-  const me = useMe(useSessionUserId())
+  const userId = useSessionUserId()
+  useLiveSession(userId)
+  const me = useMe(userId)
   useLanguageSync(me.data?.language)
 
   if (!me.data) return me.isError ? <BootError onRetry={() => void me.refetch()} /> : <LaunchScreen />
