@@ -48,11 +48,11 @@ export function NotificationsScreen() {
   // Fin de liste au-dessus de la tab bar native iOS (`useTabBarInset`).
   const tabInset = useTabBarInset()
   const { colors } = useTheme()
-  const list = useNotifications()
+  const userId = useSessionUserId()
+  const list = useNotifications(userId)
   // Le spinner suit ce geste et non la requête : une notification reçue en temps réel relit la boîte sans le faire
   // apparaître seul.
   const { refreshing, refresh } = useGuardedRefresh(() => list.refetch())
-  const userId = useSessionUserId()
   const rooms = useMyRooms(userId)
   const readAll = useReadAllNotifications(userId)
   const removeAll = useRemoveAllNotifications(userId)

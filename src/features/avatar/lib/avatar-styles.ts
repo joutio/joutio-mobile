@@ -1,7 +1,7 @@
 import type { RewardState } from '@/design-system'
 import { formatNumber } from '@/features/topic/lib/format'
 import type { BadgeCollectionView } from '@joutio/client/profile'
-import type { MeView, RewardsResponse } from '@joutio/client/me'
+import { rewardEntriesOf, type MeView, type RewardsResponse } from '@joutio/client/me'
 import { currentLanguage, formatDate, t } from '@/lib/i18n'
 
 export type AvatarStyleId = 'base' | 'micah' | 'lorelei' | 'notionists'
@@ -46,7 +46,7 @@ export function avatarStylesFor(
 ): AvatarStyleEntry[] {
   const premium = me?.premium ?? false
   const current = styleOf(me?.avatarOptions)
-  const micah = rewards?.rewards.find((reward) => reward.code === MICAH_REWARD)
+  const micah = rewardEntriesOf(rewards).find((reward) => reward.code === MICAH_REWARD)
   const micahUnlocked = premium || micah?.unlocked === true || (me?.rewards ?? []).includes(MICAH_REWARD)
   const condition = micah && { badgeCode: micah.badgeCode, badgeLabel: micah.badgeLabel, target: micah.target }
   const badge = condition ? badges?.families.flatMap((family) => family.badges).find((item) => item.code === condition.badgeCode) : undefined

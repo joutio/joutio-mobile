@@ -8,5 +8,5 @@ import { useT } from '@/lib/i18n'
 export function ProfileNotificationButton() {
   const t = useT()
   const unread = useUnreadCount(useSessionUserId())
-  return <ParallaxIconButton icon={BellIcon} label={t('home.notifications')} badge={unread.data?.count} onPress={() => router.push('/home/notifications')} />
+  return <ParallaxIconButton icon={BellIcon} label={t('home.notifications')} badge={unread.data?.unread} onPress={() => router.push('/home/notifications')} />
 }

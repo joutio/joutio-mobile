@@ -14,7 +14,7 @@ import { useT } from '@/lib/i18n'
 
 /**
  * Toasts des notifications reçues (`/topic/notifications/{userId}`), sur tous les écrans connectés. La pastille suit la
- * ressource `unread-notifications` ; la boîte se relit à l'ouverture. Ce runtime ne fait qu'annoncer.
+ * ressource `notification-inbox` ; la boîte se relit à l'ouverture. Ce runtime ne fait qu'annoncer.
  */
 export function NotificationsRuntime() {
   const t = useT()
@@ -41,7 +41,7 @@ export function NotificationsRuntime() {
     const subscription = Notifications.addNotificationReceivedListener((notification) => {
       const notice = parsePushNotice(notification.request.content.data)
       if (!notice || notice.userId !== userId) return
-      latest.current({ ...notice, actorId: null, topicId: null, readAt: null, createdAt: new Date(notification.date).toISOString() })
+      latest.current({ ...notice, actorId: null, topicId: null, readAt: null, createdAt: new Date(notification.date).toISOString(), version: 0 })
     })
     return () => subscription.remove()
   }, [userId])

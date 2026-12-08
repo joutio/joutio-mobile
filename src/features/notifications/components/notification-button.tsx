@@ -5,5 +5,5 @@ import { useSessionUserId } from '@/features/auth'
 
 export function NotificationButton() {
   const unread = useUnreadCount(useSessionUserId())
-  return <NotificationBell count={unread.data?.count} onPress={() => router.push('/home/notifications')} />
+  return <NotificationBell count={unread.data?.unread} onPress={() => router.push('/home/notifications')} />
 }

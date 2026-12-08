@@ -56,7 +56,7 @@ export default function AppLayout() {
           <Stack.Screen name="question-editor" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
         </Stack>
       </TopBannerProvider>
-      {/* Toasts des notifications reçues ; la pastille suit la ressource `unread-notifications`. */}
+      {/* Toasts des notifications reçues ; la pastille suit la ressource `notification-inbox`. */}
       <NotificationsRuntime />
       {/* Revanche reçue, au-dessus de tout écran (sauf pendant un duel). */}
       <IncomingRematch />
