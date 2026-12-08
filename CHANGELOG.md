@@ -1,3 +1,13 @@
+## [0.3.0](https://github.com/joutio/joutio-mobile/compare/v0.2.0...v0.3.0) (2026-12-08)
+
+### ⚠ BREAKING CHANGES
+
+* follow accounts, progression and notifications through @joutio/client 0.3.0
+
+### Features
+
+* follow accounts, progression and notifications through @joutio/client 0.3.0 ([dac6446](https://github.com/joutio/joutio-mobile/commit/dac64464ed5dcd42c67e257ae065b221d0f852d6))
+
 ## [0.2.0](https://github.com/joutio/joutio-mobile/compare/v0.1.0...v0.2.0) (2026-12-03)
 
 ### ⚠ BREAKING CHANGES
