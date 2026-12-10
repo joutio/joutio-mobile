@@ -1,3 +1,9 @@
+## [0.6.0](https://github.com/joutio/joutio-mobile/compare/v0.5.0...v0.6.0) (2026-12-10)
+
+### Features
+
+* follow @joutio/client 0.7.0, refresh stale lists and virtualize the badges tab ([14fe1bd](https://github.com/joutio/joutio-mobile/commit/14fe1bd924c5f68bcea09b093826172855a737b9))
+
 ## [0.5.0](https://github.com/joutio/joutio-mobile/compare/v0.4.1...v0.5.0) (2026-12-10)
 
 ### Features
