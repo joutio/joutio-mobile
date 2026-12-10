@@ -8,7 +8,7 @@ import { useSessionStore } from '@/features/auth/session-store'
 import { getUserId, onBeforeSessionClear } from '@/lib/auth'
 import { useOpenNotification } from '../hooks/use-open-notification'
 import { devicePushTokenChanged, syncExpoPush, unregisterExpoPush } from '../lib/expo-push'
-import { createNotificationDeduplicator } from '../lib/notification-target'
+import { createNotificationDeduplicator } from '@joutio/client/notifications'
 import { parsePushNotice, type PushNotice } from '../lib/push-target'
 import { useSessionUserId } from '@/features/auth'
 

@@ -1,5 +1,5 @@
 import { router } from '@/shared/navigation/router'
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { countryFlag, countryName } from '@joutio/client/core/geo'
 import { ScrollView, View } from 'react-native'
 import {
@@ -23,7 +23,7 @@ import {
   WarningCircleIcon,
 } from '@/design-system'
 import { useMyAvatar } from '@/features/avatar/lib/avatar-preview'
-import { DEFAULT_HISTORY_FILTERS, useHistory } from '@joutio/client/profile'
+import { DEFAULT_HISTORY_FILTERS, useHistory, streakHint, weekOf } from '@joutio/client/profile'
 import { useMe } from '@joutio/client/me'
 import { ProfileNotificationButton } from '@/features/notifications/components/profile-notification-button'
 import { useMyTitles } from '@/features/topic/hooks/use-topic'
@@ -33,7 +33,6 @@ import { tierOf } from '@/shared/utils/tier'
 import { useMyActivity, useMyBadges, useMyTopics } from '../hooks/use-profile'
 import { badgesSummary, familiesOf, type BadgeFamilySummary } from '../lib/badges'
 import { titleLabel } from '../lib/format'
-import { streakHint, weekOf } from '../lib/streak'
 import { BadgeFamilySheet, RanksSheet } from './profile-sheets'
 import { BadgesTab, HistoryTab, StatsTab, TitlesTab } from './profile-tabs'
 import { currentLanguage, useLanguage, useT } from '@/lib/i18n'
@@ -63,6 +62,10 @@ export function ProfileScreen() {
   const [familyOpen, setFamilyOpen] = useState(false)
 
   const families = useMemo(() => (badges.data ? familiesOf(badges.data, t, language) : undefined), [badges.data, t, language])
+  const openFamily = useCallback((next: BadgeFamilySummary) => {
+    setFamily(next)
+    setFamilyOpen(true)
+  }, [])
   const progression = data?.progression
   const rating = progression?.rating ?? 0
   const tier = progression ? tierOf(progression.rating) : undefined
@@ -169,7 +172,7 @@ export function ProfileScreen() {
             label: t('profile.tabStats'),
             content: data ? (
               <StatsTab
-                streak={activity.data ? { count: activity.data.currentStreak, hint: streakHint(activity.data), week: weekOf(activity.data) } : undefined}
+                streak={activity.data ? { count: activity.data.currentStreak, hint: streakHint(activity.data, t, new Date()), week: weekOf(activity.data, new Date()) } : undefined}
                 tier={tier}
                 rating={rating}
                 wins={stats?.wins ?? 0}
@@ -196,10 +199,7 @@ export function ProfileScreen() {
                 error={badges.isError}
                 retrying={badges.isRefetching}
                 onRetry={() => void badges.refetch()}
-                onOpen={(next) => {
-                  setFamily(next)
-                  setFamilyOpen(true)
-                }}
+                onOpen={openFamily}
               />
             ),
           },

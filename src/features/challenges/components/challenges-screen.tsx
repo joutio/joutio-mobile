@@ -49,7 +49,7 @@ import { avatarSvg } from '@/shared/utils/avatar'
 import { topicName } from '@/shared/utils/topic-name'
 import { duration } from '../lib/duration'
 import { clientSource, feedFooterProps } from '@/shared/utils/paging'
-import type { ChallengesTab } from '@/features/notifications/lib/notification-target'
+import type { ChallengesTab } from '@joutio/client/notifications'
 import { t, useT } from '@/lib/i18n'
 import { useSessionUserId } from '@/features/auth'
 

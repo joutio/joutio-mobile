@@ -25,7 +25,8 @@ function load(path, mocks = {}, fetch) {
   return mod.exports
 }
 const targets = load('src/features/notifications/lib/push-target.ts')
-const policy = load('src/features/notifications/lib/notification-target.ts')
+// La politique des notifications est celle de la lib, chargée comme les sources de l'app.
+const policy = load('node_modules/@joutio/client/dist/features/notifications/domain/notification-target.js')
 const notice = {
   notificationId: 'n',
   userId: 'u',
@@ -34,14 +35,11 @@ const notice = {
   gameId: null,
   expiresAt: new Date(Date.now() + 60000).toISOString(),
 }
-test('validates payloads and routes only known notification types', () => {
+test('validates payloads and only accepts known notification types', () => {
   assert.deepEqual(targets.parsePushNotice(notice), notice)
   assert.equal(targets.parsePushNotice({ url: 'https://untrusted.test' }), null)
   assert.equal(targets.parsePushNotice({ ...notice, type: 'UNKNOWN' }), null)
   assert.equal(targets.parsePushNotice({ ...notice, expiresAt: 'bad' }), null)
-  assert.deepEqual(policy.notificationTarget(notice), { kind: 'challenges', tab: 'received' })
-  assert.deepEqual(policy.notificationTarget({ ...notice, type: 'WIZZ' }), { kind: 'room', id: 's' })
-  assert.deepEqual(policy.notificationTarget(notice, Date.parse(notice.expiresAt) + 1), { kind: 'fallback', challenges: 'received', expired: true })
 })
 function runtime({ granted = true, configured = true } = {}) {
   let user = 'u',
@@ -220,41 +218,6 @@ test('accepts omitted nullable push fields and drops arbitrary navigation fields
   assert.equal(targets.parsePushNotice({ ...notice, userId: '' }), null)
 })
 
-test('every inbox type resolves to its action screen', () => {
-  const base = { ...notice, actorId: 'player', topicId: 'topic' }
-  for (const [type, target] of [
-    ['FOLLOW', { kind: 'player', id: 'player' }],
-    ['CHALLENGE_DECLINED', { kind: 'none' }],
-    ['CHALLENGE_RECEIVED', { kind: 'challenges', tab: 'received' }],
-    ['ROOM_ACCEPTED', { kind: 'none' }],
-    ['WIZZ', { kind: 'room', id: 's' }],
-    ['QUESTION_REPORTED', { kind: 'moderation', id: 'topic', reportId: 's' }],
-    ['TOPIC_UNPUBLISHED', { kind: 'edit-topic', id: 'topic' }],
-    ['ACCOUNT_SUSPENDED', { kind: 'suspended' }],
-  ])
-    assert.deepEqual(policy.notificationTarget({ ...base, type }), target)
-  // Accepted and declined challenges only inform (2026-11-14), even with a game id.
-  assert.deepEqual(policy.notificationTarget({ ...base, type: 'ROOM_ACCEPTED', gameId: 'game' }), { kind: 'none' })
-  assert.deepEqual(policy.notificationTarget({ ...base, gameId: 'previous-game' }), { kind: 'challenges', tab: 'received' })
-  assert.deepEqual(policy.notificationTarget({ ...base, type: 'WIZZ', sourceId: null }), { kind: 'fallback', challenges: 'received', expired: false })
-  assert.deepEqual(policy.notificationTarget({ ...base, type: 'TOPIC_UNPUBLISHED', topicId: null }), { kind: 'fallback', challenges: null, expired: false })
-})
-
-test('toasts only show fresh unread foreground notifications outside immersive screens', () => {
-  assert.equal(policy.shouldToast(notice, true, false), true)
-  assert.equal(policy.shouldToast(notice, false, false), false)
-  assert.equal(policy.shouldToast(notice, true, true), false)
-  assert.equal(policy.shouldToast({ ...notice, gameId: 'rematch' }, true, false), false)
-  assert.equal(policy.shouldToast({ ...notice, readAt: new Date().toISOString() }, true, false), false)
-  assert.equal(policy.shouldToast(notice, true, false, Date.parse(notice.expiresAt)), false)
-  const unique = policy.createNotificationDeduplicator(2)
-  assert.equal(unique('a'), true)
-  assert.equal(unique('a'), false)
-  assert.equal(unique('b'), true)
-  assert.equal(unique('c'), true)
-  assert.equal(unique('a'), true) // bounded memory
-})
-
 // Minimal hook runner: effects/dependencies/state are exercised without a native renderer.
 function hooks() {
   const slots = [],
@@ -372,7 +335,7 @@ function pushRuntime() {
     },
     '../hooks/use-open-notification': { useOpenNotification: () => open },
     '../lib/expo-push': { syncExpoPush: async () => {}, unregisterExpoPush: async () => {}, devicePushTokenChanged: () => true },
-    '../lib/notification-target': policy,
+    '@joutio/client/notifications': policy,
     '../lib/push-target': targets,
   })
   const response = (data = notice) => ({ actionIdentifier: 'default', notification: { request: { content: { data } } } })
@@ -468,13 +431,12 @@ test('opening a notification marks read and routes at once, without a preliminar
       },
     },
     react: { useCallback: (callback) => callback },
-    '@joutio/client/notifications': { useReadNotification: () => ({ mutate: ({ notificationId }) => reads.push(notificationId) }) },
+    '@joutio/client/notifications': { ...policy, useReadNotification: () => ({ mutate: ({ notificationId }) => reads.push(notificationId) }) },
     '@/design-system': { toast: { info: (message) => messages.push(message) } },
     '@/lib/auth': { getUserId: () => 'u', clearSession: async () => {} },
     '@/features/auth/session-store': {
       useSessionStore: Object.assign((select) => select({ userId: 'u' }), { getState: () => ({ authenticated: true }) }),
     },
-    '../lib/notification-target': policy,
   })
   const open = mod.useOpenNotification()
   await open(notice)
@@ -534,6 +496,7 @@ test('Expo and STOMP reception share one foreground toast, excluding background,
       },
     },
     '@joutio/client/notifications': {
+      ...policy,
       readPushedNotification: (body) => {
         const notification = JSON.parse(body)
         return notification.notificationId && notification.type ? notification : undefined
@@ -542,7 +505,6 @@ test('Expo and STOMP reception share one foreground toast, excluding background,
     '@/features/auth': { useSessionUserId: () => 'u' },
     '@/lib/auth': { getUserId: () => 'u' },
     '../hooks/use-open-notification': { useOpenNotification: () => async () => {} },
-    '../lib/notification-target': policy,
     '../lib/notification-presentation': load('src/features/notifications/lib/notification-presentation.ts'),
     '../lib/push-target': targets,
   })

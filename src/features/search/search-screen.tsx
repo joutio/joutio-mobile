@@ -84,7 +84,7 @@ function PlayerResult({ userId, stack, last, onOpen }: { userId: string; stack: 
 
 /**
  * Recherche globale (`recherche.md`, 2026-11-07) : un champ (focus à l'ouverture), les recherches récentes tant qu'il
- * est vide, puis les sujets et les joueurs (`GET /api/suggestions`). Un résultat entre dans les récentes et ouvre sa
+ * est vide, puis les sujets et les joueurs (lecture `suggestions`). Un résultat entre dans les récentes et ouvre sa
  * fiche dans la pile de l'onglet (Accueil ou Social).
  */
 export function SearchScreen({ stack }: { stack: SearchStack }) {

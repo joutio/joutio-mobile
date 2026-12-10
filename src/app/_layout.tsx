@@ -20,6 +20,7 @@ import { TermsScreen } from '@/features/onboarding/components/terms-screen'
 import { api } from '@/lib/api'
 import { realtime } from '@/lib/ws'
 import { useNetworkStore, useNetworkWatch } from '@/shared/hooks/use-online'
+import { useRefreshOnReturn } from '@/shared/hooks/use-refresh-on-return'
 import { useT } from '@/lib/i18n'
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined)
@@ -78,6 +79,7 @@ function Navigation() {
 function SignedInNavigation() {
   const userId = useSessionUserId()
   useLiveSession(userId)
+  useRefreshOnReturn()
   const me = useMe(userId)
   useLanguageSync(me.data?.language)
 

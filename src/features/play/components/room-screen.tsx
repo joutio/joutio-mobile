@@ -31,28 +31,12 @@ import { usePlayerIdentity } from '@/features/me'
 import { useServerClock } from '@/lib/realtime/server-clock'
 import { tierOf } from '@/shared/utils/tier'
 import { topicName } from '@/shared/utils/topic-name'
-import {
-  initiatorOf,
-  isBotRoom,
-  opponentIdOf,
-  participantIn,
-  PREPARATION_STEPS,
-  preparationComplete,
-  preparationStep,
-  reminderState,
-  roomFailureKind,
-  useCancelRooms,
-  useRemindRoom,
-  useRoom,
-  waitingStatusLabel,
-  type JoinRefusal,
-  type RoomFailureKind,
-} from '@joutio/client/rooms'
+import { initiatorOf, isBotRoom, opponentIdOf, participantIn, PREPARATION_STEPS, preparationComplete, preparationStep, reminderState, roomFailureKind, useCancelRooms, useRemindRoom, useRoom, waitingStatusLabel, type JoinRefusal, type RoomFailureKind, countdownOf } from '@joutio/client/rooms'
 import { useTopic } from '@joutio/client/topics'
 import { RoomPresenceChannel, useRoomPresence } from '../hooks/use-play'
 import { userAvatar } from '@/shared/utils/avatar'
 import { useMyAvatar } from '@/features/avatar/lib/avatar-preview'
-import { countdownOf, useServerNow } from '../lib/countdown'
+import { useServerNow } from '../lib/countdown'
 import { t, useT } from '@/lib/i18n'
 import { useSessionUserId } from '@/features/auth'
 
@@ -142,7 +126,7 @@ export function RoomScreen() {
   const opponentName = vsBot ? t('topic.bot') : fetched.data?.pseudonym
   const myPresent = room ? (participantIn(room, userId)?.present ?? false) : false
   const opponentPresent = vsBot || (room ? (participantIn(room, opponentId)?.present ?? false) : false)
-  const countdown = waiting ? countdownOf(room?.expiresAt ?? null, now) : null
+  const countdown = waiting ? countdownOf(room?.expiresAt ?? null, now, t) : null
   // Relance de l'adversaire absent : la cadence vient du flux de la salle (`ROOM_REMINDED`).
   const wizzInfo = room ? reminderState(room, userId || null, now) : { available: false, cooldownEndsAt: null }
   const wizzSeconds = wizzInfo.cooldownEndsAt ? Math.max(0, Math.ceil((wizzInfo.cooldownEndsAt - now) / 1000)) : 0

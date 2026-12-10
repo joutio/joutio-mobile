@@ -12,7 +12,7 @@ import {
   type Icon,
   toast,
 } from '@/design-system'
-import { useRemoveNotification, type NotificationResponse } from '@joutio/client/notifications'
+import { useRemoveNotification, type NotificationResponse, opensScreen } from '@joutio/client/notifications'
 import { usePlayerProfile } from '@joutio/client/profile'
 import type { RoomResponse } from '@joutio/client/rooms'
 import { useTopic } from '@joutio/client/topics'
@@ -23,7 +23,6 @@ import { topicName } from '@/shared/utils/topic-name'
 import { useMyTopics } from '@/features/authoring/hooks/use-authoring'
 import { notificationTitle } from '../lib/notification-presentation'
 import { useOpenNotification } from '../hooks/use-open-notification'
-import { opensScreen } from '../lib/notification-target'
 import { isExpired, isUnread, relativeTime } from '../lib/notification-format'
 import { useT } from '@/lib/i18n'
 import { useSessionUserId } from '@/features/auth'

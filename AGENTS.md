@@ -12,7 +12,7 @@ de plateforme ([`design/specs/platforms/README.md`](../../design/specs/platforms
 
 Expo SDK 58, React Native 0.88 (New Architecture), expo-router, Reanimated 4, Gesture Handler 3,
 TrueSheet, expo-image, Phosphor, Geist, Zustand, React Hook Form + Zod, expo-secure-store, expo-notifications,
-`@joutio/client` (pin exact, 0.6.0 : toutes les lectures, commandes et le temps réel ;
+`@joutio/client` (pin exact, 0.7.0 : toutes les lectures, commandes et le temps réel ;
 `@tanstack/react-query` n'y est qu'en dépendance pair). **Dev build** (`expo-dev-client`), jamais
 Expo Go, pas de cible web.
 
@@ -122,12 +122,14 @@ modules/          modules Expo locaux (bottom-load)   patches/  patch-package (r
     enveloppe la mutation de la lib (`use-authoring`, `use-topic`, `use-social`, `use-play`) ; une sortie d'écran
     (annuler un salon, accepter un défi) se fait dès l'appel.
   - Exceptions tenues ici : série relue une fois après un duel ; envoi d'images (`features/media`) ; rafale
-    `/api/clock` (`lib/realtime/server-clock`, ré-ancrée sur chaque trame d'agrégat par `realtime`) ; connexion
+    `/api/clock` (`lib/realtime/server-clock`) ; connexion
     identity (`useCommand`, hors BFF). La récompense du résultat, la fin de partie (parties en cours) et
     la grâce d'un agrégat neuf sont tenues par la lib ; l'arène en retard appelle `resync()` de son flux.
   - Les événements d'un autre joueur arrivent par les ressources du catalogue, rouvertes à la reconnexion. Les toasts
     de notification lisent le flux personnel par `useSubscription` et `readPushedNotification` (`NotificationsRuntime`) ;
     la pastille est `useUnreadCount(userId)`.
+  - Les écrans d'onglets restent montés : `useRefreshOnReturn` (`SignedInNavigation`) relit les lectures périmées
+    (`useRefreshStale` de la lib) à chaque changement d'écran et au retour au premier plan.
   - `SignedInNavigation` monte `useLiveSession(userId)` : les listes du joueur (historique, abonnés, inbox, défis
     reçus) sont relues quand ses ressources signalent un changement.
 - **Défis** : un défi est une salle `INVITED`. Onglet sur `useDefis` (Salons rangés par `origin`), chaque ligne

@@ -1,10 +1,9 @@
-import { useReadNotification } from '@joutio/client/notifications'
+import { notificationTarget, useReadNotification, type NotificationLink } from '@joutio/client/notifications'
 import { useCallback } from 'react'
 import { toast } from '@/design-system'
 import { useSessionStore } from '@/features/auth/session-store'
 import { clearSession, getUserId } from '@/lib/auth'
 import { router } from '@/shared/navigation/router'
-import { notificationTarget, type NotificationLink } from '../lib/notification-target'
 import { useT } from '@/lib/i18n'
 
 /**
@@ -17,7 +16,7 @@ export function useOpenNotification() {
   return useCallback(
     async (notice: NotificationLink, recipient = getUserId()) => {
       if (!recipient || recipient !== getUserId() || !useSessionStore.getState().authenticated) return
-      const target = notificationTarget(notice)
+      const target = notificationTarget(notice, Date.now())
       markRead({ notificationId: notice.notificationId })
       switch (target.kind) {
         case 'none':
@@ -32,13 +31,13 @@ export function useOpenNotification() {
           router.push({ pathname: '/room/[roomId]', params: { roomId: target.id, fromPush: '1' } })
           return
         // Tâches ciblées (`navigation.md`) : poussées par-dessus l'écran courant, hors onglets ; le retour y revient.
-        case 'moderation':
+        case 'question-reports':
           if (target.reportId)
-            router.push({ pathname: '/workshop/[id]/report/[reportId]', params: { id: target.id, reportId: target.reportId, from: 'notifications' } })
-          else router.push({ pathname: '/workshop/[id]/moderation', params: { id: target.id, tab: 'reports' } })
+            router.push({ pathname: '/workshop/[id]/report/[reportId]', params: { id: target.topicId, reportId: target.reportId, from: 'notifications' } })
+          else router.push({ pathname: '/workshop/[id]/moderation', params: { id: target.topicId, tab: 'reports' } })
           return
-        case 'edit-topic':
-          router.push({ pathname: '/workshop/[id]', params: { id: target.id } })
+        case 'topic':
+          router.push({ pathname: '/workshop/[id]', params: { id: target.topicId } })
           return
         case 'suspended':
           await clearSession('suspended')

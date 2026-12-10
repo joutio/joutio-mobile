@@ -28,7 +28,7 @@ export interface PickedTopic {
 }
 
 /**
- * Choix d'un sujet en grande feuille : recherche fixe, catalogue en `TopicRow` paginé (`/api/topics`) et `FeedFooter`.
+ * Choix d'un sujet en grande feuille : recherche fixe, catalogue en `TopicRow` paginé (lecture `topics`) et `FeedFooter`.
  * Partagée par « Défier un joueur » et « Créer un salon privé ».
  */
 export function TopicPickerSheet({

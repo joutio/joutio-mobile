@@ -150,7 +150,7 @@ function ForYou({
   )
 }
 
-/** Filtres de l'onglet Suivis : tous les sujets suivis, paginés côté serveur (`GET /api/topics?followed=true`). */
+/** Filtres de l'onglet Suivis : tous les sujets suivis, paginés côté serveur (lecture `topics?followed=true`). */
 const followedFilters = (categories: readonly CategoryCode[]): TopicFilters => ({ query: '', categories, sort: 'ALPHA', hideFollowed: false, followed: true })
 
 /**
@@ -435,7 +435,7 @@ export function HomeScreen() {
                   {t('common.dotPair', { a: t(tierKey(tier)), b: rating })}
                 </Badge>
               )}
-              {/* Série en jours, relue sur `/api/profiles/{id}/activity`. */}
+              {/* Série en jours, relue sur lecture `player-activity`. */}
               {streak !== undefined && streak > 0 && <Pill icon={FireIcon}>{t(streak > 1 ? 'home.streakMany' : 'home.streakOne', { count: streak })}</Pill>}
             </View>
           </View>

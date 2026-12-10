@@ -1,5 +1,5 @@
 import { router } from '@/shared/navigation/router'
-import { useMemo } from 'react'
+import { memo, useMemo } from 'react'
 import { View } from 'react-native'
 import {
   Button,
@@ -16,6 +16,7 @@ import {
   Skeleton,
   Stat,
   Streak,
+  TabList,
   TabScrollView,
   Text,
   TitleRow,
@@ -198,28 +199,43 @@ export function BadgesTab({ families, summary, loading, error, retrying, onRetry
         <EmptyState icon={MedalIcon} title={t('profile.noBadgesTitle')} description={t('profile.noBadgesText')} />
       </TabScrollView>
     )
+  // Virtualisée : chaque famille porte jusqu'à sept médailles, les monter toutes d'un coup figeait le balayage.
   return (
-    <TabScrollView contentContainerStyle={{ ...PAGE, gap: tokens.space[4] }}>
-      {summary && (
-        <Text variant="caption" color="muted">
-          {summary}
-        </Text>
-      )}
-      {families.map((family) => (
-        <BadgeFamilyRow
-          key={family.family}
-          name={family.name}
-          icon={family.icon}
-          remaining={family.remaining}
-          feats={family.feats}
-          earned={family.earned}
-          progress={family.progress}
-          onPress={() => onOpen(family)}
-        />
-      ))}
-    </TabScrollView>
+    <TabList
+      data={families}
+      keyExtractor={(family) => family.family}
+      renderItem={({ item }) => <BadgeRow family={item} onOpen={onOpen} />}
+      contentContainerStyle={{ ...PAGE, gap: tokens.space[4] }}
+      initialNumToRender={FAMILIES_ON_SCREEN}
+      maxToRenderPerBatch={FAMILIES_ON_SCREEN}
+      windowSize={5}
+      ListHeaderComponent={
+        summary ? (
+          <Text variant="caption" color="muted">
+            {summary}
+          </Text>
+        ) : undefined
+      }
+    />
   )
 }
+
+/** Familles visibles à l'ouverture de l'onglet. */
+const FAMILIES_ON_SCREEN = 3
+
+const BadgeRow = memo(function BadgeRow({ family, onOpen }: { family: BadgeFamilySummary; onOpen: (family: BadgeFamilySummary) => void }) {
+  return (
+    <BadgeFamilyRow
+      name={family.name}
+      icon={family.icon}
+      remaining={family.remaining}
+      feats={family.feats}
+      earned={family.earned}
+      progress={family.progress}
+      onPress={() => onOpen(family)}
+    />
+  )
+})
 
 // ─── Titres ───
 

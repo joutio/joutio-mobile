@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react'
 import { AppState } from 'react-native'
-import { addLiveFrame, addRoundTrip, CLOCK_BURST, clockOffset, emptyClock, type ClockState, type RoundTrip } from '@joutio/client/game'
+import { addRoundTrip, CLOCK_BURST, clockOffset, emptyClock, type ClockState, type RoundTrip } from '@joutio/client/game'
 import { api } from '../api'
 
 /**
@@ -19,19 +19,14 @@ function setClock(next: ClockState) {
   listeners.forEach((listener) => listener())
 }
 
-/** Ré-ancre l'horloge sur l'instant serveur (ms epoch) d'une trame temps réel reçue à `receivedAt`. */
-export function recordServerInstant(serverEpochMs: number, receivedAt: number = Date.now()) {
-  setClock(addLiveFrame(clock, serverEpochMs, receivedAt))
-}
-
 /** Instant serveur courant estimé (ms epoch). */
 export const readServerNow = () => Date.now() + (clockOffset(clock) ?? 0)
 
 let syncing: Promise<void> | null = null
 
 /**
- * Rafale de mesures, appliquée d'un bloc à la fin sur l'horloge courante : pendant un duel, le décalage ne recule donc
- * qu'une fois par rafale, et les trames reçues entre-temps restent comptées. Une seule rafale à la fois.
+ * Rafale de mesures, appliquée d'un bloc à la fin sur l'horloge courante : pendant un duel, le décalage ne change donc
+ * qu'une fois par rafale. Une seule rafale à la fois.
  */
 export function syncServerClock(): Promise<void> {
   syncing ??= (async () => {

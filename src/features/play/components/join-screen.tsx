@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useMe, type MeView } from '@joutio/client/me'
 import { usePlayerProfile } from '@joutio/client/profile'
-import { initiatorOf, useRoom } from '@joutio/client/rooms'
+import { initiatorOf, useRoom, countdownOf } from '@joutio/client/rooms'
 import { useTopic } from '@joutio/client/topics'
 import { useLocalSearchParams } from 'expo-router'
 import { router } from '@/shared/navigation/router'
@@ -39,7 +39,7 @@ import { usePendingJoin } from '@/shared/stores/pending-join-store'
 import { tierOf } from '@/shared/utils/tier'
 import { topicName } from '@/shared/utils/topic-name'
 import { userAvatar } from '@/shared/utils/avatar'
-import { countdownOf, useServerNow } from '../lib/countdown'
+import { useServerNow } from '../lib/countdown'
 import { currentLanguage, formatNumber, t, tierKey, useT } from '@/lib/i18n'
 
 /** Conditions du duel, en `ListRow` informatives (`lancer-partie.md` § 2). */
@@ -135,7 +135,7 @@ function JoinContent({ me, myAvatar }: { me?: MeView; myAvatar?: string }) {
   // L'hôte est l'initiateur du salon ; sa fiche porte l'Elo et le Premium de son siège.
   const host = usePlayerProfile(view ? initiatorOf(view)?.playerId : undefined, useSessionUserId()).data
   const topic = useTopic(view?.topicId).data
-  const countdown = countdownOf(view?.expiresAt, now)
+  const countdown = countdownOf(view?.expiresAt, now, t)
   const join = () => {
     if (!authenticated) {
       setPending(roomId)

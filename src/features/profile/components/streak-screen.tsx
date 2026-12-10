@@ -1,3 +1,4 @@
+import { calendarOf, streakHint, weekOf } from '@joutio/client/profile'
 import { router } from '@/shared/navigation/router'
 import { View } from 'react-native'
 import {
@@ -19,9 +20,8 @@ import { useMyActivity, useMyBadges, useMyRewards } from '../hooks/use-profile'
 import { useMe } from '@joutio/client/me'
 import { useAvatarPreview } from '@/features/avatar/lib/avatar-preview'
 import { avatarStylesFor } from '@/features/avatar/lib/avatar-styles'
-import { calendarOf, streakHint, weekOf } from '../lib/streak'
 import { useRefreshActive } from '@/shared/hooks/use-refresh-active'
-import { useT } from '@/lib/i18n'
+import { currentLanguage, useT } from '@/lib/i18n'
 import { useSessionUserId } from '@/features/auth'
 
 function Card({ children }: { children: React.ReactNode }) {
@@ -71,7 +71,7 @@ export function StreakScreen() {
       ) : (
         <>
           <Card>
-            <Streak count={data.currentStreak} hint={streakHint(data)} week={weekOf(data)} />
+            <Streak count={data.currentStreak} hint={streakHint(data, t, new Date())} week={weekOf(data, new Date())} />
           </Card>
           <View style={{ flexDirection: 'row', gap: tokens.space[3] }}>
             <Stat label={t('mobile.profile.ongoing')} value={formatNumber(data.currentStreak)} tone="accent" compact />
@@ -79,7 +79,7 @@ export function StreakScreen() {
             <Stat label={t('streak.activeDays')} value={formatNumber(data.totalActiveDays)} compact />
           </View>
           <Card>
-            <StreakCalendar {...calendarOf(data)} />
+            <StreakCalendar {...calendarOf(data, t, currentLanguage(), new Date())} />
           </Card>
           {rewardLoading ? (
             <Skeleton shape="card" />
