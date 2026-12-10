@@ -1,3 +1,9 @@
+## [0.5.0](https://github.com/joutio/joutio-mobile/compare/v0.4.1...v0.5.0) (2026-12-10)
+
+### Features
+
+* follow @joutio/client 0.6.0 and its granular commands (ADR 0004) ([f48d093](https://github.com/joutio/joutio-mobile/commit/f48d09327d7a74e36ef5f71536ebc5671636674b))
+
 ## [0.4.1](https://github.com/joutio/joutio-mobile/compare/v0.4.0...v0.4.1) (2026-12-08)
 
 ### Bug Fixes
