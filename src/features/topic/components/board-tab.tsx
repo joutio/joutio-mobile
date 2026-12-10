@@ -29,8 +29,8 @@ export const boardSub = (entry: LeaderboardEntryView) => tierLabel(tierOf(entry.
 /** Ligne du joueur connecté, en barre fixe au-dessus de la barre d'onglets. */
 export function MyBoardRow({
   entry,
-  sub = t('topic.totalXp', { xp: formatNumber(entry.totalXp) }),
-  trail = formatNumber(entry.totalXp),
+  sub = t('topic.totalXp', { xp: formatNumber(entry.xp) }),
+  trail = formatNumber(entry.xp),
 }: {
   entry: LeaderboardEntryView
   sub?: string
@@ -123,7 +123,7 @@ export function BoardTab({
               name: entry.pseudonym,
               src: userAvatar(entry),
               tier: tierOf(entry.rating),
-              value: formatNumber(entry.totalXp),
+              value: formatNumber(entry.xp),
               premium: identity.premium(entry),
               onPress: identity.open(entry.userId),
             }))}
@@ -140,7 +140,7 @@ export function BoardTab({
                   src={userAvatar(entry)}
                   tier={tierOf(entry.rating)}
                   sub={boardSub(entry)}
-                  trail={formatNumber(entry.totalXp)}
+                  trail={formatNumber(entry.xp)}
                   highlight={entry.userId === board.data?.me?.userId}
                   last={index === rest.length - 1}
                 />

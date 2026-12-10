@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useMe, type MeView } from '@joutio/client/me'
 import { usePlayerProfile } from '@joutio/client/profile'
-import { useRoom } from '@joutio/client/rooms'
+import { initiatorOf, useRoom } from '@joutio/client/rooms'
 import { useTopic } from '@joutio/client/topics'
 import { useLocalSearchParams } from 'expo-router'
 import { router } from '@/shared/navigation/router'
@@ -133,7 +133,7 @@ function JoinContent({ me, myAvatar }: { me?: MeView; myAvatar?: string }) {
     if (unavailable) setPending(null)
   }, [unavailable, setPending])
   // L'hôte est l'initiateur du salon ; sa fiche porte l'Elo et le Premium de son siège.
-  const host = usePlayerProfile(view?.initiatorId, useSessionUserId()).data
+  const host = usePlayerProfile(view ? initiatorOf(view)?.playerId : undefined, useSessionUserId()).data
   const topic = useTopic(view?.topicId).data
   const countdown = countdownOf(view?.expiresAt, now)
   const join = () => {

@@ -32,6 +32,10 @@ import { useServerClock } from '@/lib/realtime/server-clock'
 import { tierOf } from '@/shared/utils/tier'
 import { topicName } from '@/shared/utils/topic-name'
 import {
+  initiatorOf,
+  isBotRoom,
+  opponentIdOf,
+  participantIn,
   PREPARATION_STEPS,
   preparationComplete,
   preparationStep,
@@ -124,20 +128,20 @@ export function RoomScreen() {
   const topicId = room?.topicId ?? params.topicId
   const gameId = room?.gameId ?? null
   const roomStatus = room?.status ?? 'WAITING_PLAYERS'
-  const vsBot = room?.vsBot ?? false
-  const isInitiator = room?.initiatorId === userId
+  const vsBot = room ? isBotRoom(room) : false
+  const isInitiator = room ? initiatorOf(room)?.playerId === userId : false
   // Salle nominative : l'adversaire est connu dès la création (défi, appariement) ; partagée : il arrive par le lien.
-  const nominative = Boolean(room?.opponentId)
+  const nominative = Boolean(room?.participants.some((participant) => participant.role === 'INVITEE'))
   const shared = !vsBot && !nominative
   const waiting = roomStatus === 'WAITING_PLAYERS'
   const engaged = !waiting && !(roomStatus in TERMINAL())
 
-  const opponentId = vsBot ? null : isInitiator ? (room?.opponentId ?? room?.participantId ?? null) : (room?.initiatorId ?? null)
+  const opponentId = !room || vsBot ? null : opponentIdOf(room, userId)
   // Fiche de l'adversaire : pseudonyme, avatar, Elo et Premium de son siège.
   const fetched = usePlayerProfile(opponentId ?? undefined, useSessionUserId())
   const opponentName = vsBot ? t('topic.bot') : fetched.data?.pseudonym
-  const myPresent = room ? (isInitiator ? room.initiatorPresent : room.participantPresent) : false
-  const opponentPresent = vsBot ? true : room ? (isInitiator ? room.participantPresent : room.initiatorPresent) : false
+  const myPresent = room ? (participantIn(room, userId)?.present ?? false) : false
+  const opponentPresent = vsBot || (room ? (participantIn(room, opponentId)?.present ?? false) : false)
   const countdown = waiting ? countdownOf(room?.expiresAt ?? null, now) : null
   // Relance de l'adversaire absent : la cadence vient du flux de la salle (`ROOM_REMINDED`).
   const wizzInfo = room ? reminderState(room, userId || null, now) : { available: false, cooldownEndsAt: null }

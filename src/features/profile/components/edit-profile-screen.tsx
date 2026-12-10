@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { MAX_BIO, MAX_PSEUDONYM } from '@joutio/client/profile'
-import { profileSchema, useEditProfile, useMe, type ProfilePatch } from '@joutio/client/me'
+import { profileSchema, useMe, useUpdateBanner, useUpdateBio, useUpdateCountry, useUpdatePseudonym } from '@joutio/client/me'
 import { countryFlag, countryName } from '@joutio/client/core/geo'
 import type { ApiError } from '@joutio/client/core/types'
 import { useNavigation, usePreventRemove } from 'expo-router'
@@ -43,8 +43,8 @@ const schema = profileSchema.extend({ pseudonym: z.string().trim(), bannerUrl: z
 
 /**
  * Éditer le profil (`design/specs/screens/editer-profil.md`) : page ouverte par le bouton du Profil, Annuler /
- * Enregistrer. Bannière, avatar (éditeur existant), pseudonyme vérifié en direct, bio et pays ; un seul enregistrement
- * pour les champs modifiés. Quitter avec des modifications demande confirmation. La date de naissance est dans
+ * Enregistrer. Bannière, avatar (éditeur existant), pseudonyme vérifié en direct, bio et pays ; une commande par champ
+ * modifié, la page se ferme quand toutes ont réussi. Quitter avec des modifications demande confirmation. La date de naissance est dans
  * Réglages › Compte.
  */
 export function EditProfileScreen() {
@@ -78,7 +78,10 @@ export function EditProfileScreen() {
   const uploading = progress !== undefined
   const [saving, setSaving] = useState(false)
   const userId = me?.userId ?? ''
-  const saveProfile = useEditProfile(userId)
+  const savePseudonym = useUpdatePseudonym(userId)
+  const saveBio = useUpdateBio(userId)
+  const saveCountry = useUpdateCountry(userId)
+  const saveBanner = useUpdateBanner(userId)
   const check = usePseudonymCheck(draft.pseudonym, me?.pseudonym)
   const changed = {
     pseudonym: draft.pseudonym.trim() !== initial.pseudonym,
@@ -131,14 +134,14 @@ export function EditProfileScreen() {
   const save = form.handleSubmit(async (values) => {
     setSaving(true)
     try {
-      // Les champs changés partent en une commande `edit-profile`, tout ou rien ; une chaîne vide efface un champ.
-      const patch: ProfilePatch = {
-        ...(changed.pseudonym ? { pseudonym: values.pseudonym } : {}),
-        ...(changed.bio ? { bio: values.bio } : {}),
-        ...(changed.country ? { country: values.country ?? '' } : {}),
-        ...(changed.bannerUrl ? { bannerUrl: values.bannerUrl ?? '' } : {}),
-      }
-      if (Object.keys(patch).length > 0) await saveProfile.mutateAsync(patch)
+      // Une commande par champ changé (`update-pseudonym`, `update-bio`…), envoyées ensemble ; une chaîne vide efface
+      // un champ.
+      const commands: Promise<unknown>[] = []
+      if (changed.pseudonym) commands.push(savePseudonym.mutateAsync({ pseudonym: values.pseudonym }))
+      if (changed.bio) commands.push(saveBio.mutateAsync({ bio: values.bio }))
+      if (changed.country) commands.push(saveCountry.mutateAsync({ country: values.country ?? '' }))
+      if (changed.bannerUrl) commands.push(saveBanner.mutateAsync({ bannerUrl: values.bannerUrl ?? '' }))
+      await Promise.all(commands)
       toast.success(t('editProfile.saved'))
       router.back()
     } catch (error) {

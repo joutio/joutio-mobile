@@ -1,4 +1,4 @@
-import { useEditProfile } from '@joutio/client/me'
+import { useUpdateEquippedTitle } from '@joutio/client/me'
 import { useHistory, useTitles } from '@joutio/client/profile'
 import {
   useFollowTopic as useLibFollowTopic,
@@ -58,14 +58,11 @@ export function useFollowTopic(topicId: string) {
 /** Porter un titre du sujet (`null` : retirer le titre porté). */
 export function useWearTitle() {
   const t = useT()
-  const wear = useEditProfile(useSessionUserId() ?? '')
+  const wear = useUpdateEquippedTitle(useSessionUserId() ?? '')
   return {
     isPending: wear.isPending,
-    variables: wear.variables?.equippedTitle || null,
+    variables: wear.variables?.titleKey || null,
     mutate: (titleKey: string | null) =>
-      wear.mutate(
-        { equippedTitle: titleKey ?? '' },
-        { onError: () => toast.error(titleKey === null ? t('topic.removeTitleError') : t('topic.wearTitleError')) },
-      ),
+      wear.mutate({ titleKey: titleKey ?? '' }, { onError: () => toast.error(titleKey === null ? t('topic.removeTitleError') : t('topic.wearTitleError')) }),
   }
 }

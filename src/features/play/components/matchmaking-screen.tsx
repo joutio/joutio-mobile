@@ -1,5 +1,5 @@
 import { countryName } from '@joutio/client/core/geo'
-import { usePlayerProfile } from '@joutio/client/profile'
+import { SYSTEM_USER_ID, usePlayerProfile } from '@joutio/client/profile'
 import { useCancelMatchmaking, useCancelRooms, useCreateBotRoom, useEnqueueMatchmaking, useMatchmaking } from '@joutio/client/rooms'
 import { useLocalSearchParams } from 'expo-router'
 import { router } from '@/shared/navigation/router'
@@ -162,7 +162,7 @@ function MatchmakingScreenContent() {
   useEffect(() => {
     if (status !== 'COMPLETED' || !roomId) return
     haptic('light')
-    const timer = setTimeout(() => toRoom(roomId), ticket?.vsBot ? 0 : FOUND_MS)
+    const timer = setTimeout(() => toRoom(roomId), ticket?.opponentId === SYSTEM_USER_ID ? 0 : FOUND_MS)
     return () => clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, roomId])

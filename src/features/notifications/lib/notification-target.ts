@@ -1,7 +1,9 @@
 import type { NotificationResponse } from '@joutio/client/notifications'
 
-export type NotificationLink = Pick<NotificationResponse, 'notificationId' | 'type' | 'sourceId' | 'gameId' | 'expiresAt'> &
-  Partial<Pick<NotificationResponse, 'actorId' | 'topicId'>>
+/** Ce qu'il faut pour ouvrir une notification : ligne de l'inbox, fait poussé (STOMP) ou push Expo (`sourceId` facultatif). */
+export type NotificationLink = Pick<NotificationResponse, 'notificationId' | 'type' | 'gameId' | 'expiresAt'> & { sourceId: string | null } & Partial<
+    Pick<NotificationResponse, 'actorId' | 'topicId'>
+  >
 export type NotificationTarget =
   | { kind: 'player'; id: string }
   | { kind: 'challenges'; tab: ChallengesTab }
@@ -53,7 +55,7 @@ export function notificationTarget(notice: NotificationLink, now = Date.now()): 
       return notice.sourceId ? { kind: 'room', id: notice.sourceId } : fallback
     case 'QUESTION_REPORTED':
       return notice.topicId ? { kind: 'moderation', id: notice.topicId, ...(notice.sourceId ? { reportId: notice.sourceId } : {}) } : fallback
-    case 'TOPIC_DRAFTED':
+    case 'TOPIC_UNPUBLISHED':
       return notice.topicId ? { kind: 'edit-topic', id: notice.topicId } : fallback
     case 'ACCOUNT_SUSPENDED':
       return { kind: 'suspended' }

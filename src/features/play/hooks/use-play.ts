@@ -2,16 +2,9 @@ import { useState } from 'react'
 import { create } from 'zustand'
 import { useSubscription } from '@joutio/client/core/realtime'
 import type { BotDifficulty } from '@joutio/client/game'
-import { useEditSettings, useMe } from '@joutio/client/me'
+import { useMe, useUpdateAutoTrain } from '@joutio/client/me'
 import { quotaProblemOf } from '@joutio/client/premium'
-import {
-  useCreateBotRoom,
-  useCreateChallenge,
-  useCreateRoom,
-  useEnqueueMatchmaking,
-  useJoinRefusal,
-  type JoinRefusal,
-} from '@joutio/client/rooms'
+import { useCreateBotRoom, useCreateChallenge, useCreateRoom, useEnqueueMatchmaking, useJoinRefusal, type JoinRefusal } from '@joutio/client/rooms'
 import { toast } from '@/design-system'
 import { showQuotaDialog } from '@/features/challenges/lib/quota'
 import { ENDPOINTS } from '@/lib/endpoints'
@@ -58,10 +51,10 @@ void getItem(DIFFICULTY_KEY).then((stored) => {
 
 /* ───────────────────────── Préférence « entraînement si aucun adversaire » (profil) ───────────────────────── */
 
-/** `true` par défaut ; changement optimiste de `edit-settings`, un refus s'affiche en toast. */
+/** `true` par défaut ; changement optimiste de `update-auto-train`, un refus s'affiche en toast. */
 export function useAutoTrain() {
   const me = useMe(useSessionUserId())
-  const command = useEditSettings(me.data?.userId ?? '')
+  const command = useUpdateAutoTrain(me.data?.userId ?? '')
   return {
     enabled: me.data?.autoTrainOnTimeout ?? true,
     pending: command.isPending,

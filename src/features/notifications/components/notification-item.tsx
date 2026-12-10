@@ -36,7 +36,7 @@ const ICONS: Record<NotificationResponse['type'], Icon> = {
   ROOM_ACCEPTED: CheckIcon,
   WIZZ: LightningIcon,
   QUESTION_REPORTED: FlagIcon,
-  TOPIC_DRAFTED: WarningIcon,
+  TOPIC_UNPUBLISHED: WarningIcon,
   ACCOUNT_SUSPENDED: ShieldWarningIcon,
 }
 

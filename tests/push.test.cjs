@@ -229,7 +229,7 @@ test('every inbox type resolves to its action screen', () => {
     ['ROOM_ACCEPTED', { kind: 'none' }],
     ['WIZZ', { kind: 'room', id: 's' }],
     ['QUESTION_REPORTED', { kind: 'moderation', id: 'topic', reportId: 's' }],
-    ['TOPIC_DRAFTED', { kind: 'edit-topic', id: 'topic' }],
+    ['TOPIC_UNPUBLISHED', { kind: 'edit-topic', id: 'topic' }],
     ['ACCOUNT_SUSPENDED', { kind: 'suspended' }],
   ])
     assert.deepEqual(policy.notificationTarget({ ...base, type }), target)
@@ -237,7 +237,7 @@ test('every inbox type resolves to its action screen', () => {
   assert.deepEqual(policy.notificationTarget({ ...base, type: 'ROOM_ACCEPTED', gameId: 'game' }), { kind: 'none' })
   assert.deepEqual(policy.notificationTarget({ ...base, gameId: 'previous-game' }), { kind: 'challenges', tab: 'received' })
   assert.deepEqual(policy.notificationTarget({ ...base, type: 'WIZZ', sourceId: null }), { kind: 'fallback', challenges: 'received', expired: false })
-  assert.deepEqual(policy.notificationTarget({ ...base, type: 'TOPIC_DRAFTED', topicId: null }), { kind: 'fallback', challenges: null, expired: false })
+  assert.deepEqual(policy.notificationTarget({ ...base, type: 'TOPIC_UNPUBLISHED', topicId: null }), { kind: 'fallback', challenges: null, expired: false })
 })
 
 test('toasts only show fresh unread foreground notifications outside immersive screens', () => {

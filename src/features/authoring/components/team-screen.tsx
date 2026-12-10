@@ -70,7 +70,7 @@ export function TeamScreen() {
       title: t('workshop.removeTitle', { name: member.pseudonym }),
       message: t('mobile.authoring.removeText'),
       actions: [
-        { label: t('workshop.remove'), variant: 'tinted', tone: 'destructive', onPress: () => change.mutate({ member, remove: true }) },
+        { label: t('workshop.remove'), variant: 'tinted', tone: 'destructive', onPress: () => change.mutate({ action: 'remove', userId: member.userId }) },
         { label: t('topic.cancel'), variant: 'plain' },
       ],
     })
@@ -106,7 +106,7 @@ export function TeamScreen() {
                     label={selected.role === 'ADMIN' ? t('workshop.makeWriter') : t('mobile.authoring.makeAdmin')}
                     control="none"
                     onPress={() => {
-                      change.mutate({ member: { ...selected, role: selected.role === 'ADMIN' ? 'WRITER' : 'ADMIN' } })
+                      change.mutate({ action: 'updateRole', userId: selected.userId, role: selected.role === 'ADMIN' ? 'WRITER' : 'ADMIN' })
                       setSelected(undefined)
                     }}
                   />
@@ -143,12 +143,7 @@ export function TeamScreen() {
                     userId={userId}
                     last={index === candidates.length - 1}
                     disabled={change.isPending}
-                    onPick={(player) =>
-                      change.mutate(
-                        { member: { userId, pseudonym: player.pseudonym, avatarOptions: player.avatarOptions, role: 'WRITER', premium: false } },
-                        { onSuccess: () => setAdding(false) },
-                      )
-                    }
+                    onPick={() => change.mutate({ action: 'add', userId, role: 'WRITER' }, { onSuccess: () => setAdding(false) })}
                   />
                 ))}
               </ListGroup>
@@ -164,7 +159,11 @@ export function TeamScreen() {
       {team.isPending ? (
         <Text>{t('mobile.authoring.teamLoading')}</Text>
       ) : team.isError ? (
-        <EmptyState icon={UserPlusIcon} title={t('mobile.authoring.teamUnavailable')} action={<Button onPress={() => void team.refetch()}>{t('callback.retry')}</Button>} />
+        <EmptyState
+          icon={UserPlusIcon}
+          title={t('mobile.authoring.teamUnavailable')}
+          action={<Button onPress={() => void team.refetch()}>{t('callback.retry')}</Button>}
+        />
       ) : (
         <>
           {(['ADMIN', 'WRITER'] as const).map((role) => {

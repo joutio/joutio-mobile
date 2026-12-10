@@ -42,7 +42,7 @@ import {
   type CategoryCode,
 } from '@/design-system'
 import { type NotificationCategory, useNotificationPreferences, useSetNotificationPreference } from '@joutio/client/notifications'
-import { useMe, useSetBirthDate, useEditSettings, useBlockedPlayers, type SettingsPatch } from '@joutio/client/me'
+import { useMe, useSetBirthDate, useUpdateInterests, useUpdateLanguage, useBlockedPlayers } from '@joutio/client/me'
 import { PushPermissionRow } from '@/features/notifications/components/push-permission-row'
 import { useAutoTrain } from '@/features/play/hooks/use-play'
 import { usePremiumSheet } from '@/features/premium/premium-store'
@@ -225,7 +225,7 @@ function GamePage() {
   const data = useMe(useSessionUserId()).data
   const device = useDeviceSettings()
   const autoTrain = useAutoTrain()
-  const saveInterests = useEditSettings(useSessionUserId() ?? '')
+  const saveInterests = useUpdateInterests(useSessionUserId() ?? '')
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<string[]>([])
   const interests = data?.interests ?? []
@@ -245,12 +245,7 @@ function GamePage() {
               full
               disabled={draft.join() === interests.join()}
               loading={saveInterests.isPending}
-              onPress={() =>
-                saveInterests.mutate(
-                  { interests: draft as NonNullable<SettingsPatch['interests']> },
-                  { onSuccess: () => setOpen(false), onError: profileSaveError },
-                )
-              }
+              onPress={() => saveInterests.mutate({ interests: draft as CategoryCode[] }, { onSuccess: () => setOpen(false), onError: profileSaveError })}
             >
               {t('settings.save')}
             </Button>
@@ -324,7 +319,7 @@ function GamePage() {
 function DisplayPage() {
   const t = useT()
   const data = useMe(useSessionUserId()).data
-  const language = useEditSettings(data?.userId ?? '')
+  const language = useUpdateLanguage(data?.userId ?? '')
   const appearance = useThemeStore((state) => state.preference)
   const setAppearance = useThemeStore((state) => state.setPreference)
   const [sheet, setSheet] = useState<'language' | 'appearance'>()

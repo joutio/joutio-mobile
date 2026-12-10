@@ -7,6 +7,8 @@ import {
   MASTERY_TIERS,
   MIN_QUESTIONS,
   playableCount,
+  TITLE_LANGUAGES,
+  type TitleLanguage,
 } from '@joutio/client/authoring'
 import { useLocalSearchParams } from 'expo-router'
 import { router } from '@/shared/navigation/router'
@@ -61,7 +63,7 @@ import {
   useUpdateTopicImage,
   useUpdateTopicPictogram,
   useUpdateTopicTitles,
-  useUpdateTopicNames,
+  useUpdateTopicName,
 } from '../hooks/use-authoring'
 import { FrozenNotice } from './frozen-notice'
 import { DescriptionSheet, LocalizedFieldSheet, UniverseSheet, universeLabel } from './topic-sheets'
@@ -102,7 +104,7 @@ export function MyTopicScreen() {
   const pageRefresh = useRefreshActive(workshop, team, questions)
   const { premium, limits, askPremium } = useCreationLimits()
   const { frozen, published, locks } = useFrozen()
-  const names = useUpdateTopicNames(topicId)
+  const names = useUpdateTopicName(topicId)
   const category = useUpdateTopicCategory(topicId)
   const description = useUpdateTopicDescription(topicId)
   const image = useUpdateTopicImage(topicId)
@@ -372,9 +374,12 @@ export function MyTopicScreen() {
         busy={names.isPending}
         onClose={close}
         onSave={({ fr, en }) => {
-          const changes = { ...(fr !== name ? { fr } : null), ...(en && en !== englishName ? { en } : null) }
-          if (Object.keys(changes).length === 0) return close()
-          names.mutate(changes, { onSuccess: close })
+          const changes: { language: TitleLanguage; name: string }[] = []
+          if (fr !== name) changes.push({ language: 'fr', name: fr })
+          if (en && en !== englishName) changes.push({ language: 'en', name: en })
+          if (changes.length === 0) return close()
+          // Une commande par langue modifiée ; la feuille se ferme quand la dernière est acceptée.
+          changes.forEach((change, index) => names.mutate(change, index === changes.length - 1 ? { onSuccess: close } : undefined))
         }}
       />
       <DescriptionSheet
@@ -421,7 +426,15 @@ export function MyTopicScreen() {
         titles={titles}
         busy={updateTitles.isPending}
         onClose={close}
-        onSave={(next) => updateTitles.mutate(next, { onSuccess: close })}
+        onSave={(next) => {
+          // Une commande par langue modifiée (vide : les titres de la langue sont retirés) ; la feuille se ferme quand la
+          // dernière est acceptée.
+          const changes = TITLE_LANGUAGES.filter((language) => JSON.stringify(next?.[language] ?? {}) !== JSON.stringify(titles?.[language] ?? {})).map(
+            (language) => ({ language, titles: next?.[language] ?? {} }),
+          )
+          if (changes.length === 0) return close()
+          changes.forEach((change, index) => updateTitles.mutate(change, index === changes.length - 1 ? { onSuccess: close } : undefined))
+        }}
       />
     </View>
   )

@@ -136,7 +136,7 @@ Les entrées de la boîte de réception, les toasts et les push utilisent la mê
 | CHALLENGE_RECEIVED (dont revanche) | Défis |
 | ROOM_ACCEPTED, WIZZ | Salle ; elle décide ensuite du passage vers le duel |
 | QUESTION_REPORTED | Modération du sujet, onglet Signalements |
-| TOPIC_DRAFTED | Édition du sujet |
+| TOPIC_UNPUBLISHED | Édition du sujet |
 | ACCOUNT_SUSPENDED | Session suspendue |
 
 Les push restent limités à CHALLENGE_RECEIVED et WIZZ. Aucun contrat REST ni schéma de base ne change.

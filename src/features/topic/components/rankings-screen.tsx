@@ -95,7 +95,8 @@ export function RankingsScreen() {
   const podium = entries.slice(0, 3)
   const rest = entries.slice(3)
   const showMeBar = Boolean(meEntry && !entries.some((entry) => entry.userId === meEntry.userId))
-  const scoreOf = (entry: LeaderboardEntryView) => (filterState.period === 'MONTHLY' ? entry.monthlyXp : entry.totalXp)
+  // XP de la période demandée.
+  const scoreOf = (entry: LeaderboardEntryView) => entry.xp
   const scopeLabel =
     filterState.scope === 'WORLD'
       ? t('mobile.rankings.world')
@@ -157,8 +158,8 @@ export function RankingsScreen() {
             entry={meEntry}
             sub={
               filterState.period === 'MONTHLY'
-                ? t('mobile.rankings.xpMonth', { xp: formatNumber(meEntry.monthlyXp) })
-                : t('topic.totalXp', { xp: formatNumber(meEntry.totalXp) })
+                ? t('mobile.rankings.xpMonth', { xp: formatNumber(meEntry.xp) })
+                : t('topic.totalXp', { xp: formatNumber(meEntry.xp) })
             }
             trail={formatNumber(scoreOf(meEntry))}
           />

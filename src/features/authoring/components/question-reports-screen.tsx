@@ -29,6 +29,7 @@ import {
 import { topicName } from '@/shared/utils/topic-name'
 import {
   contentFor,
+  contentsOf,
   QUESTION_CHOICES,
   reasonCounts,
   snapshotDiffers,
@@ -57,11 +58,22 @@ export interface QuestionReportsRouteParams {
 /** « 28 oct. » dans la langue courante. */
 const shortDate = (value: string) => formatDate(new Date(value), currentLanguage(), { day: 'numeric', month: 'short' })
 
+/** Contenu signalé et langue de la partie où il a été signalé. */
+interface ReportedVersion {
+  snapshot: ReportSnapshot
+  language: OwnerQuestionReport['language']
+}
+
+/** Le signalement montre un contenu qui diffère de la question actuelle, comparé dans la langue de sa partie. */
+const differs = (question: QuestionEditorView, report: OwnerQuestionReport) =>
+  Boolean(report.snapshot) && snapshotDiffers(question, report.snapshot, report.language ?? undefined)
+
 /** Contenu signalé à comparer : celui du signalement ciblé, sinon du plus récent qui diffère de la question actuelle. */
-function reportedSnapshot(item: ReportedQuestion, highlight?: string): ReportSnapshot | undefined {
-  const targeted = item.reports.find((report) => report.reportId === highlight)?.snapshot
-  if (targeted && snapshotDiffers(item.question, targeted)) return targeted
-  return item.reports.map((report) => report.snapshot).find((snapshot) => snapshotDiffers(item.question, snapshot)) ?? undefined
+function reportedVersion(item: ReportedQuestion, highlight?: string): ReportedVersion | undefined {
+  const targeted = item.reports.find((report) => report.reportId === highlight)
+  const report = targeted && differs(item.question, targeted) ? targeted : item.reports.find((candidate) => differs(item.question, candidate))
+  if (!report?.snapshot) return undefined
+  return { snapshot: report.snapshot, language: report.language }
 }
 
 /** Réponses dans l'ordre A–D, la bonne marquée, sans interaction (`QuestionBlock` du duel). */
@@ -88,21 +100,24 @@ function historyLine(item: ReportedQuestion, open: boolean): string | undefined 
 const QuestionPage = memo(function QuestionPage({
   question,
   number,
-  snapshot,
+  reported,
   peek,
 }: {
   question: QuestionEditorView
   number: number
-  snapshot: ReportSnapshot | undefined
+  reported: ReportedVersion | undefined
   peek: number
 }) {
   const t = useT()
   const { colors } = useTheme()
   const content = contentFor(question, 'fr') ?? question.contents[0]
-  const text = snapshot?.questionText ?? content?.text ?? ''
+  const snapshot = reported?.snapshot
+  const reportedContents = snapshot ? contentsOf(snapshot.contents) : []
+  const reportedContent = reportedContents.find((entry) => entry.language === reported?.language) ?? reportedContents[0]
+  const text = reportedContent?.text ?? content?.text ?? ''
   const cards = useMemo(
-    () => (snapshot ? cardsOf(snapshot.answers, snapshot.correctAnswer) : cardsOf(content?.answers ?? [], question.correctAnswer)),
-    [snapshot, content, question.correctAnswer],
+    () => (snapshot ? cardsOf(reportedContent?.answers ?? [], snapshot.correctAnswer) : cardsOf(content?.answers ?? [], question.correctAnswer)),
+    [snapshot, reportedContent, content, question.correctAnswer],
   )
   return (
     <View style={{ flex: 1, gap: tokens.space[3], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[2], paddingBottom: peek + tokens.space[3] }}>
@@ -264,7 +279,7 @@ export function QuestionReportsScreen() {
   const open = item.reports
   const counts = reasonCounts(open)
   const history = historyLine(item, open.length > 0)
-  const snapshot = reportedSnapshot(item, params.highlight)
+  const reported = reportedVersion(item, params.highlight)
   const number = questions.data ? questionNumber(questions.data, item.question.questionId) : 0
 
   return (
@@ -273,7 +288,7 @@ export function QuestionReportsScreen() {
       header={
         <>
           {header}
-          {snapshot && (
+          {reported && (
             <View style={{ paddingHorizontal: tokens.space[5], paddingTop: tokens.space[1], paddingBottom: tokens.space[2] }}>
               <Segmented<Version>
                 label={t('workshop.version')}
@@ -304,7 +319,7 @@ export function QuestionReportsScreen() {
               <QuestionPage
                 question={entry.question}
                 number={questions.data ? questionNumber(questions.data, entry.question.questionId) : 0}
-                snapshot={entry === item && version === 'reported' ? snapshot : undefined}
+                reported={entry === item && version === 'reported' ? reported : undefined}
                 peek={peek}
               />
             </View>

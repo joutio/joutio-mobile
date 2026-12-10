@@ -18,7 +18,7 @@ import {
   TopBannerFrame,
   useScreenTopInset,
 } from '@/design-system'
-import { useEditProfile, useMe } from '@joutio/client/me'
+import { useMe, useUpdateAvatar } from '@joutio/client/me'
 import { usePremiumSheet } from '@/features/premium/premium-store'
 import { profileSaveError, useMyBadges, useMyRewards } from '@/features/profile/hooks/use-profile'
 import { t as avatarT } from '@/shared/avatar/i18n'
@@ -75,7 +75,7 @@ export function AvatarEditorScreen() {
   const data = me.data
   const rewards = useMyRewards()
   const badges = useMyBadges()
-  const save = useEditProfile(me.data?.userId ?? '')
+  const save = useUpdateAvatar(me.data?.userId ?? '')
   const showPremium = usePremiumSheet((state) => state.show)
   const initial = useMemo<AvatarConfig>(() => {
     const parsed = parseAvatarConfig(data?.avatarOptions)

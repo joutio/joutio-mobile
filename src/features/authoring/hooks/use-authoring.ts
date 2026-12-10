@@ -18,7 +18,7 @@ import {
   useUpdateTopicCategory as useLibUpdateTopicCategory,
   useUpdateTopicDescription as useLibUpdateTopicDescription,
   useUpdateTopicImage as useLibUpdateTopicImage,
-  useUpdateTopicNames as useLibUpdateTopicNames,
+  useUpdateTopicName as useLibUpdateTopicName,
   useUpdateTopicPictogram as useLibUpdateTopicPictogram,
   useUpdateTopicTitles as useLibUpdateTopicTitles,
   useWorkshop,
@@ -157,7 +157,7 @@ export const useDeleteTopic = (topicId: string) =>
   useFeedback(useLibDeleteTopic(topicId, useSessionUserId() ?? ''), { success: () => t('workshop.deleted'), error: () => t('workshop.deleteError') })
 
 /** Nom français obligatoire, anglais facultatif : une commande par langue modifiée. */
-export const useUpdateTopicNames = (topicId: string) => useFeedback(useLibUpdateTopicNames(topicId), { error: () => t('workshop.nameError') })
+export const useUpdateTopicName = (topicId: string) => useFeedback(useLibUpdateTopicName(topicId), { error: () => t('workshop.nameError') })
 
 export const useUpdateTopicCategory = (topicId: string) => useFeedback(useLibUpdateTopicCategory(topicId), { error: () => t('workshop.categoryError') })
 
@@ -173,7 +173,7 @@ export const useUpdateTopicDescription = (topicId: string) =>
     error: () => t('mobile.authoring.toast.descriptionFailed'),
   })
 
-/** Titres par palier : l'atelier et la fiche sujet (onglet Progression) changent tout de suite. */
+/** Titres par palier d'une langue : l'atelier et la fiche sujet (onglet Progression) changent tout de suite. */
 export const useUpdateTopicTitles = (topicId: string) =>
   useFeedback(useLibUpdateTopicTitles(topicId), { success: () => t('workshop.titlesSaved'), error: () => t('workshop.titlesError') })
 
