@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { Children, Fragment, isValidElement, type ReactNode } from 'react'
 import { I18nManager, View, type StyleProp, type ViewStyle } from 'react-native'
 import { CaretLeftIcon, CaretRightIcon } from '../icons'
 import { Button } from '../primitives/button'
@@ -16,12 +16,24 @@ import { useT } from '@/lib/i18n'
  * sur plusieurs lignes.
  */
 export const TOP_BAR_HEIGHT = tokens.size.topBar
-/** Le texte de la barre est du chrome : sa mise à l'échelle système est plafonnée à 1.3×. */
-const MAX_BAR_FONT_SCALE = 1.3
-/** Zones : chaque côté prend la largeur de son contenu, 96 au plus (deux boutons-icônes et leur écart). */
-const SIDE_MAX = 96
-/** Centre : 200 au plus, recentré dans la place qui reste. */
-const CENTER_MAX = 200
+/**
+ * Comportement Material (CenterAlignedTopAppBar) : chaque côté réserve des **slots de largeur fixe** — un
+ * bouton-icône, 8 entre deux — et le titre est centré sur la barre, pas sur la place qui reste. Les deux côtés
+ * prennent la largeur du plus large des deux : aucune mesure à l'exécution.
+ */
+const SIDE_SLOT = 44
+const SIDE_GAP = tokens.space[3]
+const slotWidth = (slots: number) => (slots === 0 ? 0 : slots * SIDE_SLOT + (slots - 1) * SIDE_GAP)
+/** Centre de la `modal` : 200 au plus, le titre cède devant les boutons. */
+const MODAL_TITLE_MAX = 200
+
+/** Compte les actions d'un côté (fragments aplatis) : chacune occupe un slot. */
+function slotCount(node: ReactNode): number {
+  return Children.toArray(node).reduce<number>((count, child) => {
+    if (isValidElement<{ children?: ReactNode }>(child) && child.type === Fragment) return count + slotCount(child.props.children)
+    return count + 1
+  }, 0)
+}
 
 interface Common {
   glass?: boolean
@@ -77,8 +89,8 @@ export type MobileTopBarProps = LargeBar | InlineBar | ModalBar | MediaBar
 const BackIcon = I18nManager.isRTL ? CaretRightIcon : CaretLeftIcon
 
 /**
- * Trois colonnes : chaque côté prend la largeur de son contenu (`sideMax` au plus, `null` = largeur naturelle),
- * le centre prend le reste, `CENTER_MAX` au plus, et se recentre dedans.
+ * Trois colonnes : les deux côtés réservent la même largeur (`gutter`, ou leur contenu quand `gutter` est absent),
+ * le centre occupe le reste et se centre dedans — donc au milieu exact de la barre.
  */
 function ThreeColumns({
   left,
@@ -86,14 +98,16 @@ function ThreeColumns({
   right,
   glass,
   style,
-  sideMax = SIDE_MAX,
+  gutter,
+  centerMax,
 }: {
   left: ReactNode
   center: ReactNode
   right: ReactNode
   glass?: boolean
   style?: StyleProp<ViewStyle>
-  sideMax?: number | null
+  gutter?: number
+  centerMax?: number
 }) {
   return (
     <View
@@ -110,15 +124,23 @@ function ThreeColumns({
       ]}
     >
       {glass && <GlassBackground />}
-      <View style={{ flexShrink: 1, maxWidth: sideMax ?? undefined, minWidth: 0, flexDirection: 'row', alignItems: 'center' }}>{left}</View>
+      <View
+        style={{
+          width: gutter,
+          flexShrink: gutter === undefined ? 1 : 0,
+          flexDirection: 'row',
+          alignItems: 'center',
+        }}
+      >
+        {left}
+      </View>
       <View style={{ flex: 1, minWidth: 0, alignItems: 'center' }}>
-        <View style={{ maxWidth: CENTER_MAX, alignItems: 'center' }}>{center}</View>
+        <View style={{ maxWidth: centerMax, alignItems: 'center' }}>{center}</View>
       </View>
       <View
         style={{
-          flexShrink: 1,
-          maxWidth: sideMax ?? undefined,
-          minWidth: 0,
+          width: gutter,
+          flexShrink: gutter === undefined ? 1 : 0,
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'flex-end',
@@ -163,14 +185,14 @@ export function MobileTopBar(props: MobileTopBarProps) {
         glass={props.glass}
         style={props.style}
         // Exception : Annuler et Confirmer ne sont jamais tronqués, ils prennent leur largeur naturelle.
-        sideMax={null}
+        centerMax={MODAL_TITLE_MAX}
         left={
           <Button variant="plain" size="M" regular style={{ alignSelf: 'center' }} onPress={onCancel}>
             {cancel}
           </Button>
         }
         center={
-          <Text variant="headline" numberOfLines={1} maxFontSizeMultiplier={MAX_BAR_FONT_SCALE} accessibilityRole="header">
+          <Text variant="headline" numberOfLines={1} accessibilityRole="header">
             {title}
           </Text>
         }
@@ -185,36 +207,22 @@ export function MobileTopBar(props: MobileTopBarProps) {
 
   if (props.variant === 'inline') {
     const { title, subtitle, back, onBack, left, right } = props
+    const gutter = Math.max(slotWidth(back ? 1 : slotCount(left)), slotWidth(slotCount(right)))
     return (
       <ThreeColumns
         glass={props.glass}
         style={props.style}
-        left={
-          back ? (
-            <Button
-              variant="plain"
-              size="M"
-              regular
-              icon={BackIcon}
-              onPress={onBack}
-              accessibilityLabel={t('ds.backTo', { back })}
-              style={{ paddingHorizontal: 0, alignSelf: 'center', flexShrink: 1, minWidth: 0 }}
-            >
-              {back}
-            </Button>
-          ) : (
-            left
-          )
-        }
+        gutter={gutter}
+        left={back ? <IconButton icon={BackIcon} label={t('ds.backTo', { back })} onPress={onBack} style={{ alignSelf: 'center' }} /> : left}
         center={
           <>
             {title && (
-              <Text variant="headline" numberOfLines={1} maxFontSizeMultiplier={MAX_BAR_FONT_SCALE} accessibilityRole="header">
+              <Text variant="headline" numberOfLines={1} accessibilityRole="header">
                 {title}
               </Text>
             )}
             {subtitle && (
-              <Text variant="caption" color="muted" numberOfLines={1} maxFontSizeMultiplier={MAX_BAR_FONT_SCALE}>
+              <Text variant="caption" color="muted" numberOfLines={1}>
                 {subtitle}
               </Text>
             )}
@@ -244,11 +252,11 @@ export function MobileTopBar(props: MobileTopBarProps) {
       {glass && <GlassBackground />}
       {left}
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text variant="largeTitle" numberOfLines={1} maxFontSizeMultiplier={MAX_BAR_FONT_SCALE} accessibilityRole="header">
+        <Text variant="largeTitle" numberOfLines={1} accessibilityRole="header">
           {title}
         </Text>
         {subtitle?.split('\n').map((line) => (
-          <Text key={line} variant="callout" color="muted" numberOfLines={1} maxFontSizeMultiplier={MAX_BAR_FONT_SCALE}>
+          <Text key={line} variant="callout" color="muted" numberOfLines={1}>
             {line}
           </Text>
         ))}
