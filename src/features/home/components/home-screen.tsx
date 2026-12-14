@@ -1,7 +1,7 @@
 import { NotificationButton } from '@/features/notifications/components/notification-button'
 import { useScrollToTop } from 'expo-router'
 import { router } from '@/shared/navigation/router'
-import { useRef, useState } from 'react'
+import { memo, useRef, useState } from 'react'
 import { ScrollView, View } from 'react-native'
 import Animated, { interpolate, useAnimatedStyle, useDerivedValue, useSharedValue } from 'react-native-reanimated'
 import {
@@ -33,6 +33,7 @@ import {
   tokens,
   toCategoryCode,
   useHorizontalGesture,
+  useTabRefresh,
   useTheme,
   WarningCircleIcon,
   HeartIcon,
@@ -59,14 +60,6 @@ import { useSessionUserId } from '@/features/auth'
 
 const LANDSCAPE_WIDTH = 240
 const GUTTER = tokens.space[5]
-
-const TABS = [
-  { value: 'for-you', label: 'home.forYou' },
-  { value: 'followed', label: 'home.followed' },
-  { value: 'creation', label: 'home.creation' },
-] as const
-
-type Tab = (typeof TABS)[number]['value']
 
 const imageOf = (topic: TopicCardView) => topic.imageUrl ?? undefined
 const remainingFollowed = (count: number) => t(count > 1 ? 'home.remainingMany' : 'home.remainingOne', { count })
@@ -252,38 +245,28 @@ function Loading() {
   )
 }
 
-/** Contenu d'un onglet selon l'état des données : chargement, erreur, vide, ou la page. */
-function TabPage({ tab, home }: { tab: Tab; home: ReturnType<typeof useHome> }) {
-  if (tab === 'creation') return <CreationPage />
-  return <FeedPage tab={tab} home={home} />
-}
-
 /** Onglet Création : Mes sujets (`creation.md` § 1), entrée unique depuis le 2026-11-13. */
-function CreationPage() {
+const CreationPage = memo(function CreationPage() {
   return (
     <TabLoadMoreScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: tokens.space[5], paddingBottom: tokens.space[7] }}>
       <MyTopicsList gutter={GUTTER} />
     </TabLoadMoreScrollView>
   )
-}
+})
 
-function FeedPage({ tab, home }: { tab: Exclude<Tab, 'creation'>; home: ReturnType<typeof useHome> }) {
+const ForYouPage = memo(function ForYouPage() {
   const t = useT()
-  const me = useMe(useSessionUserId())
+  const userId = useSessionUserId()
+  const me = useMe(userId)
+  const home = useHome(userId)
+  useTabRefresh('home', () => home.refetch())
   const hasInterests = (me.data?.interests ?? []).length > 0
-  const followed = tab === 'followed'
   const data = home.data
-  const [selected, setSelected] = useState<CategoryCode[]>([])
-  const list = useTopics(followedFilters(selected))
   // Un échec (rafraîchissement compris) remplace la vue : jamais le message d'erreur au-dessus d'anciennes sections.
   const failed = home.isError
-  const empty = !failed && data && (followed ? data.followedTopics.length === 0 : data.trendingTopics.length === 0 && data.newTopics.length === 0)
+  const empty = !failed && data && data.trendingTopics.length === 0 && data.newTopics.length === 0
   return (
-    <DragToLoadMore
-      enabled={followed && Boolean(list.hasNextPage) && !list.isFetchNextPageError}
-      loading={list.isFetchingNextPage}
-      onLoadMore={() => list.fetchNextPage()}
-    >
+    <DragToLoadMore enabled={false} loading={false} onLoadMore={() => undefined}>
       <TabLoadMoreScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ gap: tokens.space[7], paddingTop: tokens.space[5], paddingBottom: tokens.space[7] }}
@@ -304,8 +287,8 @@ function FeedPage({ tab, home }: { tab: Exclude<Tab, 'creation'>; home: ReturnTy
         {empty && (
           <EmptyState
             icon={CompassIcon}
-            title={followed ? t('home.followedEmptyTitle') : t('home.emptyTitle')}
-            description={followed ? t('home.followedEmptyText') : t('home.emptyText')}
+            title={t('home.emptyTitle')}
+            description={t('home.emptyText')}
             action={
               <Button style={{ alignSelf: 'center' }} onPress={() => router.navigate('/topics')}>
                 {t('home.explore')}
@@ -313,18 +296,60 @@ function FeedPage({ tab, home }: { tab: Exclude<Tab, 'creation'>; home: ReturnTy
             }
           />
         )}
-        {data &&
-          !failed &&
-          !empty &&
-          (followed ? (
-            <Followed list={list} selected={selected} onSelect={setSelected} />
-          ) : (
-            <ForYou trending={data.trendingTopics} fresh={data.newTopics} recommended={data.recommendedTopics ?? []} hasInterests={hasInterests} />
-          ))}
+        {data && !failed && !empty && (
+          <ForYou trending={data.trendingTopics} fresh={data.newTopics} recommended={data.recommendedTopics ?? []} hasInterests={hasInterests} />
+        )}
       </TabLoadMoreScrollView>
     </DragToLoadMore>
   )
-}
+})
+
+const FollowedPage = memo(function FollowedPage() {
+  const t = useT()
+  const userId = useSessionUserId()
+  const home = useHome(userId)
+  useTabRefresh('home', () => home.refetch())
+  const data = home.data
+  const [selected, setSelected] = useState<CategoryCode[]>([])
+  const list = useTopics(followedFilters(selected))
+  const failed = home.isError
+  const empty = !failed && data && data.followedTopics.length === 0
+  return (
+    <DragToLoadMore enabled={Boolean(list.hasNextPage) && !list.isFetchNextPageError} loading={list.isFetchingNextPage} onLoadMore={() => list.fetchNextPage()}>
+      <TabLoadMoreScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ gap: tokens.space[7], paddingTop: tokens.space[5], paddingBottom: tokens.space[7] }}
+      >
+        {home.isPending && <Loading />}
+        {home.isError && (
+          <EmptyState
+            icon={WarningCircleIcon}
+            title={t('home.errorTitle')}
+            description={t('home.errorText')}
+            action={
+              <Button style={{ alignSelf: 'center' }} loading={home.isRefetching} onPress={() => void home.refetch()}>
+                {t('callback.retry')}
+              </Button>
+            }
+          />
+        )}
+        {empty && (
+          <EmptyState
+            icon={CompassIcon}
+            title={t('home.followedEmptyTitle')}
+            description={t('home.followedEmptyText')}
+            action={
+              <Button style={{ alignSelf: 'center' }} onPress={() => router.navigate('/topics')}>
+                {t('home.explore')}
+              </Button>
+            }
+          />
+        )}
+        {data && !failed && !empty && <Followed list={list} selected={selected} onSelect={setSelected} />}
+      </TabLoadMoreScrollView>
+    </DragToLoadMore>
+  )
+})
 
 /** Montée du logo et du bonjour dans la barre pendant le passage, en points. */
 const BAR_SHIFT = 10
@@ -342,11 +367,9 @@ export function HomeScreen() {
   const me = useMe(userId)
   const activity = useMyActivity()
   const streak = activity.data?.currentStreak
-  const home = useHome(userId)
   const tabsRef = useRef<CollapsibleTabsRef>(null)
   useScrollToTop(tabsRef)
 
-  const [tab, setTab] = useState<Tab>('for-you')
   const [stuck, setStuck] = useState(false)
   const reduced = useReducedMotion()
 
@@ -409,12 +432,11 @@ export function HomeScreen() {
       <TabsScrollView
         tabsRef={tabsRef}
         label={t('home.tabs')}
-        value={tab}
-        onChange={setTab}
+        initialValue="for-you"
         scroll={scroll}
         onStuckChange={setStuck}
-        // Tiré vers le bas : tout l'Accueil se recharge (rails, profil, cloche).
-        onRefresh={() => Promise.all([home.refetch(), me.refetch(), unread.refetch()])}
+        // Tiré vers le bas : l'en-tête (profil, cloche, série) ; les onglets visités passent par leur registre.
+        onRefresh={() => Promise.all([me.refetch(), unread.refetch(), activity.refetch()])}
         header={
           <View style={{ gap: tokens.space[3], paddingHorizontal: GUTTER, paddingTop: tokens.space[4], paddingBottom: tokens.space[3] }}>
             <View
@@ -440,7 +462,11 @@ export function HomeScreen() {
             </View>
           </View>
         }
-        pages={TABS.map((page) => ({ ...page, label: t(page.label), content: <TabPage tab={page.value} home={home} /> }))}
+        pages={[
+          { value: 'for-you', label: t('home.forYou'), content: <ForYouPage /> },
+          { value: 'followed', label: t('home.followed'), content: <FollowedPage /> },
+          { value: 'creation', label: t('home.creation'), content: <CreationPage /> },
+        ]}
       />
     </Screen>
   )

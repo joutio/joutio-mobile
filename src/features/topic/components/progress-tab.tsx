@@ -1,22 +1,33 @@
-import { ListGroup, TabScrollView, TitleRow, tokens } from '@/design-system'
-import type { TopicOverviewView } from '@joutio/client/topics'
+import { memo } from 'react'
+import { ListGroup, Skeleton, TabScrollView, TitleRow, tokens, useTabRefresh } from '@/design-system'
 import { titleLabel } from '@joutio/client/topics'
-import { useMyTitles, useWearTitle } from '../hooks/use-topic'
+import { useMyTitles, useTopicOverview, useWearTitle } from '../hooks/use-topic'
 import { formatNumber, MASTERY_TIERS, MASTERY_XP } from '../lib/format'
 import { useLanguage, useT } from '@/lib/i18n'
 
 /** Onglet Progression : tous les titres du sujet et leurs conditions. Un seul porté. */
-export function ProgressTab({ overview }: { overview: TopicOverviewView }) {
+export const ProgressTab = memo(function ProgressTab({ topicId }: { topicId: string }) {
   const t = useT()
   const language = useLanguage()
+  const overview = useTopicOverview(topicId)
   const titles = useMyTitles()
   const wear = useWearTitle()
-  const { topic, myProgress: progress } = overview
+  useTabRefresh('topic-titles', () => titles.refetch())
+  if (!overview.data)
+    return (
+      <TabScrollView
+        contentContainerStyle={{ gap: tokens.space[5], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[2], paddingBottom: tokens.space[7] }}
+      >
+        <Skeleton shape="row" />
+        <Skeleton shape="row" />
+        <Skeleton shape="row" />
+      </TabScrollView>
+    )
+  const { topic, myProgress: progress, titles: overviewTitles } = overview.data
   const reached = progress ? MASTERY_TIERS.indexOf(progress.tier) : -1
   // Le premier titre demande au moins une partie humaine terminée (`ProfileUpdateService.updateEquippedTitle`).
   const played = (progress?.games ?? 0) > 0
-  const label = (tier: (typeof MASTERY_TIERS)[number]) =>
-    titleLabel({ names: topic.names, titles: overview.titles }, tier, language)
+  const label = (tier: (typeof MASTERY_TIERS)[number]) => titleLabel({ names: topic.names, titles: overviewTitles }, tier, language)
 
   return (
     <TabScrollView
@@ -54,4 +65,4 @@ export function ProgressTab({ overview }: { overview: TopicOverviewView }) {
       </ListGroup>
     </TabScrollView>
   )
-}
+})

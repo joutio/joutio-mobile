@@ -1,7 +1,7 @@
 import { NotificationButton } from '@/features/notifications/components/notification-button'
 import { SettingsButton } from '@/features/settings/components/settings-button'
 import { router } from '@/shared/navigation/router'
-import { useState } from 'react'
+import { memo, useCallback, useState } from 'react'
 import { View } from 'react-native'
 import {
   Button,
@@ -18,6 +18,7 @@ import {
   TabLoadMoreScrollView,
   TabsScrollView,
   tokens,
+  useTabRefresh,
   UsersThreeIcon,
   WarningCircleIcon,
 } from '@/design-system'
@@ -27,7 +28,6 @@ import { useSessionUserId } from '@/features/auth'
 import { formatNumber } from '@/features/topic/lib/format'
 import type { PlayerCardView } from '@joutio/client/profile'
 import { tierOf } from '@/shared/utils/tier'
-import { useMyProfile } from '../hooks/use-social'
 import { presenceOf, presenceSub } from '../lib/presence'
 import { ChallengePlayerSheet } from './challenge-player-sheet'
 import { userAvatar } from '@/shared/utils/avatar'
@@ -70,18 +70,19 @@ function ContactRow({
 }
 
 /** Abonnements ou abonnés, les plus récemment suivis d'abord. */
-function PeopleList({
-  list,
+const PeopleList = memo(function PeopleList({
   direction,
   onOpen,
   onChallenge,
 }: {
-  list: ReturnType<typeof useContacts>
   direction: Direction
   onOpen: (player: PlayerCardView) => void
   onChallenge: (player: PlayerCardView) => void
 }) {
   const t = useT()
+  const userId = useSessionUserId()
+  const list = useContacts({ userId, direction })
+  useTabRefresh(`social-${direction}`, () => list.refetch())
   const players = (list.data?.pages ?? []).flatMap((page) => page.content)
   const emptyTitle = direction === 'following' ? t('social.followingEmptyTitle') : t('social.followersEmptyTitle')
   const emptyDescription = direction === 'following' ? t('social.followingEmptyText') : t('social.followersEmptyText')
@@ -157,7 +158,7 @@ function PeopleList({
       </TabLoadMoreScrollView>
     </DragToLoadMore>
   )
-}
+})
 
 /**
  * Annuaire Social (`social.md`) : abonnements / abonnés, les plus récemment suivis d'abord, et défi. La ligne ouvre la
@@ -165,17 +166,12 @@ function PeopleList({
  */
 export function SocialScreen() {
   const t = useT()
-  const myProfile = useMyProfile(true)
-  const [tab, setTab] = useState<Direction>('following')
   const [challenged, setChallenged] = useState<PlayerCardView | null>(null)
 
-  const userId = useSessionUserId()
-  const following = useContacts({ userId, direction: 'following' })
-  const followers = useContacts({ userId, direction: 'followers' })
-
-  const openPlayer = (player: PlayerCardView) => {
+  const openPlayer = useCallback((player: PlayerCardView) => {
     router.push({ pathname: '/social/player/[id]', params: { id: player.userId } })
-  }
+  }, [])
+  const challenge = useCallback((player: PlayerCardView) => setChallenged(player), [])
 
   return (
     <Screen
@@ -195,19 +191,17 @@ export function SocialScreen() {
     >
       <TabsScrollView
         label={t('play.contacts')}
-        value={tab}
-        onChange={setTab}
-        onRefresh={() => Promise.all([following.refetch(), followers.refetch(), myProfile.refetch()])}
+        initialValue="following"
         pages={[
           {
             value: 'following',
             label: t('profile.following'),
-            content: <PeopleList list={following} direction="following" onOpen={openPlayer} onChallenge={setChallenged} />,
+            content: <PeopleList direction="following" onOpen={openPlayer} onChallenge={challenge} />,
           },
           {
             value: 'followers',
             label: t('topic.followers'),
-            content: <PeopleList list={followers} direction="followers" onOpen={openPlayer} onChallenge={setChallenged} />,
+            content: <PeopleList direction="followers" onOpen={openPlayer} onChallenge={challenge} />,
           },
         ]}
       />

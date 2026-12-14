@@ -9,16 +9,25 @@ function harness() {
   const jsx = (type, props) => ({ type, props })
   const mocks = {
     react: {
-      useContext: () => context, useEffect() {}, useCallback: fn => fn,
-      useImperativeHandle() {}, useMemo: fn => fn(), useRef: value => ({ current: value }),
-      useState: initial => [typeof initial === 'function' ? initial() : initial, () => {}],
+      useContext: () => context,
+      useEffect() {},
+      useCallback: (fn) => fn,
+      useImperativeHandle() {},
+      useMemo: (fn) => fn(),
+      useRef: (value) => ({ current: value }),
+      useState: (initial) => [typeof initial === 'function' ? initial() : initial, () => {}],
     },
     'react/jsx-runtime': { jsx, jsxs: jsx },
     'react-native': { View: 'View', ScrollView: 'ScrollView', RefreshControl: 'RefreshControl', Platform: { OS: 'android' } },
     'react-native-collapsible-tabs-native': { CollapsibleTabView: 'NativeTabs' },
     'react-native-reanimated': {
-      useSharedValue: value => ({ value }), useEvent: fn => fn,
-      useDerivedValue: fn => ({ get value() { return fn() } }),
+      useSharedValue: (value) => ({ value }),
+      useEvent: (fn) => fn,
+      useDerivedValue: (fn) => ({
+        get value() {
+          return fn()
+        },
+      }),
       useAnimatedReaction: (prepare, react) => reactions.push(() => react(prepare())),
     },
     './sticky-header': { StickyHeaderContext: { Provider: 'HeaderProvider' } },
@@ -29,19 +38,31 @@ function harness() {
     '../tokens.generated': { tokens: { space: { 2: 4, 3: 8, 4: 12, 5: 16 } } },
     './horizontal-gesture': { HorizontalGestureContext: { Provider: 'HorizontalProvider' } },
     './scroll-to-top-pill': { ScrollToTopPill: 'ScrollToTopPill' },
-    './tab-page': { TabPageActiveContext: { Provider: 'TabPageProvider' } },
+    './tab-page': {
+      TabPageActiveContext: { Provider: 'TabPageProvider' },
+      ActiveTabContext: { Provider: 'ActiveTabProvider' },
+      TabRefreshContext: { Provider: 'TabRefreshProvider' },
+      TabScene: 'TabScene',
+      useTabActivation: (initial) => ({ index: initial, activeIndex: initial, select() {}, settle() {} }),
+      useTabRefreshRegistry: () => ({ register: () => () => {}, refresh: async () => undefined }),
+    },
+    './tab-lists': { TabSkeleton: 'TabSkeleton' },
     './tab-bar-inset': { useTabBarInset: () => 0, withBottomInset: (style) => style, tabBarScrollInsets: () => ({}) },
     '../haptics': { haptic() {} },
   }
-  const load = file => {
+  const load = (file) => {
     const module = { exports: {} }
     const code = ts.transpileModule(fs.readFileSync(require.resolve(file), 'utf8'), {
       compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
     }).outputText
-    new Function('require', 'module', 'exports', code)(id => {
-      assert.ok(id in mocks, `Missing mock ${id}`)
-      return mocks[id]
-    }, module, module.exports)
+    new Function('require', 'module', 'exports', code)(
+      (id) => {
+        assert.ok(id in mocks, `Missing mock ${id}`)
+        return mocks[id]
+      },
+      module,
+      module.exports,
+    )
     return module.exports
   }
   mocks['./header-geometry'] = load('../src/design-system/mobile/header-geometry.ts')
@@ -59,11 +80,14 @@ function harness() {
   context = find(screen, 'HeaderProvider').props.value
   const upper = find(screen, 'HeaderSeparator')
   const { TabsScrollView } = load('../src/design-system/mobile/tabs-scroll-view.tsx')
-  const tree = TabsScrollView({ label: 'Pages', pages: [{ value: 'one', label: 'One', content: null }], value: 'one', onChange() {} })
+  const tree = TabsScrollView({ label: 'Pages', pages: [{ value: 'one', label: 'One', content: null }], initialValue: 'one' })
   function find(node, type) {
     if (!node || typeof node !== 'object') return
     if (node.type === type) return node
-    for (const child of [node.props?.children].flat(Infinity)) { const found = find(child, type); if (found) return found }
+    for (const child of [node.props?.children].flat(Infinity)) {
+      const found = find(child, type)
+      if (found) return found
+    }
   }
   const shell = find(tree, 'NativeTabs')
   const lower = find(shell.props.renderTabBar(), 'HeaderSeparator')
@@ -71,7 +95,7 @@ function harness() {
     update(offset, collapsibleHeight, pageOffset = offset) {
       shell.props.onHeaderOffsetChange({ offset, collapsibleHeight, pull: 0 })
       shell.props.onScrollOffsetChange({ offset: pageOffset })
-      reactions.forEach(run => run())
+      reactions.forEach((run) => run())
       return { top: upper.props.progress.value, bottom: lower.props.progress.value }
     },
   }
@@ -104,5 +128,8 @@ test('parallax separator waits for the compact title to finish its fade, includi
   const { compactHeaderEdge, headerSeparators } = module.exports
   const beforeTabs = headerSeparators({ offset: 40, collapsibleHeight: 100, measured: true }, 40)
   assert.equal(beforeTabs.top, 1, 'a normal header already has its separator')
-  assert.deepEqual([0, 0.5, 0.999, 1, 1, 0.999, 0.5, 0].map(progress => compactHeaderEdge(progress) * beforeTabs.top), [0, 0, 0, 1, 1, 0, 0, 0])
+  assert.deepEqual(
+    [0, 0.5, 0.999, 1, 1, 0.999, 0.5, 0].map((progress) => compactHeaderEdge(progress) * beforeTabs.top),
+    [0, 0, 0, 1, 1, 0, 0, 0],
+  )
 })

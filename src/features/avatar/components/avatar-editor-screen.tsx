@@ -1,5 +1,5 @@
 import { router } from '@/shared/navigation/router'
-import { useMemo, useState, type ReactNode } from 'react'
+import { memo, useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
@@ -13,6 +13,7 @@ import {
   TabScrollView,
   TabsScrollView,
   tokens,
+  useTabRefresh,
   useTheme,
   type TabsScrollPage,
   TopBannerFrame,
@@ -58,6 +59,119 @@ function Section({ title, children }: { title?: string; children: ReactNode }) {
   )
 }
 
+/** Onglet Style : styles d'avatar débloqués ou non, avec leurs récompenses (lectures possédées par l'onglet). */
+const StyleTab = memo(function StyleTab({
+  choice,
+  onChoose,
+  onPremium,
+}: {
+  choice: AvatarConfig
+  onChoose: (config: AvatarConfig) => void
+  onPremium: () => void
+}) {
+  const t = useT()
+  const me = useMe(useSessionUserId())
+  const rewards = useMyRewards()
+  const badges = useMyBadges()
+  useTabRefresh('avatar-rewards', () => Promise.all([rewards.refetch(), badges.refetch()]))
+  const data = me.data
+  const seed = data?.userId ?? 'joutio'
+  const styles = avatarStylesFor(data, rewards.data, badges.data)
+  const style = styleOf(JSON.stringify(choice))
+  const render = (config: AvatarConfig) => avatarSvg(JSON.stringify(config), seed) ?? undefined
+  return (
+    <TabScrollView contentContainerStyle={{ ...PAGE, gap: tokens.space[4] }}>
+      <RadioGroup label={t('mobile.avatar.styleLabel')} style={{ gap: tokens.space[4] }}>
+        {styles.map((entry) => {
+          const active = entry.id === style
+          return (
+            <RewardCard
+              key={entry.id}
+              title={entry.title}
+              rule={entry.rule}
+              progress={entry.progress}
+              progressLabel={entry.progressLabel}
+              state={active ? 'active' : entry.usable ? 'unlocked' : entry.state}
+              image={render(withStyle(choice, entry.id as AvatarStyleId))}
+              avatarName={data?.pseudonym}
+              onSelect={entry.usable ? () => onChoose(withStyle(choice, entry.id as AvatarStyleId)) : undefined}
+              cta={entry.state === 'premium' ? { label: t('profile.discoverPremium'), onPress: onPremium } : undefined}
+            />
+          )
+        })}
+      </RadioGroup>
+    </TabScrollView>
+  )
+})
+
+/** Onglet d'une partie du style : variantes et couleur, choix remonté à l'écran. */
+const SectionPage = memo(function SectionPage({
+  item,
+  choice,
+  seed,
+  width,
+  onPatch,
+}: {
+  item: AvatarStyleSection
+  choice: AvatarConfig
+  seed: string
+  width: number
+  onPatch: (patch: AvatarConfig) => void
+}) {
+  const t = useT()
+  const style = styleOf(JSON.stringify(choice))
+  const definition = style !== 'base' ? getAvatarStyle(style) : undefined
+  const render = (config: AvatarConfig) => avatarSvg(JSON.stringify(config), seed) ?? undefined
+  const set = onPatch
+  const fieldOf = (key: 'variantField' | 'colorField') => item[key] as string | undefined
+  return (
+    <TabScrollView contentContainerStyle={PAGE}>
+      <View style={{ gap: tokens.space[6] }}>
+        {item.variantField && item.variants && (
+          <RadioGroup label={avatarT(item.labelKey)} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: TILE_GAP }}>
+            {[...(item.allowsNone ? ['none'] : []), ...item.variants].map((variant) => {
+              const field = fieldOf('variantField') as string
+              const current = choice[field] ?? definition?.defaults[field]
+              return (
+                <OptionTile
+                  key={variant}
+                  label={variant === 'none' ? avatarT(NONE_LABEL_KEY) : variantLabel(item, variant)}
+                  image={render({ ...choice, [field]: variant }) ?? ''}
+                  selected={current === variant}
+                  onSelect={() => set({ [field]: variant } as AvatarConfig)}
+                  style={{ width }}
+                />
+              )
+            })}
+          </RadioGroup>
+        )}
+        {item.colorField && item.colors && (
+          // Partie sans variantes (peau, fond) : l'onglet porte déjà son nom.
+          <Section title={item.variantField ? (item.colorLabelKey ? avatarT(item.colorLabelKey) : avatarT('avatar.color')) : undefined}>
+            <RadioGroup
+              label={item.colorLabelKey ? avatarT(item.colorLabelKey) : avatarT('avatar.color')}
+              style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tokens.space[2] }}
+            >
+              {item.colors.map((color, index) => {
+                const field = fieldOf('colorField') as string
+                return (
+                  <ColorSwatch
+                    key={color}
+                    color={color}
+                    label={t('avatar.colorN', { label: item.colorLabelKey ? avatarT(item.colorLabelKey) : avatarT('avatar.color'), n: index + 1 })}
+                    selected={(choice[field] ?? definition?.defaults[field]) === color}
+                    onSelect={() => set({ [field]: color } as AvatarConfig)}
+                  />
+                )
+              })}
+            </RadioGroup>
+          </Section>
+        )}
+      </View>
+    </TabScrollView>
+  )
+})
+
 /**
  * Éditeur d'avatar (`avatar.md`), identique à `joutio-web` : onglet Style, puis **un onglet par partie** du style choisi
  * (yeux, sourcils, nez…, 2026-11-14), avec ses variantes (« Aucun » si l'élément est facultatif) et sa couleur. La barre
@@ -70,11 +184,9 @@ export function AvatarEditorScreen() {
   const insets = useSafeAreaInsets()
   const screenTop = useScreenTopInset()
   const { width: screenWidth } = useWindowDimensions()
-  const tile = { width: tileWidth(screenWidth) }
+  const tile = tileWidth(screenWidth)
   const me = useMe(useSessionUserId())
   const data = me.data
-  const rewards = useMyRewards()
-  const badges = useMyBadges()
   const save = useUpdateAvatar(me.data?.userId ?? '')
   const showPremium = usePremiumSheet((state) => state.show)
   const initial = useMemo<AvatarConfig>(() => {
@@ -82,98 +194,28 @@ export function AvatarEditorScreen() {
     return parsed && parsed.style !== 'base' ? parsed : { style: 'base' }
   }, [data?.avatarOptions])
   const [choice, setChoice] = useState<AvatarConfig>(initial)
-  const [tab, setTab] = useState<string>('style')
+  const tabRef = useRef<string>('style')
   const seed = data?.userId ?? 'joutio'
   const style = styleOf(JSON.stringify(choice))
   const dicebear = style !== 'base'
   const definition = dicebear ? getAvatarStyle(style) : undefined
   const changed = JSON.stringify(choice) !== JSON.stringify(initial)
   const render = (config: AvatarConfig) => avatarSvg(JSON.stringify(config), seed) ?? undefined
-  const styles = avatarStylesFor(data, rewards.data, badges.data)
-  const set = (patch: AvatarConfig) => setChoice({ ...choice, ...patch })
-
-  const section = (item: AvatarStyleSection) => (
-    <View key={item.id} style={{ gap: tokens.space[6] }}>
-      {item.variantField && item.variants && (
-        <RadioGroup label={avatarT(item.labelKey)} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: TILE_GAP }}>
-          {[...(item.allowsNone ? ['none'] : []), ...item.variants].map((variant) => {
-            const field = item.variantField as string
-            const current = choice[field] ?? definition?.defaults[field]
-            return (
-              <OptionTile
-                key={variant}
-                label={variant === 'none' ? avatarT(NONE_LABEL_KEY) : variantLabel(item, variant)}
-                image={render({ ...choice, [field]: variant }) ?? ''}
-                selected={current === variant}
-                onSelect={() => set({ [field]: variant })}
-                style={tile}
-              />
-            )
-          })}
-        </RadioGroup>
-      )}
-      {item.colorField && item.colors && (
-        // Partie sans variantes (peau, fond) : l'onglet porte déjà son nom.
-        <Section title={item.variantField ? (item.colorLabelKey ? avatarT(item.colorLabelKey) : avatarT('avatar.color')) : undefined}>
-          <RadioGroup
-            label={item.colorLabelKey ? avatarT(item.colorLabelKey) : avatarT('avatar.color')}
-            style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tokens.space[2] }}
-          >
-            {item.colors.map((color, index) => {
-              const field = item.colorField as string
-              return (
-                <ColorSwatch
-                  key={color}
-                  color={color}
-                  label={t('avatar.colorN', { label: item.colorLabelKey ? avatarT(item.colorLabelKey) : avatarT('avatar.color'), n: index + 1 })}
-                  selected={(choice[field] ?? definition?.defaults[field]) === color}
-                  onSelect={() => set({ [field]: color })}
-                />
-              )
-            })}
-          </RadioGroup>
-        </Section>
-      )}
-    </View>
-  )
+  // Remonte un choix partiel de la page au choix complet, sans recréer de callback par page.
+  const patch = useCallback((partial: AvatarConfig) => setChoice((current) => ({ ...current, ...partial })), [])
 
   const stylePage: TabsScrollPage<string> = {
     value: 'style',
     label: avatarT('avatar.editor.style'),
-    content: (
-      <TabScrollView contentContainerStyle={{ ...PAGE, gap: tokens.space[4] }}>
-        <RadioGroup label={t('mobile.avatar.styleLabel')} style={{ gap: tokens.space[4] }}>
-          {styles.map((entry) => {
-            const active = entry.id === style
-            return (
-              <RewardCard
-                key={entry.id}
-                title={entry.title}
-                rule={entry.rule}
-                progress={entry.progress}
-                progressLabel={entry.progressLabel}
-                state={active ? 'active' : entry.usable ? 'unlocked' : entry.state}
-                image={render(withStyle(choice, entry.id as AvatarStyleId))}
-                avatarName={data?.pseudonym}
-                onSelect={entry.usable ? () => setChoice(withStyle(choice, entry.id)) : undefined}
-                cta={entry.state === 'premium' ? { label: t('profile.discoverPremium'), onPress: () => showPremium() } : undefined}
-              />
-            )
-          })}
-        </RadioGroup>
-      </TabScrollView>
-    ),
+    content: <StyleTab choice={choice} onChoose={setChoice} onPremium={showPremium} />,
   }
 
   const sections = definition ? definition.groups.flatMap((group) => group.sections) : []
   const values = ['style', ...sections.map((item) => item.id)]
-  const current = values.includes(tab) ? tab : 'style'
-  const active = values.indexOf(current)
-  const sectionPages: TabsScrollPage<string>[] = sections.map((item, index) => ({
+  const sectionPages: TabsScrollPage<string>[] = sections.map((item) => ({
     value: item.id,
     label: avatarT(item.labelKey),
-    // Fenêtre de rendu : l'onglet ouvert et ses voisins, pour un balayage sans page blanche.
-    content: <TabScrollView contentContainerStyle={PAGE}>{Math.abs(index + 1 - active) <= 1 ? section(item) : null}</TabScrollView>,
+    content: <SectionPage item={item} choice={choice} seed={seed} width={tile} onPatch={patch} />,
   }))
   const pages = [stylePage, ...sectionPages]
 
@@ -199,11 +241,14 @@ export function AvatarEditorScreen() {
           <TabsScrollView<string>
             key={style}
             label={t('avatar.tabs')}
-            value={current}
-            onChange={setTab}
+            initialValue={values.includes(tabRef.current) ? tabRef.current : 'style'}
+            onTabChange={(next) => {
+              tabRef.current = next
+            }}
             pages={pages}
             scrollToTopPill={false}
             scrollableTabs={pages.length > 4}
+            refreshable={false}
           />
         </View>
       </View>

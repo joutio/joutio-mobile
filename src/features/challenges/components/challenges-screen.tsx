@@ -14,11 +14,12 @@ import { usePlayerRef } from '@joutio/client/profile'
 import { useTopic } from '@joutio/client/topics'
 import { router } from '@/shared/navigation/router'
 import { useLocalSearchParams } from 'expo-router'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { RefreshControl, View } from 'react-native'
 import {
   Button,
   ChallengeListRow,
+  type CollapsibleTabsRef,
   DoorOpenIcon,
   SwordIcon,
   DragToLoadMore,
@@ -207,13 +208,15 @@ export function ChallengesScreen() {
   const cancel = useCancelRooms()
   const remind = useRemindRoom()
   const createRoom = useCreatePrivateRoom()
-  const [tab, setTab] = useState<ChallengesTab>('received')
+  const tabsRef = useRef<CollapsibleTabsRef>(null)
   // Onglet demandé par une notification : appliqué puis effacé, pour qu'une même demande rejoue plus tard.
   const params = useLocalSearchParams<{ tab?: string }>()
+  const [requestedTab, setRequestedTab] = useState<ChallengesTab | undefined>(() => TABS().find((item) => item.value === params.tab)?.value)
   useEffect(() => {
-    const requested = TABS().find((item) => item.value === params.tab)?.value
-    if (!requested) return
-    setTab(requested)
+    const index = TABS().findIndex((item) => item.value === params.tab)
+    if (index < 0) return
+    setRequestedTab(TABS()[index]?.value)
+    tabsRef.current?.setIndex(index)
     router.setParams({ tab: undefined })
   }, [params.tab])
   const [receivedPages, setReceivedPages] = useState(1)
@@ -429,9 +432,9 @@ export function ChallengesScreen() {
   return (
     <Screen inTabs scroll={false} header={header} overlay={overlay}>
       <TabsScrollView
+        tabsRef={tabsRef}
         label={t('nav.challenges')}
-        value={tab}
-        onChange={setTab}
+        initialValue={requestedTab ?? 'received'}
         onRefresh={reload}
         // Le nombre suit le libellé (« Reçus · 5 ») ; sans élément, le libellé seul.
         pages={TABS().map((item) => ({
