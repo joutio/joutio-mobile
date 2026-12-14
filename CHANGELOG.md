@@ -1,3 +1,9 @@
+## [0.9.2](https://github.com/joutio/joutio-mobile/compare/v0.9.1...v0.9.2) (2026-12-14)
+
+### Reverts
+
+* Revert "perf(mobile): isolate tab rendering and defer content until activation" ([e89e21c](https://github.com/joutio/joutio-mobile/commit/e89e21cda95346c4d0e9786d13359657265be936))
+
 ## [0.9.1](https://github.com/joutio/joutio-mobile/compare/v0.9.0...v0.9.1) (2026-12-14)
 
 ### Performance Improvements
