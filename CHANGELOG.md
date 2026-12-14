@@ -1,3 +1,9 @@
+## [0.8.0](https://github.com/joutio/joutio-mobile/compare/v0.7.0...v0.8.0) (2026-12-14)
+
+### Features
+
+* follow the 64 px MobileTopBar token and its zones ([301ac3c](https://github.com/joutio/joutio-mobile/commit/301ac3c0717016e4dc4a170883cf6d7d8dd0df91))
+
 ## [0.7.0](https://github.com/joutio/joutio-mobile/compare/v0.6.0...v0.7.0) (2026-12-14)
 
 ### Features
