@@ -1,3 +1,9 @@
+## [0.7.0](https://github.com/joutio/joutio-mobile/compare/v0.6.0...v0.7.0) (2026-12-14)
+
+### Features
+
+* follow @joutio/client 0.8.0 and resolve equipped titles in the reader language ([377feeb](https://github.com/joutio/joutio-mobile/commit/377feeb52962d7c60d3eae1c7ceacb1c50ecad16))
+
 ## [0.6.0](https://github.com/joutio/joutio-mobile/compare/v0.5.0...v0.6.0) (2026-12-10)
 
 ### Features
