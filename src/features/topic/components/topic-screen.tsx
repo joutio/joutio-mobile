@@ -22,6 +22,8 @@ import {
   Skeleton,
   ProgressBar,
   Stat,
+  TabScrollView,
+  useTransitionDone,
   Pill,
   Text,
   useTheme,
@@ -31,10 +33,10 @@ import {
 } from '@/design-system'
 import { useMe } from '@joutio/client/me'
 import { topicName } from '@/shared/utils/topic-name'
-import { useFollowTopic, useTopicOverview } from '../hooks/use-topic'
+import { useFollowTopic, useTopicLeaderboard, useTopicOverview } from '../hooks/use-topic'
 import { formatNumber, tierLabel } from '../lib/format'
 import type { WallPostMock } from '../lib/wall-mocks'
-import { BoardTab, TopicBoardBar } from './board-tab'
+import { BOARD_TOP, BoardTab, MyBoardRow } from './board-tab'
 import { DuelSheet } from './duel-sheet'
 import { ReportTopicSheet } from './report-topic-sheet'
 import { GamesTab } from './games-tab'
@@ -80,6 +82,16 @@ export function openTopic(
   })
 }
 
+function Loading() {
+  return (
+    <TabScrollView contentContainerStyle={{ gap: tokens.space[4], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[2] }}>
+      <Skeleton shape="row" />
+      <Skeleton shape="card" />
+      <Skeleton shape="card" />
+    </TabScrollView>
+  )
+}
+
 /**
  * Fiche sujet (`design/specs/screens/fiche-sujet.md`) : image en parallaxe, actions et chiffres du sujet, onglets
  * Parties, Classement et Progression (Mur conservé, désactivé pour le MVP). Tirer recharge toute la page.
@@ -91,9 +103,14 @@ export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
   const me = useMe(useSessionUserId())
   const pseudonym = me.data?.pseudonym ?? t('mobile.authoring.me')
   const overview = useTopicOverview(topicId)
+  // L'écran s'ouvre tout de suite (titre et image viennent de la navigation) ; le contenu lourd attend la fin de la
+  // transition, des squelettes à sa place.
+  const ready = useTransitionDone()
+  const board = useTopicLeaderboard(topicId, ready)
   const follow = useFollowTopic(topicId)
   const wall = useWall(pseudonym)
 
+  const [tab, setTab] = useState<Tab>('games')
   const [duelOpen, setDuelOpen] = useState(false)
   const [reportOpen, setReportOpen] = useState(false)
   const [postOpen, setPostOpen] = useState(false)
@@ -107,6 +124,9 @@ export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
   const category = toCategoryCode(topic?.category ?? params.category)
   const image = topic?.bannerUrl ?? topic?.imageUrl ?? params.image ?? undefined
   const followed = topic?.followed ?? false
+
+  const myEntry = board.data?.me
+  const showMyRow = tab === 'board' && myEntry && myEntry.rank > BOARD_TOP
 
   const toggleFollow = () => {
     // Une requête en cours : on ignore les appuis répétés.
@@ -224,6 +244,7 @@ export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
         }
         tabsLabel={t('topic.tabs')}
         initialTab="games"
+        onTabChange={setTab}
         tabs={[
           {
             value: 'games',
@@ -233,13 +254,13 @@ export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
           {
             value: 'board',
             label: t('topic.tabBoard'),
-            content: <BoardTab topicId={topicId} topicName={name} rankingsPath={RANKINGS_PATH[stack]} />,
+            content: <BoardTab topicId={topicId} topicName={name} rankingsPath={RANKINGS_PATH[stack]} bottomInset={showMyRow ? 64 : 0} />,
           },
           ...(WALL_ENABLED ? [{ value: 'wall' as const, label: t('mobile.topic.wall'), content: <WallTab wall={wall} onComment={setCommented} /> }] : []),
-          { value: 'progress', label: t('topic.tabProgress'), content: <ProgressTab topicId={topicId} /> },
+          { value: 'progress', label: t('topic.tabProgress'), content: data ? <ProgressTab overview={data} /> : <Loading /> },
         ]}
-        floating={(active) =>
-          WALL_ENABLED && active === 'wall' ? (
+        floating={
+          WALL_ENABLED && tab === 'wall' ? (
             <IconButton
               icon={PencilSimpleIcon}
               label={t('mobile.topic.shareAnecdote')}
@@ -250,8 +271,8 @@ export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
             />
           ) : undefined
         }
-        bottomBar={(active) => (active === 'board' ? <TopicBoardBar topicId={topicId} /> : undefined)}
-        onRefresh={() => overview.refetch()}
+        bottomBar={showMyRow ? <MyBoardRow entry={myEntry} /> : undefined}
+        onRefresh={() => Promise.all([overview.refetch(), board.refetch()])}
       />
       <DuelSheet open={duelOpen} onClose={() => setDuelOpen(false)} topic={{ topicId, name, category }} />
       <ReportTopicSheet open={reportOpen} onClose={() => setReportOpen(false)} topicId={topicId} name={name} />

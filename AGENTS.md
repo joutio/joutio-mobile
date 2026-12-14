@@ -82,13 +82,6 @@ modules/          modules Expo locaux (bottom-load)   patches/  patch-package (r
   - La barre reste sur toute la consultation (piles `(tabs)/*`) ; les **tâches ciblées** et le plein
     écran vivent dans `(app)` et la recouvrent : duel, matchmaking, salon, résultat, éditeurs,
     atelier, suppression de compte.
-  - **Onglets internes** (`CollapsibleTabsScreen`, `TabsScrollView`) : l'état d'onglet vit dans le
-    conteneur (`initialValue`/`initialTab`), jamais dans l'écran parent, qui ne re-rend pas au switch ;
-    le contenu de chaque onglet est un composant `memo` qui possède ses lectures (`useTabRefresh(clé, refetch)`
-    pour le tiré) et ne monte qu'à sa première activation, une fois le pager posé (squelette avant), puis
-    reste monté ; `useTabActive()` pour un contenu lié à l'activation (animation), `useActiveTab()` pour une
-    barre du bas ou un bouton flottant du conteneur. Changer d'onglet ne re-rend aucune page inactive, ni
-    l'en-tête ni le parent.
   - Tout contenu défilant finit par `useTabBarInset()` (déjà compté par `Screen`, `ParallaxScreen`,
     `CollapsibleTabsScreen`).
   - Toujours `router` de `@/shared/navigation/router`, jamais d'`expo-router` : il ignore un
@@ -113,10 +106,9 @@ modules/          modules Expo locaux (bottom-load)   patches/  patch-package (r
     React en cours de geste ;
   - pager horizontal : `@expo/ui/community/pager-view`.
 - **Pull-to-refresh** : `refetch` des seuls hooks de l'écran (`useRefreshActive(...lectures)`), jamais une relecture
-  globale. Sur un écran à onglets, le tiré relit l'en-tête (`onRefresh`) puis les lectures déclarées par les onglets
-  visités (`useTabRefresh`, une clé par lecture partagée). `haptic('light')` **une seule fois**, après le verrou
-  anti-doublon, par `useGuardedRefresh` (déjà intégré à `Screen`, `ParallaxScreen`, `CollapsibleTabsScreen`,
-  `TabsScrollView`, `useRefreshActive`). Interdits : un verrou ou un `setRefreshing` maison. `DragToLoadMore` vibre
+  globale. `haptic('light')` **une seule fois**, après le verrou anti-doublon, par
+  `useGuardedRefresh` (déjà intégré à `Screen`, `ParallaxScreen`, `CollapsibleTabsScreen`,
+  `useRefreshActive`). Interdits : un verrou ou un `setRefreshing` maison. `DragToLoadMore` vibre
   aussi une fois par chargement accepté.
 - **Clavier** :
   - `Screen` défile dans un `KeyboardAwareScrollView` ;

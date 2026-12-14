@@ -1,5 +1,4 @@
 import { router } from '@/shared/navigation/router'
-import { memo } from 'react'
 import {
   Button,
   EmptyState,
@@ -11,8 +10,6 @@ import {
   TabScrollView,
   Text,
   tokens,
-  useActiveTab,
-  useTabRefresh,
   TrophyIcon,
   WarningCircleIcon,
 } from '@/design-system'
@@ -56,38 +53,21 @@ export function MyBoardRow({
   )
 }
 
-/** Ligne du joueur en barre fixe : montée seulement quand l'onglet Classement est posé. */
-export function TopicBoardBar({ topicId }: { topicId: string }) {
-  const active = useActiveTab()
-  if (active !== 'board') return null
-  return <TopicMyRankRow topicId={topicId} />
-}
-
-function TopicMyRankRow({ topicId }: { topicId: string }) {
-  const board = useTopicLeaderboard(topicId)
-  useTabRefresh('topic-board', () => board.refetch())
-  const entry = board.data?.me
-  if (!entry || entry.rank <= BOARD_TOP) return null
-  return <MyBoardRow entry={entry} />
-}
-
 /** Onglet Classement : Top 10 depuis toujours, podium puis rangs 4 à 10. */
-export const BoardTab = memo(function BoardTab({
+export function BoardTab({
   topicId,
   topicName,
   rankingsPath,
+  bottomInset,
 }: {
   topicId: string
   topicName: string
   rankingsPath: '/home/rankings' | '/topics/rankings' | '/profile/rankings' | '/social/rankings'
+  bottomInset: number
 }) {
   const t = useT()
   const identity = usePlayerIdentity()
   const board = useTopicLeaderboard(topicId)
-  useTabRefresh('topic-board', () => board.refetch())
-  const myEntry = board.data?.me
-  // La ligne du joueur (hors top 10) est en barre fixe au-dessus de la barre d'onglets.
-  const bottomInset = myEntry && myEntry.rank > BOARD_TOP ? 64 : 0
   const entries = board.data?.entries.content ?? []
   const [first, second, third, ...rest] = entries
   const podium = [first, second, third].filter((entry): entry is LeaderboardEntryView => entry !== undefined)
@@ -171,4 +151,4 @@ export const BoardTab = memo(function BoardTab({
       )}
     </TabScrollView>
   )
-})
+}

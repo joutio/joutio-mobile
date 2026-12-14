@@ -12,7 +12,7 @@ import {
   type QuestionReportReason,
   MAX_REJECT,
 } from '@joutio/client/authoring'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { View } from 'react-native'
 import {
@@ -31,7 +31,6 @@ import {
   Skeleton,
   DragToLoadMore,
   TabLoadMoreScrollView,
-  type CollapsibleTabsRef,
   TabsScrollView,
   Text,
   tokens,
@@ -70,9 +69,9 @@ export function ModerationScreen() {
   const questions = useTopicQuestions(topicId)
   const reports = useReportQueue(workshop.permissions?.canManage === true ? topicId : '')
   const moderate = useModerateQuestion(topicId)
-  const tabsRef = useRef<CollapsibleTabsRef>(null)
+  const [tab, setTab] = useState<Tab>(params.tab === 'reports' ? 'reports' : 'pending')
   useEffect(() => {
-    if (params.tab === 'reports') tabsRef.current?.setIndex(1)
+    if (params.tab === 'reports') setTab('reports')
   }, [params.tab])
   const [rejecting, setRejecting] = useState<QuestionEditorView>()
   const rejectForm = useForm({ resolver: zodResolver(rejectQuestionSchema), mode: 'onChange', defaultValues: { reason: '' } })
@@ -257,11 +256,10 @@ export function ModerationScreen() {
     >
       <View style={{ flex: 1 }}>
         <TabsScrollView<Tab>
-          tabsRef={tabsRef}
           label={t('workshop.moderation')}
-          initialValue={params.tab === 'reports' ? 'reports' : 'pending'}
+          value={tab}
+          onChange={setTab}
           scrollToTopPill={false}
-          refreshable={false}
           pages={[
             { value: 'pending', label: t('workshop.toValidate', { count: pending.length }), content: pendingPage },
             { value: 'reports', label: t('workshop.reportsTab', { count: reported.length }), content: reportsPage },

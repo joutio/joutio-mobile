@@ -12,7 +12,6 @@ import {
   toCategoryCode,
   tokens,
   TopicRow,
-  useTabRefresh,
   WarningCircleIcon,
 } from '@/design-system'
 import type { TopicCardView } from '@joutio/client/topics'
@@ -43,7 +42,6 @@ export function MyTopicsList({ gutter }: { gutter: number }) {
   const t = useT()
   const topics = useMyTopics()
   const todo = useTopicTodo()
-  useTabRefresh('home-creation', () => Promise.all([topics.refetch(), todo.refetch()]))
   const create = useCreateTopic()
   const { premium, limits, askPremium } = useCreationLimits()
   const { frozen, published } = useFrozen()

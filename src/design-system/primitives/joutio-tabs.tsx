@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { View, type StyleProp, type ViewStyle } from 'react-native'
 import Animated, {
   ReduceMotion,
@@ -41,52 +41,8 @@ export interface JoutioTabsProps<T extends string> {
   style?: StyleProp<ViewStyle>
 }
 
-interface TabItemProps {
-  option: JoutioTabOption<string>
-  index: number
-  total: number
-  selected: boolean
-  scrollable: boolean
-  width: number
-  onSelect: (value: string) => void
-  onMeasure: (index: number, frame: { x: number; width: number }) => void
-}
-
-/** Un onglet : mémoïsé, seuls l'ancien et le nouvel onglet sélectionné se re-rendent au switch. */
-const TabItem = memo(function TabItem({ option, index, total, selected, scrollable, width, onSelect, onMeasure }: TabItemProps) {
-  const t = useT()
-  return (
-    <PressableScale
-      accessibilityRole="tab"
-      accessibilityLabel={option.label}
-      accessibilityState={{ selected }}
-      accessibilityHint={t('common.countOf', { index: index + 1, total })}
-      pressedScale={1}
-      haptic="selection"
-      onPress={() => onSelect(option.value)}
-      onLayout={(event) => {
-        const { x, width: itemWidth } = event.nativeEvent.layout
-        onMeasure(index, { x, width: itemWidth })
-      }}
-      style={({ pressed }) => ({
-        height: 36,
-        flexGrow: 1,
-        minWidth: scrollable && width > 0 ? Math.max(0, (width - tokens.space[2] * 2 - 2 * (total - 1)) / total) : undefined,
-        flexBasis: scrollable ? 'auto' : 0,
-        paddingHorizontal: 6,
-        alignItems: 'center',
-        justifyContent: 'center',
-        opacity: pressed ? 0.6 : 1,
-      })}
-    >
-      <Text variant="callout" weight={selected ? '600' : undefined} color={selected ? 'text' : 'muted'} numberOfLines={1}>
-        {option.label}
-      </Text>
-    </PressableScale>
-  )
-})
-
 export function JoutioTabs<T extends string>({ options, value, onChange, label, scrollable = false, position, style }: JoutioTabsProps<T>) {
+  const t = useT()
   const { colors, radius } = useTheme()
   const reduced = useReducedMotion()
   const scroller = useAnimatedRef<Animated.ScrollView>()
@@ -147,33 +103,42 @@ export function JoutioTabs<T extends string>({ options, value, onChange, label, 
     return { transform: [{ translateX: frame.x + r - 0.5 }, { scaleX: Math.max(frame.width - 2 * r + 1, 0) / PILL_BASE_WIDTH }] }
   })
 
-  const onChangeRef = useRef(onChange)
-  onChangeRef.current = onChange
-  const select = useCallback((value: string) => onChangeRef.current(value as T), [])
-  const optionsCount = options.length
-  const measure = useCallback(
-    (index: number, frame: { x: number; width: number }) => {
-      measured.current[index] = frame
-      const next = measured.current.slice(0, optionsCount)
-      if (next.filter(Boolean).length < optionsCount) return
-      frames.value = next
-      ready.value = 1
-    },
-    [frames, ready, optionsCount],
-  )
-  const items = options.map((option, index) => (
-    <TabItem
-      key={option.value}
-      option={option}
-      index={index}
-      total={optionsCount}
-      selected={index === selectedIndex}
-      scrollable={scrollable}
-      width={width}
-      onSelect={select}
-      onMeasure={measure}
-    />
-  ))
+  const items = options.map((option, index) => {
+    const selected = index === selectedIndex
+    return (
+      <PressableScale
+        key={option.value}
+        accessibilityRole="tab"
+        accessibilityLabel={option.label}
+        accessibilityState={{ selected }}
+        accessibilityHint={t('common.countOf', { index: index + 1, total: options.length })}
+        pressedScale={1}
+        haptic="selection"
+        onPress={() => onChange(option.value)}
+        onLayout={(event) => {
+          const { x, width: itemWidth } = event.nativeEvent.layout
+          measured.current[index] = { x, width: itemWidth }
+          if (measured.current.filter(Boolean).length < options.length) return
+          frames.value = [...measured.current]
+          ready.value = 1
+        }}
+        style={({ pressed }) => ({
+          height: 36,
+          flexGrow: 1,
+          minWidth: scrollable && width > 0 ? Math.max(0, (width - tokens.space[2] * 2 - 2 * (options.length - 1)) / options.length) : undefined,
+          flexBasis: scrollable ? 'auto' : 0,
+          paddingHorizontal: 6,
+          alignItems: 'center',
+          justifyContent: 'center',
+          opacity: pressed ? 0.6 : 1,
+        })}
+      >
+        <Text variant="callout" weight={selected ? '600' : undefined} color={selected ? 'text' : 'muted'} numberOfLines={1}>
+          {option.label}
+        </Text>
+      </PressableScale>
+    )
+  })
 
   // L'indicateur est dans le même repère que les options (padding du rail compris).
   const rail: ViewStyle = { flexDirection: 'row', gap: 2, padding: tokens.space[2], ...(scrollable ? { flexGrow: 1, minWidth: width } : {}) }

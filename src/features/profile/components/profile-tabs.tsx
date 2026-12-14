@@ -19,8 +19,6 @@ import {
   TabList,
   TabScrollView,
   Text,
-  useTabActive,
-  useTabRefresh,
   TitleRow,
   toCategoryCode,
   tokens,
@@ -29,18 +27,17 @@ import {
   WarningCircleIcon,
   BadgeFamilyRow,
   type MatchOutcome,
+  type TierCode,
 } from '@/design-system'
 import { useMe } from '@joutio/client/me'
-import { useMyTitles, useWearTitle } from '@/features/topic/hooks/use-topic'
+import { useWearTitle } from '@/features/topic/hooks/use-topic'
 import { dayLabel, formatNumber } from '@/features/topic/lib/format'
-import { DEFAULT_HISTORY_FILTERS, useHistory, streakHint, weekOf, type GameHistoryItemView, type TitleView } from '@joutio/client/profile'
+import type { GameHistoryItemView, TitleView, TopicStatView } from '@joutio/client/profile'
 import type { GameOutcome } from '@joutio/client/game'
 import { topicName } from '@/shared/utils/topic-name'
-import { badgesSummary, familiesOf, type BadgeFamilySummary } from '../lib/badges'
+import type { BadgeFamilySummary } from '../lib/badges'
 import { rankProgress, titleLabel } from '../lib/format'
 import { useLanguage, useT } from '@/lib/i18n'
-import { tierOf } from '@/shared/utils/tier'
-import { useMyActivity, useMyBadges, useMyTopics } from '../hooks/use-profile'
 import { useSessionUserId } from '@/features/auth'
 
 const GUTTER = tokens.space[5]
@@ -81,47 +78,41 @@ function Failed({ title, onRetry, retrying }: { title: string; onRetry: () => vo
 
 // ─── Statistiques ───
 
-/** Le donut se dessine à l'arrivée de l'onglet : seul ce composant suit l'état actif de la page. */
-function ActiveTopicsDonut({ label, data }: { label: string; data: { key: string; label: string; value: number; color: string }[] }) {
-  const active = useTabActive()
-  return <TopicsDonut label={label} data={data} play={active} />
+export interface StatsTabProps {
+  streak: { count: number; hint: string; week: import('@/design-system').StreakDay[] } | undefined
+  tier: TierCode | undefined
+  rating: number
+  wins: number
+  draws: number
+  losses: number
+  topics: readonly TopicStatView[] | undefined
+  /** Onglet affiché : le donut se dessine à son arrivée. */
+  active: boolean
+  onStreak: () => void
+  onRanks: () => void
+  onPlayed: () => void
 }
 
-export const StatsTab = memo(function StatsTab({ onRanks }: { onRanks: () => void }) {
+export function StatsTab({ streak, tier, rating, wins, draws, losses, topics, active, onStreak, onRanks, onPlayed }: StatsTabProps) {
   const t = useT()
-  const me = useMe(useSessionUserId())
-  const activity = useMyActivity()
-  const topics = useMyTopics()
-  useTabRefresh('profile-stats', () => Promise.all([activity.refetch(), topics.refetch()]))
+  const played = wins + draws + losses
+  const rank = tier ? rankProgress(tier, rating) : undefined
   const { categoryColor } = useTheme()
   // Référence stable : le donut est mémorisé et ne se redessine pas à chaque rendu de l'onglet.
   const donut = useMemo(
     () =>
-      (topics.data ?? [])
+      (topics ?? [])
         .filter((topic) => topic.games > 0)
         .map((topic) => ({ key: topic.topicId, label: topicName(topic.names), value: topic.games, color: categoryColor(toCategoryCode(topic.category)) })),
-    [topics.data, categoryColor],
+    [topics, categoryColor],
   )
-  if (!me.data) return <Loading />
-  const stats = me.data.stats
-  const progression = me.data.progression
-  const rating = progression?.rating ?? 0
-  const tier = progression ? tierOf(progression.rating) : undefined
-  const rank = tier ? rankProgress(tier, rating) : undefined
-  const wins = stats?.wins ?? 0
-  const draws = stats?.draws ?? 0
-  const losses = stats?.losses ?? 0
-  const played = wins + draws + losses
-  const streak = activity.data
-    ? { count: activity.data.currentStreak, hint: streakHint(activity.data, t, new Date()), week: weekOf(activity.data, new Date()) }
-    : undefined
   return (
     <TabScrollView contentContainerStyle={PAGE}>
       <View style={{ gap: tokens.space[4] }}>
         <SectionHeader
           title={t('profile.streak')}
           action={
-            <Button variant="plain" size="S" onPress={() => router.push('/profile/streak')}>
+            <Button variant="plain" size="S" onPress={onStreak}>
               {t('profile.calendar')}
             </Button>
           }
@@ -169,13 +160,13 @@ export const StatsTab = memo(function StatsTab({ onRanks }: { onRanks: () => voi
               <SectionHeader
                 title={t('profile.playedTopics')}
                 action={
-                  <Button variant="plain" size="S" onPress={() => router.push('/profile/played')}>
+                  <Button variant="plain" size="S" onPress={onPlayed}>
                     {t('home.seeAll')}
                   </Button>
                 }
               />
               <Card padding={tokens.space[3]}>
-                <ActiveTopicsDonut label={t('profile.playedTopics')} data={donut} />
+                <TopicsDonut label={t('profile.playedTopics')} data={donut} play={active} />
               </Card>
             </View>
           )}
@@ -183,19 +174,24 @@ export const StatsTab = memo(function StatsTab({ onRanks }: { onRanks: () => voi
       )}
     </TabScrollView>
   )
-})
+}
 
 // ─── Badges ───
 
-export const BadgesTab = memo(function BadgesTab({ onOpen }: { onOpen: (family: BadgeFamilySummary) => void }) {
+export interface BadgesTabProps {
+  families: readonly BadgeFamilySummary[] | undefined
+  summary: string | undefined
+  loading: boolean
+  error: boolean
+  retrying: boolean
+  onRetry: () => void
+  onOpen: (family: BadgeFamilySummary) => void
+}
+
+export function BadgesTab({ families, summary, loading, error, retrying, onRetry, onOpen }: BadgesTabProps) {
   const t = useT()
-  const language = useLanguage()
-  const badges = useMyBadges()
-  useTabRefresh('profile-badges', () => badges.refetch())
-  const families = useMemo(() => (badges.data ? familiesOf(badges.data, t, language) : undefined), [badges.data, t, language])
-  const summary = badges.data ? badgesSummary(badges.data, t) : undefined
-  if (badges.isPending) return <Loading />
-  if (badges.isError && !families) return <Failed title={t('profile.badgesError')} onRetry={() => void badges.refetch()} retrying={badges.isRefetching} />
+  if (loading) return <Loading />
+  if (error && !families) return <Failed title={t('profile.badgesError')} onRetry={onRetry} retrying={retrying} />
   const earned = (families ?? []).some((family) => family.earned > 0 || family.progress > 0)
   if (!families || !earned)
     return (
@@ -222,7 +218,7 @@ export const BadgesTab = memo(function BadgesTab({ onOpen }: { onOpen: (family: 
       }
     />
   )
-})
+}
 
 /** Familles visibles à l'ouverture de l'onglet. */
 const FAMILIES_ON_SCREEN = 3
@@ -243,22 +239,30 @@ const BadgeRow = memo(function BadgeRow({ family, onOpen }: { family: BadgeFamil
 
 // ─── Titres ───
 
+export interface TitlesTabProps {
+  titles: readonly TitleView[] | undefined
+  equippedKey: string | null | undefined
+  loading: boolean
+  error: boolean
+  retrying: boolean
+  onRetry: () => void
+  onAll: () => void
+}
+
 /** Les 5 derniers titres débloqués, groupés par date de déblocage (`profil.md` § 2). */
-export const TitlesTab = memo(function TitlesTab() {
+export function TitlesTab({ titles, equippedKey, loading, error, retrying, onRetry, onAll }: TitlesTabProps) {
   const t = useT()
   const language = useLanguage()
-  const titles = useMyTitles()
   const wear = useWearTitle()
-  if (titles.isPending) return <Loading />
-  if (titles.isError && !titles.data) return <Failed title={t('profile.titlesError')} onRetry={() => void titles.refetch()} retrying={titles.isRefetching} />
-  const all = titles.data?.titles
-  if (!all || all.length === 0)
+  if (loading) return <Loading />
+  if (error && !titles) return <Failed title={t('profile.titlesError')} onRetry={onRetry} retrying={retrying} />
+  if (!titles || titles.length === 0)
     return (
       <TabScrollView contentContainerStyle={PAGE}>
         <EmptyState icon={CrownSimpleIcon} title={t('profile.noTitlesTitle')} description={t('profile.noTitlesText')} />
       </TabScrollView>
     )
-  const recent = [...all].sort((a, b) => b.unlockedAt.localeCompare(a.unlockedAt)).slice(0, 5)
+  const recent = [...titles].sort((a, b) => b.unlockedAt.localeCompare(a.unlockedAt)).slice(0, 5)
   const groups: { day: string; titles: TitleView[] }[] = []
   for (const title of recent) {
     const day = dayLabel(new Date(title.unlockedAt))
@@ -271,7 +275,7 @@ export const TitlesTab = memo(function TitlesTab() {
       <SectionHeader
         title={t('profile.lastTitles')}
         action={
-          <Button variant="plain" size="S" onPress={() => router.push('/profile/titles')}>
+          <Button variant="plain" size="S" onPress={onAll}>
             {t('home.seeAll')}
           </Button>
         }
@@ -288,10 +292,10 @@ export const TitlesTab = memo(function TitlesTab() {
                 tier={title.tier}
                 title={titleLabel(title, language)}
                 topic={topicName(title.topic.names)}
-                worn={titles.data?.equippedKey === title.key}
+                worn={equippedKey === title.key}
                 wearing={wear.isPending && wear.variables === title.key}
                 disabled={wear.isPending}
-                onWear={() => wear.mutate(titles.data?.equippedKey === title.key ? null : title.key)}
+                onWear={() => wear.mutate(equippedKey === title.key ? null : title.key)}
                 last={index === group.titles.length - 1}
               />
             ))}
@@ -300,18 +304,24 @@ export const TitlesTab = memo(function TitlesTab() {
       ))}
     </TabScrollView>
   )
-})
+}
 
 // ─── Historique ───
 
-export const HistoryTab = memo(function HistoryTab() {
+export interface HistoryTabProps {
+  games: readonly GameHistoryItemView[] | undefined
+  loading: boolean
+  error: boolean
+  retrying: boolean
+  onRetry: () => void
+}
+
+export function HistoryTab({ games, loading, error, retrying, onRetry }: HistoryTabProps) {
   const t = useT()
-  const userId = useSessionUserId() ?? ''
-  const games = useHistory(userId || undefined, DEFAULT_HISTORY_FILTERS)
-  useTabRefresh('profile-history', () => games.refetch())
-  if (games.isPending) return <Loading />
-  if (games.isError && !games.data) return <Failed title={t('topic.gamesError')} onRetry={() => void games.refetch()} retrying={games.isRefetching} />
-  const finished = ((games.data?.pages ?? [])[0]?.content ?? []).filter((game) => OUTCOMES[game.outcome]).slice(0, 10)
+  const me = useMe(useSessionUserId())
+  if (loading) return <Loading />
+  if (error && !games) return <Failed title={t('topic.gamesError')} onRetry={onRetry} retrying={retrying} />
+  const finished = (games ?? []).filter((game) => OUTCOMES[game.outcome]).slice(0, 10)
   if (finished.length === 0)
     return (
       <TabScrollView contentContainerStyle={PAGE}>
@@ -330,7 +340,11 @@ export const HistoryTab = memo(function HistoryTab() {
       <SectionHeader
         title={t('topic.lastGames')}
         action={
-          <Button variant="plain" size="S" onPress={() => router.push({ pathname: '/profile/history', params: { userId, backLabel: t('nav.profile') } })}>
+          <Button
+            variant="plain"
+            size="S"
+            onPress={() => router.push({ pathname: '/profile/history', params: { userId: me.data?.userId, backLabel: t('nav.profile') } })}
+          >
             {t('home.seeAll')}
           </Button>
         }
@@ -366,4 +380,4 @@ export const HistoryTab = memo(function HistoryTab() {
       ))}
     </TabScrollView>
   )
-})
+}

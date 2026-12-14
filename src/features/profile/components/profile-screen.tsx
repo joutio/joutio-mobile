@@ -1,5 +1,5 @@
 import { router } from '@/shared/navigation/router'
-import { useCallback, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { countryFlag, countryName } from '@joutio/client/core/geo'
 import { ScrollView, View } from 'react-native'
 import {
@@ -23,13 +23,15 @@ import {
   WarningCircleIcon,
 } from '@/design-system'
 import { useMyAvatar } from '@/features/avatar/lib/avatar-preview'
+import { DEFAULT_HISTORY_FILTERS, useHistory, streakHint, weekOf } from '@joutio/client/profile'
 import { useMe } from '@joutio/client/me'
 import { ProfileNotificationButton } from '@/features/notifications/components/profile-notification-button'
 import { useMyTitles } from '@/features/topic/hooks/use-topic'
 import { formatNumber, tierLabel } from '@/features/topic/lib/format'
 import { useShare } from '@/features/share'
 import { tierOf } from '@/shared/utils/tier'
-import type { BadgeFamilySummary } from '../lib/badges'
+import { useMyActivity, useMyBadges, useMyTopics } from '../hooks/use-profile'
+import { badgesSummary, familiesOf, type BadgeFamilySummary } from '../lib/badges'
 import { titleLabel } from '../lib/format'
 import { BadgeFamilySheet, RanksSheet } from './profile-sheets'
 import { BadgesTab, HistoryTab, StatsTab, TitlesTab } from './profile-tabs'
@@ -47,17 +49,23 @@ export function ProfileScreen() {
   const language = useLanguage()
   const me = useMe(useSessionUserId())
   const data = me.data
+  const userId = data?.userId ?? ''
+  const badges = useMyBadges()
+  const activity = useMyActivity()
+  const topics = useMyTopics()
   const titles = useMyTitles()
+  const games = useHistory(userId || undefined, DEFAULT_HISTORY_FILTERS)
   const avatar = useMyAvatar()
+  const [tab, setTab] = useState<Tab>('stats')
   const [ranksOpen, setRanksOpen] = useState(false)
   const [family, setFamily] = useState<BadgeFamilySummary>()
   const [familyOpen, setFamilyOpen] = useState(false)
 
+  const families = useMemo(() => (badges.data ? familiesOf(badges.data, t, language) : undefined), [badges.data, t, language])
   const openFamily = useCallback((next: BadgeFamilySummary) => {
     setFamily(next)
     setFamilyOpen(true)
   }, [])
-  const openRanks = useCallback(() => setRanksOpen(true), [])
   const progression = data?.progression
   const rating = progression?.rating ?? 0
   const tier = progression ? tierOf(progression.rating) : undefined
@@ -157,30 +165,75 @@ export function ProfileScreen() {
         }
         tabsLabel={t('profile.tabs')}
         initialTab="stats"
+        onTabChange={setTab}
         tabs={[
           {
             value: 'stats',
             label: t('profile.tabStats'),
-            content: data ? <StatsTab onRanks={openRanks} /> : <TabSkeleton />,
+            content: data ? (
+              <StatsTab
+                streak={activity.data ? { count: activity.data.currentStreak, hint: streakHint(activity.data, t, new Date()), week: weekOf(activity.data, new Date()) } : undefined}
+                tier={tier}
+                rating={rating}
+                wins={stats?.wins ?? 0}
+                draws={stats?.draws ?? 0}
+                losses={stats?.losses ?? 0}
+                topics={topics.data}
+                active={tab === 'stats'}
+                onStreak={() => router.push('/profile/streak')}
+                onRanks={() => setRanksOpen(true)}
+                onPlayed={() => router.push('/profile/played')}
+              />
+            ) : (
+              <TabSkeleton />
+            ),
           },
           {
             value: 'badges',
             label: t('profile.tabBadges'),
-            content: <BadgesTab onOpen={openFamily} />,
+            content: (
+              <BadgesTab
+                families={families}
+                summary={badges.data ? badgesSummary(badges.data, t) : undefined}
+                loading={badges.isPending}
+                error={badges.isError}
+                retrying={badges.isRefetching}
+                onRetry={() => void badges.refetch()}
+                onOpen={openFamily}
+              />
+            ),
           },
           {
             value: 'titles',
             label: t('workshop.titles'),
-            content: <TitlesTab />,
+            content: (
+              <TitlesTab
+                titles={titles.data?.titles}
+                equippedKey={titles.data?.equippedKey}
+                loading={titles.isPending}
+                error={titles.isError}
+                retrying={titles.isRefetching}
+                onRetry={() => void titles.refetch()}
+                onAll={() => router.push('/profile/titles')}
+              />
+            ),
           },
           {
             value: 'history',
             label: t('profile.tabHistory'),
-            content: <HistoryTab />,
+            content: (
+              <HistoryTab
+                games={(games.data?.pages ?? [])[0]?.content}
+                loading={games.isPending}
+                error={games.isError}
+                retrying={games.isRefetching}
+                onRetry={() => void games.refetch()}
+              />
+            ),
           },
         ]}
-        // L'en-tête (profil, titre porté) ; les lectures des onglets visités passent par leur registre.
-        onRefresh={() => Promise.all([me.refetch(), titles.refetch()])}
+        // Tout ce que la page affiche (profil, statistiques, badges, titres, historique), pas seulement l'en-tête.
+        onRefresh={() => Promise.all([me.refetch(), badges.refetch(), activity.refetch(), topics.refetch(), titles.refetch(), games.refetch()])}
       />
       <RanksSheet open={ranksOpen} onClose={() => setRanksOpen(false)} name={name} avatar={avatar} tier={tier} />
       <BadgeFamilySheet open={familyOpen} family={family} onClose={() => setFamilyOpen(false)} />

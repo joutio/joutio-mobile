@@ -1,5 +1,4 @@
 import { router } from '@/shared/navigation/router'
-import { memo } from 'react'
 import { View } from 'react-native'
 import {
   Button,
@@ -13,7 +12,6 @@ import {
   Text,
   toCategoryCode,
   tokens,
-  useTabRefresh,
   WarningCircleIcon,
   type MatchOutcome,
 } from '@/design-system'
@@ -33,7 +31,7 @@ const subOf = (game: GameHistoryItemView) => {
 }
 
 /** Onglet Parties : mes 10 dernières parties du sujet, groupées par jour. */
-export const GamesTab = memo(function GamesTab({
+export function GamesTab({
   topicId,
   topicName,
   historyPath,
@@ -44,7 +42,6 @@ export const GamesTab = memo(function GamesTab({
 }) {
   const t = useT()
   const games = useTopicGames(topicId)
-  useTabRefresh('topic-games', () => games.refetch())
   // Parties terminées seulement : une partie en attente ou annulée n'a pas d'issue à montrer.
   const finished = (games.games ?? []).filter((game) => OUTCOMES[game.outcome])
   const groups: { day: string; games: GameHistoryItemView[] }[] = []
@@ -129,4 +126,4 @@ export const GamesTab = memo(function GamesTab({
       )}
     </TabScrollView>
   )
-})
+}
