@@ -1,3 +1,9 @@
+## [0.9.1](https://github.com/joutio/joutio-mobile/compare/v0.9.0...v0.9.1) (2026-12-14)
+
+### Performance Improvements
+
+* **mobile:** isolate tab rendering and defer content until activation ([af08265](https://github.com/joutio/joutio-mobile/commit/af08265179fb67c99ec62a85119976b95ef1abdb))
+
 ## [0.9.0](https://github.com/joutio/joutio-mobile/compare/v0.8.0...v0.9.0) (2026-12-14)
 
 ### Features
