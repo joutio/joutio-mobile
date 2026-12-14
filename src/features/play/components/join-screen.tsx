@@ -23,15 +23,16 @@ import {
   QuestionIcon,
   Screen,
   Skeleton,
+  TOP_BAR_HEIGHT,
   Text,
   TimerIcon,
   TopicCard,
+  XIcon,
   toCategoryCode,
   tokens,
-  useTheme,
-  XIcon,
   type Icon,
   type TierCode,
+  useTheme,
 } from '@/design-system'
 import { useSessionStore, useSessionUserId } from '@/features/auth'
 import { useMyAvatar } from '@/features/avatar/lib/avatar-preview'
@@ -152,7 +153,7 @@ function JoinContent({ me, myAvatar }: { me?: MeView; myAvatar?: string }) {
   const header = (
     <View
       style={{
-        height: 52,
+        height: TOP_BAR_HEIGHT,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',

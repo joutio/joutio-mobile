@@ -378,6 +378,9 @@ export const tokens = {
     "11": 80,
     "12": 96
   },
+  "size": {
+    "topBar": 64
+  },
   "radius": {
     "xs": 4,
     "sm": 8,

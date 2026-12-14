@@ -89,7 +89,7 @@ export function Button({
         const indicator = loading ? <Spinner size={iconSize} color={foreground} /> : IconComponent && <IconComponent size={iconSize} color={foreground} />
         const textVariant = size === 'L' ? 'headline' : 'callout'
         return (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.space[3], opacity }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.space[3], opacity, flexShrink: 1, minWidth: 0 }}>
             {iconPlacement === 'leading' && indicator}
             {subtitle ? (
               <View style={{ alignItems: 'center' }}>
@@ -101,7 +101,7 @@ export function Button({
                 </Text>
               </View>
             ) : (
-              <Text variant={textVariant} weight={regular ? '400' : '600'} color={foreground} numberOfLines={1}>
+              <Text variant={textVariant} weight={regular ? '400' : '600'} color={foreground} numberOfLines={1} style={{ flexShrink: 1 }}>
                 {children}
               </Text>
             )}

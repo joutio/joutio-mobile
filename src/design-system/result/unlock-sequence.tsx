@@ -5,6 +5,7 @@ import { View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ShareNetworkIcon } from '../icons'
 import { Button } from '../primitives/button'
+import { TOP_BAR_HEIGHT } from '../mobile/mobile-top-bar'
 import { IconButton } from '../primitives/icon-button'
 import { PageDots } from '../primitives/page-dots'
 import { ForceDark, useTheme } from '../theme/theme-provider'
@@ -40,7 +41,7 @@ function Body({ pages, step, onStepChange, onDone, onShare }: UnlockSequenceProp
   }
   return (
     <View style={{ flex: 1, overflow: 'hidden', backgroundColor: colors.bg, paddingTop: screenTop }}>
-      <View style={{ height: 52, flexDirection: 'row', alignItems: 'center', paddingLeft: tokens.space[5], paddingRight: tokens.space[3] }}>
+      <View style={{ height: TOP_BAR_HEIGHT, flexDirection: 'row', alignItems: 'center', paddingLeft: tokens.space[5], paddingRight: tokens.space[3] }}>
         <View style={{ flex: 1 }} />
         <PageDots count={steps} index={step} />
         <View style={{ flex: 1, alignItems: 'flex-end' }}>
