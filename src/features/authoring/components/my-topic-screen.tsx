@@ -4,12 +4,12 @@ import {
   questionStatus,
   workshopRole,
   customizedTierCount,
-  MASTERY_TIERS,
   MIN_QUESTIONS,
   playableCount,
   TITLE_LANGUAGES,
   type TitleLanguage,
 } from '@joutio/client/authoring'
+import { MASTERY_TIERS } from '@joutio/client/topics'
 import { useLocalSearchParams } from 'expo-router'
 import { router } from '@/shared/navigation/router'
 import { useState } from 'react'

@@ -1,22 +1,22 @@
 import { ListGroup, TabScrollView, TitleRow, tokens } from '@/design-system'
 import type { TopicOverviewView } from '@joutio/client/topics'
-import { topicName } from '@/shared/utils/topic-name'
-import { titleLabel } from '@joutio/client/authoring'
+import { titleLabel } from '@joutio/client/topics'
 import { useMyTitles, useWearTitle } from '../hooks/use-topic'
 import { formatNumber, MASTERY_TIERS, MASTERY_XP } from '../lib/format'
-import { useT } from '@/lib/i18n'
+import { useLanguage, useT } from '@/lib/i18n'
 
 /** Onglet Progression : tous les titres du sujet et leurs conditions. Un seul porté. */
 export function ProgressTab({ overview }: { overview: TopicOverviewView }) {
   const t = useT()
+  const language = useLanguage()
   const titles = useMyTitles()
   const wear = useWearTitle()
   const { topic, myProgress: progress } = overview
-  const name = topicName(topic.names)
   const reached = progress ? MASTERY_TIERS.indexOf(progress.tier) : -1
   // Le premier titre demande au moins une partie humaine terminée (`ProfileUpdateService.updateEquippedTitle`).
   const played = (progress?.games ?? 0) > 0
-  const label = (tier: (typeof MASTERY_TIERS)[number]) => titleLabel(overview.titles, tier, name)
+  const label = (tier: (typeof MASTERY_TIERS)[number]) =>
+    titleLabel({ names: topic.names, titles: overview.titles }, tier, language)
 
   return (
     <TabScrollView

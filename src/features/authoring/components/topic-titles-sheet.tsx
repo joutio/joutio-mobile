@@ -1,15 +1,13 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
   topicTitlesSchema,
-  MASTERY_TIERS,
   normalizeTitles,
   TITLE_MAX_LENGTH,
-  titleLabel,
   titlesChanged,
   titlesDraft,
   type TitleLanguage,
-  type TopicTitles,
 } from '@joutio/client/authoring'
+import { MASTERY_TIERS, titleLabel, type TopicTitles } from '@joutio/client/topics'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { useEffect, useState } from 'react'
 import { View } from 'react-native'
@@ -91,7 +89,7 @@ export function TopicTitlesSheet({
                     label={t(language === 'en' ? 'workshop.titleLabelEn' : 'workshop.titleLabel', { tier: t(tierKey(tier)) })}
                     placeholder={
                       language === 'en'
-                        ? titleLabel(normalizeTitles(draft), tier, topicName, 'fr')
+                        ? titleLabel({ names: { fr: topicName }, titles: normalizeTitles(draft) }, tier, 'fr')
                         : t('workshop.tierTitle', { tier: t(tierKey(tier)), topic: topicName })
                     }
                     value={field.value}

@@ -35,7 +35,7 @@ import { useMe } from '@joutio/client/me'
 import { useBotDifficulty, useStartMatchmaking, useStartTraining } from '@/features/play/hooks/use-play'
 import { useRematchRequest } from '../hooks/use-rematch-request'
 import { useMyTitles, useWearTitle } from '@/features/topic/hooks/use-topic'
-import { customTitle } from '@joutio/client/authoring'
+import { titleLabel } from '@joutio/client/topics'
 import { formatNumber, MASTERY_TIERS, MASTERY_XP, tierLabel } from '@/features/topic/lib/format'
 import { type BadgeView, type MasteryTier, nextStreakMilestone, usePlayerProfile } from '@joutio/client/profile'
 import { badgeUnlockOf } from '@/features/profile/lib/badges'
@@ -244,7 +244,7 @@ function DuelResultContent({ gameId, game, topic, topicId, category, celebrate =
       }
       const key = `${resolvedTopicId}:${unlock.tier}`
       const nextTier = MASTERY_TIERS[MASTERY_TIERS.indexOf(unlock.tier) + 1]
-      const name = customTitle(data.topic.titles, unlock.tier, language) ?? t('workshop.tierTitle', { tier: tierLabel(unlock.tier), topic })
+      const name = titleLabel(data.topic, unlock.tier, language)
       return (
         <TitleUnlock
           key={`title-${unlock.tier}`}

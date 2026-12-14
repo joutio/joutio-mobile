@@ -37,7 +37,7 @@ import type { GameOutcome } from '@joutio/client/game'
 import { topicName } from '@/shared/utils/topic-name'
 import type { BadgeFamilySummary } from '../lib/badges'
 import { rankProgress, titleLabel } from '../lib/format'
-import { useT } from '@/lib/i18n'
+import { useLanguage, useT } from '@/lib/i18n'
 import { useSessionUserId } from '@/features/auth'
 
 const GUTTER = tokens.space[5]
@@ -252,6 +252,7 @@ export interface TitlesTabProps {
 /** Les 5 derniers titres débloqués, groupés par date de déblocage (`profil.md` § 2). */
 export function TitlesTab({ titles, equippedKey, loading, error, retrying, onRetry, onAll }: TitlesTabProps) {
   const t = useT()
+  const language = useLanguage()
   const wear = useWearTitle()
   if (loading) return <Loading />
   if (error && !titles) return <Failed title={t('profile.titlesError')} onRetry={onRetry} retrying={retrying} />
@@ -289,7 +290,7 @@ export function TitlesTab({ titles, equippedKey, loading, error, retrying, onRet
               <TitleRow
                 key={title.key}
                 tier={title.tier}
-                title={titleLabel(title)}
+                title={titleLabel(title, language)}
                 topic={topicName(title.topic.names)}
                 worn={equippedKey === title.key}
                 wearing={wear.isPending && wear.variables === title.key}

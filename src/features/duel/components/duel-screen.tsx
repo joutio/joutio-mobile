@@ -43,16 +43,15 @@ import {
   LATE_JOIN_MS,
   type GameState,
 } from '@joutio/client/game'
-import { usePlayerProfile } from '@joutio/client/profile'
+import { useEquippedTitle, usePlayerProfile } from '@joutio/client/profile'
 import { useDuelArena } from '../hooks/use-duel-arena'
 import { usePrefetchQuestionImages, useServerNow } from '../hooks/use-game'
 import { DuelCancelled } from './duel-cancelled'
 import { DuelResult } from './duel-result'
 import { useMyAvatar } from '@/features/avatar/lib/avatar-preview'
 import { usePlayerAvatar, usePlayerPremium } from '@/features/social/hooks/use-player-avatar'
-import { useEquippedTitle } from '../hooks/use-equipped-title'
 import { usePlayerIdentity } from '@/features/me'
-import { currentLanguage, useT } from '@/lib/i18n'
+import { useLanguage, useT } from '@/lib/i18n'
 import { useSessionUserId } from '@/features/auth'
 
 export interface DuelRouteParams {
@@ -93,6 +92,7 @@ export function DuelScreen() {
 
 function DuelScreenContent() {
   const t = useT()
+  const language = useLanguage()
   const params = useLocalSearchParams<DuelRouteParams>()
   const gameId = params.gameId
   useServerClock()
@@ -114,8 +114,8 @@ function DuelScreenContent() {
   // Même profil en cache que l'avatar : palier, Elo et pays de l'adversaire pour le face-à-face.
   const opponentProfile = usePlayerProfile(opponentId && game?.player2Type !== 'BOT' ? opponentId : undefined, useSessionUserId())
   const { myPremium } = usePlayerIdentity()
-  const myTitle = useEquippedTitle(me.data?.equippedTitle)
-  const opponentTitle = useEquippedTitle(game?.player2Type === 'BOT' ? null : opponentProfile.data?.equippedTitle)
+  const myTitle = useEquippedTitle(me.data?.equippedTitle, language)?.label
+  const opponentTitle = useEquippedTitle(game?.player2Type === 'BOT' ? null : opponentProfile.data?.equippedTitle, language)?.label
   usePrefetchQuestionImages(game?.questionImageUrls ?? [])
   const arena = useDuelArena({
     gameId,
@@ -194,7 +194,7 @@ function DuelScreenContent() {
   const myTier = me.data?.progression ? tierOf(me.data.progression.rating) : undefined
   const opponentProgression = opponentProfile.data?.progression
   const opponentTier = opponentProgression ? tierOf(opponentProgression.rating) : undefined
-  const countryLabel = (code?: string | null) => (code ? `${countryFlag(code)} ${countryName(code, currentLanguage())}` : undefined)
+  const countryLabel = (code?: string | null) => (code ? `${countryFlag(code)} ${countryName(code, language)}` : undefined)
 
   if (!game) {
     return (

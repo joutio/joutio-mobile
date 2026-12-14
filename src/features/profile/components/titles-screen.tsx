@@ -30,11 +30,12 @@ import {
 } from '@/design-system'
 import { useMyTitles, useWearTitle } from '@/features/topic/hooks/use-topic'
 import { tierLabel } from '@/features/topic/lib/format'
+import type { Language } from '@joutio/client/core/types'
 import type { MasteryTier, TitleView } from '@joutio/client/profile'
 import { clientSource, feedFooterProps, loadMoreOptions } from '@/shared/utils/paging'
 import { topicName } from '@/shared/utils/topic-name'
 import { titleLabel } from '../lib/format'
-import { t, useT } from '@/lib/i18n'
+import { t, useLanguage, useT } from '@/lib/i18n'
 
 const GUTTER = tokens.space[5]
 const PAGE_SIZE = 5
@@ -58,14 +59,20 @@ const countLabel = (count: number) => t(count > 1 ? 'titles.countMany' : 'titles
  * Groupes par sujet, titres du palier le plus haut au plus bas. Les sujets suivent leur dernier déblocage
  * (`unlockedAt`) : décroissant (« Plus récents »), croissant (« Plus anciens ») ou par nom (« Alphabétique »).
  */
-function groupsOf(titles: readonly TitleView[], tier: MasteryTier | undefined, query: string, sort: Sort): Group[] {
+function groupsOf(
+  titles: readonly TitleView[],
+  tier: MasteryTier | undefined,
+  query: string,
+  sort: Sort,
+  language: Language,
+): Group[] {
   const search = query.trim().toLowerCase()
   const groups = new Map<string, Group>()
   const recentFirst = [...titles].sort((a, b) => b.unlockedAt.localeCompare(a.unlockedAt))
   for (const title of recentFirst) {
     if (tier && title.tier !== tier) continue
     const topic = topicName(title.topic.names)
-    if (search && !`${titleLabel(title)} ${topic}`.toLowerCase().includes(search)) continue
+    if (search && !`${titleLabel(title, language)} ${topic}`.toLowerCase().includes(search)) continue
     const group = groups.get(title.topicId) ?? { topicId: title.topicId, topic, titles: [] }
     group.titles.push(title)
     groups.set(title.topicId, group)
@@ -79,6 +86,7 @@ function groupsOf(titles: readonly TitleView[], tier: MasteryTier | undefined, q
 /** Tous les titres (`titres.md`) : recherche, filtre par rang et tri ; liste groupée par sujet, 5 sujets par page. */
 export function TitlesScreen() {
   const t = useT()
+  const language = useLanguage()
   // Fin de liste au-dessus de la tab bar native iOS (`useTabBarInset`).
   const tabInset = useTabBarInset()
   const titles = useMyTitles()
@@ -89,7 +97,7 @@ export function TitlesScreen() {
   const [pages, setPages] = useState(1)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const all = titles.data?.titles
-  const groups = useMemo(() => groupsOf(all ?? [], tier, query, sort), [all, tier, query, sort])
+  const groups = useMemo(() => groupsOf(all ?? [], tier, query, sort, language), [all, tier, query, sort, language])
   const count = groups.reduce((sum, group) => sum + group.titles.length, 0)
   const shown = groups.slice(0, pages * PAGE_SIZE)
   const source = clientSource(pages, setPages, shown.length < groups.length)
@@ -277,7 +285,7 @@ export function TitlesScreen() {
                   <TitleRow
                     key={title.key}
                     tier={title.tier}
-                    title={titleLabel(title)}
+                    title={titleLabel(title, language)}
                     worn={titles.data?.equippedKey === title.key}
                     wearing={wear.isPending && wear.variables === title.key}
                     disabled={wear.isPending}

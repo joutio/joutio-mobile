@@ -33,13 +33,11 @@ import {
   useTheme,
   WarningCircleIcon,
   type MatchOutcome,
-  type TierCode,
 } from '@/design-system'
 import { ReportPlayerSheet } from '@/features/duel/components/report-sheets'
-import { useHistory, type PlayerCardView } from '@joutio/client/profile'
+import { useEquippedTitle, useHistory, type PlayerCardView } from '@joutio/client/profile'
 import { useMe } from '@joutio/client/me'
 import { usePlayerIdentity } from '@/features/me'
-import { useTopic } from '@joutio/client/topics'
 import { dayLabel, formatNumber, tierLabel } from '@/features/topic/lib/format'
 import type { GameOutcome } from '@joutio/client/game'
 import { tierOf } from '@/shared/utils/tier'
@@ -50,7 +48,7 @@ import { BlockPlayerDialog } from './block-player-dialog'
 import { ChallengePlayerSheet } from './challenge-player-sheet'
 import { userAvatar } from '@/shared/utils/avatar'
 import { confirmUnfollow } from '../lib/confirm-unfollow'
-import { currentLanguage, useT } from '@/lib/i18n'
+import { useLanguage, useT } from '@/lib/i18n'
 import { useSessionUserId } from '@/features/auth'
 
 const GUTTER = tokens.space[5]
@@ -75,6 +73,7 @@ function Loading() {
  */
 export function PlayerProfileScreen() {
   const t = useT()
+  const language = useLanguage()
   const identity = usePlayerIdentity()
   const params = useLocalSearchParams<{ id: string }>()
   const id = params.id ?? ''
@@ -91,12 +90,8 @@ export function PlayerProfileScreen() {
   const blockMutation = useBlockPlayer({ userId: id, pseudonym: data?.pseudonym ?? '' })
   const games = useHistory(id && me.data?.userId ? id : undefined, { opponentId: me.data?.userId, outcome: 'ALL', sort: 'RECENT' })
 
-  // Le titre porté n'a que topicId:TIER : le nom du titre vient du sujet, comme dans le lab.
-  const equipped = data?.equippedTitle?.split(':')
-  const titleTopicId = equipped?.[0]
-  const titleTier = equipped?.[1] as TierCode | undefined
-  const titleTopic = useTopic(titleTopicId || undefined).data
-  const titleText = titleTier ? (titleTopic?.titles.fr?.[titleTier] ?? titleTopic?.names.fr ?? '') : ''
+  // Titre porté : clé `topicId:TIER` lue dans le profil, libellé composé par la lib avec le sujet et la langue.
+  const title = useEquippedTitle(data?.equippedTitle, language)
 
   const rating = data?.progression?.rating
   const tier = rating != null ? tierOf(rating) : undefined
@@ -183,7 +178,7 @@ export function PlayerProfileScreen() {
           data ? (
             <View style={{ gap: tokens.space[5] }}>
               <View style={{ alignItems: 'center', gap: tokens.space[3] }}>
-                {titleText && titleTier && (
+                {title && (
                   <ScrollView
                     horizontal
                     nestedScrollEnabled
@@ -192,7 +187,7 @@ export function PlayerProfileScreen() {
                     style={{ alignSelf: 'stretch', flexGrow: 0 }}
                     contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center' }}
                   >
-                    <TitleRibbon tier={titleTier} text={titleText} width="auto" />
+                    <TitleRibbon tier={title.tier} text={title.label} width="auto" />
                   </ScrollView>
                 )}
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: tokens.space[3] }}>
@@ -201,7 +196,7 @@ export function PlayerProfileScreen() {
                       {t('common.dotPair', { a: tierLabel(tier), b: formatNumber(rating ?? 0) })}
                     </Badge>
                   )}
-                  {data.country && <Pill>{`${countryFlag(data.country)} ${countryName(data.country, currentLanguage())}`}</Pill>}
+                  {data.country && <Pill>{`${countryFlag(data.country)} ${countryName(data.country, language)}`}</Pill>}
                   {data.suspended && <Pill tone="suspended">{t('onboarding.ended.suspendedTitle')}</Pill>}
                   {blocked && <Pill tone="wrong">{t('player.blockedBadge')}</Pill>}
                 </View>

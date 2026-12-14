@@ -126,7 +126,7 @@ export function ProfileScreen() {
                   style={{ alignSelf: 'stretch', flexGrow: 0 }}
                   contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center' }}
                 >
-                  <TitleRibbon tier={worn.tier} text={titleLabel(worn)} width="auto" />
+                  <TitleRibbon tier={worn.tier} text={titleLabel(worn, language)} width="auto" />
                 </ScrollView>
               )}
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: tokens.space[3] }}>
