@@ -1,5 +1,5 @@
 import { StickyHeaderContext } from './sticky-header'
-import { useContext, useEffect, useCallback, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
+import { memo, useContext, useEffect, useCallback, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
 import { View } from 'react-native'
 import { CollapsibleTabView, type CollapsibleTabsRef, type Route } from 'react-native-collapsible-tabs-native'
 import { useAnimatedReaction, useDerivedValue, useEvent, useSharedValue, type SharedValue } from 'react-native-reanimated'
@@ -27,8 +27,15 @@ export interface TabsScrollViewProps<T extends string> {
   pages: readonly TabsScrollPage<T>[]
   /** Nom accessible de la barre d'onglets. */
   label: string
-  value: T
-  onChange: (value: T) => void
+  /**
+   * Onglet affiché, piloté par l'écran. Sans `value`, l'onglet vit ici (`initialValue`) : changer d'onglet ne rend pas
+   * de nouveau l'écran, seulement les pages entrante et sortante. Un écran qui doit changer d'onglet lui-même passe par
+   * `tabsRef.setIndex`.
+   */
+  value?: T
+  /** Onglet de départ, sans `value`. Le premier par défaut. */
+  initialValue?: T
+  onChange?: (value: T) => void
   /** Vrai une fois l'en-tête replié et les onglets collés (titre compact dans la barre de l'écran). */
   onStuckChange?: (stuck: boolean) => void
   /** `false` : la barre d'onglets défile avec l'en-tête au lieu de se coller en haut. */
@@ -43,6 +50,11 @@ export interface TabsScrollViewProps<T extends string> {
   /** Onglets trop nombreux pour la largeur : la barre défile et suit la page (éditeur d'avatar). */
   scrollableTabs?: boolean
 }
+/** Page mémorisée : seules les pages entrante et sortante se rendent à un changement d'onglet. */
+const TabScene = memo(function TabScene({ content, active }: { content: ReactNode; active: boolean }) {
+  return <TabPageActiveContext.Provider value={active}>{content}</TabPageActiveContext.Provider>
+})
+
 /**
  * Onglets à balayer (`TabsScrollView` du lab) : `JoutioTabs` collé sous la barre de l'écran, contenu qu'on balaie d'un
  * onglet à l'autre, chaque page avec son propre défilement. Repli de l'en-tête natif (même moteur que
@@ -52,7 +64,8 @@ export function TabsScrollView<T extends string>({
   header,
   pages,
   label,
-  value,
+  value: controlled,
+  initialValue,
   onChange,
   onStuckChange,
   pinned = true,
@@ -63,6 +76,15 @@ export function TabsScrollView<T extends string>({
   scrollableTabs = false,
 }: TabsScrollViewProps<T>) {
   const { colors } = useTheme()
+  const [own, setOwn] = useState<T | undefined>(initialValue)
+  const value = controlled ?? own ?? (pages[0]?.value as T)
+  const select = useCallback(
+    (next: T) => {
+      setOwn(next)
+      onChange?.(next)
+    },
+    [onChange],
+  )
   const refresh = usePageRefresh(onRefresh)
   const headerGeometry = refresh.header
   // Le pager est arbitré nativement par la lib (un rail enfant possède le geste horizontal, y compris incliné ou en
@@ -137,13 +159,9 @@ export function TabsScrollView<T extends string>({
             navigationState={{ index, routes }}
             onIndexChange={(next) => {
               const page = pages[next]
-              if (page) onChange(page.value)
+              if (page) select(page.value)
             }}
-            renderScene={({ route }) => (
-              <TabPageActiveContext.Provider value={route.key === value}>
-                {pages.find((page) => page.value === route.key)?.content ?? null}
-              </TabPageActiveContext.Provider>
-            )}
+            renderScene={({ route }) => <TabScene active={route.key === value} content={pages.find((page) => page.value === route.key)?.content ?? null} />}
             renderHeader={() => (
               <View style={{ backgroundColor: colors.bg }} onLayout={(event) => setHeaderHeight(event.nativeEvent.layout.height)}>
                 {header}
@@ -162,7 +180,7 @@ export function TabsScrollView<T extends string>({
                 }}
                 onLayout={(event) => setTabBarHeight(event.nativeEvent.layout.height)}
               >
-                <JoutioTabs label={label} options={pages} value={value} position={position} scrollable={scrollableTabs} onChange={onChange} />
+                <JoutioTabs label={label} options={pages} value={value} position={position} scrollable={scrollableTabs} onChange={select} />
                 <HeaderSeparator progress={bottomSeparator} />
               </View>
             )}

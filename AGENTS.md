@@ -86,6 +86,17 @@ modules/          modules Expo locaux (bottom-load)   patches/  patch-package (r
     `CollapsibleTabsScreen`).
   - Toujours `router` de `@/shared/navigation/router`, jamais d'`expo-router` : il ignore un
     double appui vers la même destination en moins de 700 ms.
+- **Onglets** (barre principale et onglets internes) : les écrans restent montés, une bascule ne rend que ce qui change.
+  - Aucun hook de chemin (`usePathname`, `useSegments`) dans un layout : il rend de nouveau tous les écrans en dessous à
+    chaque bascule. Le lire dans un composant feuille qui remonte une valeur stable (`BannerGameWatch`).
+  - Page d'onglet interne active : `useTabPageActive()`, jamais un état d'onglet tenu par l'écran. `TabsScrollView` et
+    `CollapsibleTabsScreen` gardent l'onglet choisi (`initialValue`) ; un onglet imposé (paramètre, notification) passe
+    par `tabsRef.current?.setIndex`. `bottomBar` et `floating` sont une fonction de l'onglet actif.
+  - Un minuteur d'écran d'onglet ne tourne qu'au premier plan (`useFocusEffect`).
+  - La racine d'un onglet n'attend pas de transition (`useTransitionDone(back)` : seul un écran poussé attend) ; jamais
+    de montage différé à l'activation (essai `af08265`, annulé : pire).
+  - Une liste non bornée d'une page d'onglet est virtualisée : `TabFlashList` et `ListGroupCell` pour la carte. Une
+    liste courte ou bornée (montrée par tranches) reste un `.map()`.
 - **Écran poussé** :
   - il s'ouvre immédiatement ;
   - ce qui est déjà connu passe en paramètre ;
@@ -128,8 +139,9 @@ modules/          modules Expo locaux (bottom-load)   patches/  patch-package (r
   - Les événements d'un autre joueur arrivent par les ressources du catalogue, rouvertes à la reconnexion. Les toasts
     de notification lisent le flux personnel par `useSubscription` et `readPushedNotification` (`NotificationsRuntime`) ;
     la pastille est `useUnreadCount(userId)`.
-  - Les écrans d'onglets restent montés : `useRefreshOnReturn` (`SignedInNavigation`) relit les lectures périmées
-    (`useRefreshStale` de la lib) à chaque changement d'écran et au retour au premier plan.
+  - Les écrans d'onglets restent montés : `useRefreshOnForeground` (`SignedInNavigation`) relit les lectures périmées
+    (`useRefreshStale` de la lib) au retour au premier plan, **jamais à un changement d'onglet** : relire à chaque
+    bascule relisait les pages de tous les onglets montés et les rendait tous de nouveau.
   - `SignedInNavigation` monte `useLiveSession(userId)` : les listes du joueur (historique, abonnés, inbox, défis
     reçus) sont relues quand ses ressources signalent un changement.
 - **Défis** : un défi est une salle `INVITED`. Onglet sur `useDefis` (Salons rangés par `origin`), chaque ligne

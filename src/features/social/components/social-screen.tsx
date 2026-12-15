@@ -1,7 +1,7 @@
 import { NotificationButton } from '@/features/notifications/components/notification-button'
 import { SettingsButton } from '@/features/settings/components/settings-button'
 import { router } from '@/shared/navigation/router'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { View } from 'react-native'
 import {
   Button,
@@ -9,13 +9,13 @@ import {
   DragToLoadMore,
   EmptyState,
   FeedFooter,
-  ListGroup,
+  ListGroupCell,
   MobileTopBar,
   PlayerRow,
   Screen,
   Skeleton,
   SwordIcon,
-  TabLoadMoreScrollView,
+  TabFlashList,
   TabsScrollView,
   tokens,
   UsersThreeIcon,
@@ -69,7 +69,7 @@ function ContactRow({
   )
 }
 
-/** Abonnements ou abonnés, les plus récemment suivis d'abord. */
+/** Abonnements ou abonnés, les plus récemment suivis d'abord. Virtualisée : seules les lignes visibles sont montées. */
 function PeopleList({
   list,
   direction,
@@ -82,79 +82,85 @@ function PeopleList({
   onChallenge: (player: PlayerCardView) => void
 }) {
   const t = useT()
-  const players = (list.data?.pages ?? []).flatMap((page) => page.content)
+  // Une référence par lecture : `extraData` fait rendre de nouveau les lignes visibles quand la liste change (coins et
+  // filet de la dernière ligne après une page de plus), et seulement alors.
+  const players = useMemo(() => (list.data?.pages ?? []).flatMap((page) => page.content), [list.data])
   const emptyTitle = direction === 'following' ? t('social.followingEmptyTitle') : t('social.followersEmptyTitle')
   const emptyDescription = direction === 'following' ? t('social.followingEmptyText') : t('social.followersEmptyText')
+  const total = (list.data?.pages ?? [])[0]?.totalElements ?? 0
+  const many = total > 1
+  const countKey = direction === 'following' ? (many ? 'social.followingMany' : 'social.followingOne') : many ? 'social.followerMany' : 'social.followerOne'
+
+  const header = (
+    <>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: tokens.space[3],
+          paddingHorizontal: GUTTER,
+          paddingBottom: tokens.space[4],
+        }}
+      >
+        <Text variant="callout" color="muted">
+          {list.data ? t(countKey, { count: formatNumber(total) }) : '…'}
+        </Text>
+      </View>
+      {list.isPending ? (
+        <View accessibilityLabel={t('home.loading')} style={{ gap: tokens.space[3], paddingHorizontal: GUTTER }}>
+          {Array.from({ length: 6 }, (_, index) => (
+            <Skeleton key={index} shape="row" style={{ height: 64 }} />
+          ))}
+        </View>
+      ) : list.isError ? (
+        <View style={{ paddingHorizontal: GUTTER }}>
+          <EmptyState
+            icon={WarningCircleIcon}
+            title={t('mobile.social.loadFailed')}
+            description={t('home.errorText')}
+            action={
+              <Button style={{ alignSelf: 'center' }} loading={list.isRefetching} onPress={() => void list.refetch()}>
+                {t('callback.retry')}
+              </Button>
+            }
+          />
+        </View>
+      ) : players.length === 0 ? (
+        <View style={{ paddingHorizontal: GUTTER }}>
+          <EmptyState icon={UsersThreeIcon} title={emptyTitle} description={emptyDescription} />
+        </View>
+      ) : null}
+    </>
+  )
 
   return (
     <DragToLoadMore enabled={Boolean(list.hasNextPage) && !list.isFetchNextPageError} loading={list.isFetchingNextPage} onLoadMore={() => list.fetchNextPage()}>
-      <TabLoadMoreScrollView
+      <TabFlashList
+        data={list.isPending || list.isError ? [] : players}
+        keyExtractor={(playerId) => playerId}
+        extraData={players}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingTop: tokens.space[2], paddingBottom: tokens.space[7] }}
-      >
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: tokens.space[3],
-            paddingHorizontal: GUTTER,
-            paddingBottom: tokens.space[4],
-          }}
-        >
-          <Text variant="callout" color="muted">
-            {list.data
-              ? (() => {
-                  const total = (list.data?.pages ?? [])[0]?.totalElements ?? 0
-                  const many = total > 1
-                  const key =
-                    direction === 'following' ? (many ? 'social.followingMany' : 'social.followingOne') : many ? 'social.followerMany' : 'social.followerOne'
-                  return t(key, { count: formatNumber(total) })
-                })()
-              : '…'}
-          </Text>
-        </View>
-        {list.isPending ? (
-          <View accessibilityLabel={t('home.loading')} style={{ gap: tokens.space[3], paddingHorizontal: GUTTER }}>
-            {Array.from({ length: 6 }, (_, index) => (
-              <Skeleton key={index} shape="row" style={{ height: 64 }} />
-            ))}
-          </View>
-        ) : list.isError ? (
-          <View style={{ paddingHorizontal: GUTTER }}>
-            <EmptyState
-              icon={WarningCircleIcon}
-              title={t('mobile.social.loadFailed')}
-              description={t('home.errorText')}
-              action={
-                <Button style={{ alignSelf: 'center' }} loading={list.isRefetching} onPress={() => void list.refetch()}>
-                  {t('callback.retry')}
-                </Button>
-              }
-            />
-          </View>
-        ) : players.length === 0 ? (
-          <View style={{ paddingHorizontal: GUTTER }}>
-            <EmptyState icon={UsersThreeIcon} title={emptyTitle} description={emptyDescription} />
-          </View>
-        ) : (
-          <View style={{ paddingHorizontal: GUTTER }}>
-            <ListGroup surface="surface">
-              {players.map((playerId, index) => (
-                <ContactRow key={playerId} userId={playerId} last={index === players.length - 1} onOpen={onOpen} onChallenge={onChallenge} />
-              ))}
-            </ListGroup>
+        ListHeaderComponent={header}
+        renderItem={({ item, index }) => (
+          <ListGroupCell surface="surface" first={index === 0} last={index === players.length - 1} style={{ marginHorizontal: GUTTER }}>
+            <ContactRow userId={item} last={index === players.length - 1} onOpen={onOpen} onChallenge={onChallenge} />
+          </ListGroupCell>
+        )}
+        ListFooterComponent={
+          players.length > 0 ? (
             <FeedFooter
               // Espace au-dessus du filet du pied (et non sous lui) : il ne colle pas à la liste.
-              style={{ marginTop: tokens.space[4] }}
+              style={{ marginTop: tokens.space[4], marginHorizontal: GUTTER }}
               {...feedFooterProps(pagedQuery(list))}
               endLabel={t('play.playersEnd')}
             />
-          </View>
-        )}
-      </TabLoadMoreScrollView>
+          ) : null
+        }
+      />
     </DragToLoadMore>
   )
 }
@@ -166,7 +172,6 @@ function PeopleList({
 export function SocialScreen() {
   const t = useT()
   const myProfile = useMyProfile(true)
-  const [tab, setTab] = useState<Direction>('following')
   const [challenged, setChallenged] = useState<PlayerCardView | null>(null)
 
   const userId = useSessionUserId()
@@ -195,8 +200,7 @@ export function SocialScreen() {
     >
       <TabsScrollView
         label={t('play.contacts')}
-        value={tab}
-        onChange={setTab}
+        initialValue="following"
         onRefresh={() => Promise.all([following.refetch(), followers.refetch(), myProfile.refetch()])}
         pages={[
           {

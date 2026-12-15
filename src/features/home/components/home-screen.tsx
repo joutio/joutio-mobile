@@ -1,7 +1,7 @@
 import { NotificationButton } from '@/features/notifications/components/notification-button'
 import { useScrollToTop } from 'expo-router'
 import { router } from '@/shared/navigation/router'
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { ScrollView, View } from 'react-native'
 import Animated, { interpolate, useAnimatedStyle, useDerivedValue, useSharedValue } from 'react-native-reanimated'
 import {
@@ -23,6 +23,8 @@ import {
   SectionHeader,
   Skeleton,
   DragToLoadMore,
+  ListGroupCell,
+  TabFlashList,
   TabLoadMoreScrollView,
   TabsScrollView,
   Text,
@@ -155,16 +157,25 @@ const followedFilters = (categories: readonly CategoryCode[]): TopicFilters => (
 
 /**
  * Sujets suivis : puces d'univers à sélection multiple (« Tous » par défaut), 20 par page **côté serveur** (l'Accueil
- * n'en renvoie que 10). La page suivante arrive par traction en bas de l'onglet (`DragToLoadMore`) ou par le bouton.
+ * n'en renvoie que 10). Liste virtualisée : seules les lignes visibles sont montées. La page suivante arrive par traction
+ * en bas de l'onglet (`DragToLoadMore`) ou par le bouton.
  */
-function Followed({ list, selected, onSelect }: { list: ReturnType<typeof useTopics>; selected: CategoryCode[]; onSelect: (next: CategoryCode[]) => void }) {
+function FollowedPage({
+  list,
+  selected,
+  onSelect,
+}: {
+  list: ReturnType<typeof useTopics>
+  selected: CategoryCode[]
+  onSelect: (next: CategoryCode[]) => void
+}) {
   const t = useT()
-  const { colors, radius } = useTheme()
   // Les puces d'univers sont un rail horizontal : elles possèdent le geste comme le Top 10.
   const gesture = useHorizontalGesture()
   const facets = useTopicFacets('', true)
   const universes = (facets.data?.categories ?? []).filter((facet) => facet.count > 0).map((facet) => toCategoryCode(facet.category))
-  const topics = list.data?.pages.flatMap((page) => page.topics) ?? []
+  // Une référence par lecture : `extraData` fait rendre de nouveau les lignes visibles quand la liste change.
+  const topics = useMemo(() => list.data?.pages.flatMap((page) => page.topics) ?? [], [list.data])
   const total = facets.data
     ? selected.length === 0
       ? facets.data.total
@@ -172,8 +183,8 @@ function Followed({ list, selected, onSelect }: { list: ReturnType<typeof useTop
     : undefined
   const toggle = (category: CategoryCode) => onSelect(selected.includes(category) ? selected.filter((item) => item !== category) : [...selected, category])
 
-  return (
-    <View style={{ gap: tokens.space[4] }}>
+  const header = (
+    <View style={{ gap: tokens.space[4], paddingBottom: tokens.space[4] }}>
       <ScrollView
         horizontal
         nestedScrollEnabled
@@ -196,37 +207,50 @@ function Followed({ list, selected, onSelect }: { list: ReturnType<typeof useTop
           </Chip>
         ))}
       </ScrollView>
-      {list.isPending ? (
+      {list.isPending && (
         <View style={{ marginHorizontal: GUTTER, gap: tokens.space[3] }}>
           <Skeleton shape="row" />
           <Skeleton shape="row" />
           <Skeleton shape="row" />
         </View>
-      ) : (
-        <View style={{ marginHorizontal: GUTTER, overflow: 'hidden', borderRadius: radius.lg, backgroundColor: colors.surface }}>
-          {topics.map((topic, index) => (
-            <TopicRow
-              key={topic.topicId}
-              official={topic.official ?? false}
-              title={topicName(topic.names)}
-              category={toCategoryCode(topic.category)}
-              pictogram={topic.pictogramUrl ?? undefined}
-              image={imageOf(topic)}
-              onPress={() => openTopic('home', topic)}
-              last={index === topics.length - 1}
-            />
-          ))}
-        </View>
-      )}
-      {!list.isPending && (
-        <FeedFooter
-          style={{ marginHorizontal: GUTTER }}
-          {...feedFooterProps(pagedQuery(list))}
-          endLabel={t('home.followedEnd')}
-          remainingLabel={list.hasNextPage && total !== undefined ? remainingFollowed(Math.max(0, total - topics.length)) : undefined}
-        />
       )}
     </View>
+  )
+
+  return (
+    <DragToLoadMore enabled={Boolean(list.hasNextPage) && !list.isFetchNextPageError} loading={list.isFetchingNextPage} onLoadMore={() => list.fetchNextPage()}>
+      <TabFlashList
+        data={list.isPending ? [] : topics}
+        extraData={topics}
+        keyExtractor={(topic) => topic.topicId}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingTop: tokens.space[5], paddingBottom: tokens.space[7] }}
+        ListHeaderComponent={header}
+        renderItem={({ item, index }) => (
+          <ListGroupCell surface="surface" first={index === 0} last={index === topics.length - 1} style={{ marginHorizontal: GUTTER }}>
+            <TopicRow
+              official={item.official ?? false}
+              title={topicName(item.names)}
+              category={toCategoryCode(item.category)}
+              pictogram={item.pictogramUrl ?? undefined}
+              image={imageOf(item)}
+              onPress={() => openTopic('home', item)}
+              last={index === topics.length - 1}
+            />
+          </ListGroupCell>
+        )}
+        ListFooterComponent={
+          list.isPending ? null : (
+            <FeedFooter
+              style={{ marginTop: tokens.space[4], marginHorizontal: GUTTER }}
+              {...feedFooterProps(pagedQuery(list))}
+              endLabel={t('home.followedEnd')}
+              remainingLabel={list.hasNextPage && total !== undefined ? remainingFollowed(Math.max(0, total - topics.length)) : undefined}
+            />
+          )
+        }
+      />
+    </DragToLoadMore>
   )
 }
 
@@ -278,51 +302,41 @@ function FeedPage({ tab, home }: { tab: Exclude<Tab, 'creation'>; home: ReturnTy
   // Un échec (rafraîchissement compris) remplace la vue : jamais le message d'erreur au-dessus d'anciennes sections.
   const failed = home.isError
   const empty = !failed && data && (followed ? data.followedTopics.length === 0 : data.trendingTopics.length === 0 && data.newTopics.length === 0)
+  if (followed && data && !failed && !empty) return <FollowedPage list={list} selected={selected} onSelect={setSelected} />
   return (
-    <DragToLoadMore
-      enabled={followed && Boolean(list.hasNextPage) && !list.isFetchNextPageError}
-      loading={list.isFetchingNextPage}
-      onLoadMore={() => list.fetchNextPage()}
+    <TabLoadMoreScrollView
+      showsVerticalScrollIndicator={false}
+      contentContainerStyle={{ gap: tokens.space[7], paddingTop: tokens.space[5], paddingBottom: tokens.space[7] }}
     >
-      <TabLoadMoreScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ gap: tokens.space[7], paddingTop: tokens.space[5], paddingBottom: tokens.space[7] }}
-      >
-        {home.isPending && <Loading />}
-        {home.isError && (
-          <EmptyState
-            icon={WarningCircleIcon}
-            title={t('home.errorTitle')}
-            description={t('home.errorText')}
-            action={
-              <Button style={{ alignSelf: 'center' }} loading={home.isRefetching} onPress={() => void home.refetch()}>
-                {t('callback.retry')}
-              </Button>
-            }
-          />
-        )}
-        {empty && (
-          <EmptyState
-            icon={CompassIcon}
-            title={followed ? t('home.followedEmptyTitle') : t('home.emptyTitle')}
-            description={followed ? t('home.followedEmptyText') : t('home.emptyText')}
-            action={
-              <Button style={{ alignSelf: 'center' }} onPress={() => router.navigate('/topics')}>
-                {t('home.explore')}
-              </Button>
-            }
-          />
-        )}
-        {data &&
-          !failed &&
-          !empty &&
-          (followed ? (
-            <Followed list={list} selected={selected} onSelect={setSelected} />
-          ) : (
-            <ForYou trending={data.trendingTopics} fresh={data.newTopics} recommended={data.recommendedTopics ?? []} hasInterests={hasInterests} />
-          ))}
-      </TabLoadMoreScrollView>
-    </DragToLoadMore>
+      {home.isPending && <Loading />}
+      {home.isError && (
+        <EmptyState
+          icon={WarningCircleIcon}
+          title={t('home.errorTitle')}
+          description={t('home.errorText')}
+          action={
+            <Button style={{ alignSelf: 'center' }} loading={home.isRefetching} onPress={() => void home.refetch()}>
+              {t('callback.retry')}
+            </Button>
+          }
+        />
+      )}
+      {empty && (
+        <EmptyState
+          icon={CompassIcon}
+          title={followed ? t('home.followedEmptyTitle') : t('home.emptyTitle')}
+          description={followed ? t('home.followedEmptyText') : t('home.emptyText')}
+          action={
+            <Button style={{ alignSelf: 'center' }} onPress={() => router.navigate('/topics')}>
+              {t('home.explore')}
+            </Button>
+          }
+        />
+      )}
+      {data && !failed && !empty && !followed && (
+        <ForYou trending={data.trendingTopics} fresh={data.newTopics} recommended={data.recommendedTopics ?? []} hasInterests={hasInterests} />
+      )}
+    </TabLoadMoreScrollView>
   )
 }
 
@@ -346,7 +360,6 @@ export function HomeScreen() {
   const tabsRef = useRef<CollapsibleTabsRef>(null)
   useScrollToTop(tabsRef)
 
-  const [tab, setTab] = useState<Tab>('for-you')
   const [stuck, setStuck] = useState(false)
   const reduced = useReducedMotion()
 
@@ -409,8 +422,7 @@ export function HomeScreen() {
       <TabsScrollView
         tabsRef={tabsRef}
         label={t('home.tabs')}
-        value={tab}
-        onChange={setTab}
+        initialValue="for-you"
         scroll={scroll}
         onStuckChange={setStuck}
         // Tiré vers le bas : tout l'Accueil se recharge (rails, profil, cloche).

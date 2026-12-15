@@ -13,8 +13,8 @@ import {
 import { usePlayerRef } from '@joutio/client/profile'
 import { useTopic } from '@joutio/client/topics'
 import { router } from '@/shared/navigation/router'
-import { useLocalSearchParams } from 'expo-router'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useFocusEffect, useLocalSearchParams } from 'expo-router'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { RefreshControl, View } from 'react-native'
 import {
   Button,
@@ -35,6 +35,7 @@ import {
   TabLoadMoreScrollView,
   TabScrollView,
   TabsScrollView,
+  type CollapsibleTabsRef,
   tokens,
   useGuardedRefresh,
   toast,
@@ -207,13 +208,16 @@ export function ChallengesScreen() {
   const cancel = useCancelRooms()
   const remind = useRemindRoom()
   const createRoom = useCreatePrivateRoom()
-  const [tab, setTab] = useState<ChallengesTab>('received')
-  // Onglet demandé par une notification : appliqué puis effacé, pour qu'une même demande rejoue plus tard.
+  // Onglet demandé par une notification : appliqué puis effacé, pour qu'une même demande rejoue plus tard. L'onglet vit
+  // dans `TabsScrollView` (changer d'onglet ne rend pas l'écran) : la demande passe par `setIndex`, ou sert d'onglet de
+  // départ si elle arrive avec l'écran.
   const params = useLocalSearchParams<{ tab?: string }>()
+  const tabsRef = useRef<CollapsibleTabsRef>(null)
+  const [initialTab] = useState<ChallengesTab>(() => TABS().find((item) => item.value === params.tab)?.value ?? 'received')
   useEffect(() => {
-    const requested = TABS().find((item) => item.value === params.tab)?.value
-    if (!requested) return
-    setTab(requested)
+    const requested = TABS().findIndex((item) => item.value === params.tab)
+    if (requested < 0) return
+    tabsRef.current?.setIndex(requested)
     router.setParams({ tab: undefined })
   }, [params.tab])
   const [receivedPages, setReceivedPages] = useState(1)
@@ -224,14 +228,19 @@ export function ChallengesScreen() {
   const salons = defis.data?.waiting ?? []
   const roomSections = byOrigin(salons)
   const now = readServerNow()
-  // Décompte des relances (10 min) : l'écran se re-rend toutes les 15 s tant qu'un défi envoyé attend sa relance.
+  // Décompte des relances (10 min) : l'écran se re-rend toutes les 15 s tant qu'un défi envoyé attend sa relance, et
+  // seulement s'il est affiché (les onglets restent montés). `useFocusEffect` plutôt que `useIsFocused` : gagner ou
+  // perdre le focus ne rend pas l'écran.
   const remindPending = sent.some((room) => invitationReminderDelay(room, now) > 0)
   const [, setTick] = useState(0)
-  useEffect(() => {
-    if (!remindPending) return
-    const timer = setInterval(() => setTick((tick) => tick + 1), 15_000)
-    return () => clearInterval(timer)
-  }, [remindPending])
+  useFocusEffect(
+    useCallback(() => {
+      if (!remindPending) return
+      setTick((tick) => tick + 1)
+      const timer = setInterval(() => setTick((tick) => tick + 1), 15_000)
+      return () => clearInterval(timer)
+    }, [remindPending]),
+  )
   const loading = defis.isPending
   const failed = defis.isError
   const empty = !loading && !failed && received.length + sent.length + salons.length === 0
@@ -430,8 +439,8 @@ export function ChallengesScreen() {
     <Screen inTabs scroll={false} header={header} overlay={overlay}>
       <TabsScrollView
         label={t('nav.challenges')}
-        value={tab}
-        onChange={setTab}
+        tabsRef={tabsRef}
+        initialValue={initialTab}
         onRefresh={reload}
         // Le nombre suit le libellé (« Reçus · 5 ») ; sans élément, le libellé seul.
         pages={TABS().map((item) => ({

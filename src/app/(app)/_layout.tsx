@@ -1,7 +1,7 @@
-import { ActiveGameBanner, useBannerGame } from '@/features/play/components/active-game-banner'
+import { ActiveGameBanner, BannerGameWatch } from '@/features/play/components/active-game-banner'
 import { IncomingRematch } from '@/features/play/components/incoming-rematch'
 import { Stack } from 'expo-router'
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { View } from 'react-native'
 import { nativeHeaderOptions, TopBannerProvider, useTheme } from '@/design-system'
 import { NotificationsRuntime } from '@/features/notifications/components/notifications-runtime'
@@ -15,7 +15,7 @@ export const unstable_settings = { anchor: '(tabs)' }
 export default function AppLayout() {
   const theme = useTheme()
   const connection = useConnectionBanner()
-  const bannerGame = useBannerGame()
+  const [bannerGame, setBannerGame] = useState(false)
   // La coupure réseau se signale partout, parcours de jeu compris (plus de `ReconnectCountdown`, 2026-11-14). Une seule
   // bande à la fois : la connexion l'emporte sur la partie en cours.
   const kind = connection.state !== 'hidden' ? 'connection' : bannerGame ? 'game' : null
@@ -56,6 +56,7 @@ export default function AppLayout() {
           <Stack.Screen name="question-editor" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
         </Stack>
       </TopBannerProvider>
+      <BannerGameWatch onChange={setBannerGame} />
       {/* Toasts des notifications reçues ; la pastille suit la ressource `notification-inbox`. */}
       <NotificationsRuntime />
       {/* Revanche reçue, au-dessus de tout écran (sauf pendant un duel). */}

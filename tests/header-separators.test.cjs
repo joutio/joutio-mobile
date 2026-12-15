@@ -10,7 +10,7 @@ function harness() {
   const mocks = {
     react: {
       useContext: () => context, useEffect() {}, useCallback: fn => fn,
-      useImperativeHandle() {}, useMemo: fn => fn(), useRef: value => ({ current: value }),
+      useImperativeHandle() {}, useMemo: fn => fn(), memo: component => component, useRef: value => ({ current: value }),
       useState: initial => [typeof initial === 'function' ? initial() : initial, () => {}],
     },
     'react/jsx-runtime': { jsx, jsxs: jsx },

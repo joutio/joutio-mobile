@@ -8,6 +8,11 @@ import { useTabBarInset, withBottomInset } from './tab-bar-inset'
  */
 export const TabPageActiveContext = createContext(true)
 
+/** Vrai quand la page d'onglets qui contient l'appelant est affichée : seules les pages entrante et sortante se rendent. */
+export function useTabPageActive() {
+  return useContext(TabPageActiveContext)
+}
+
 /**
  * Défilement de page d'onglets qui n'accepte `scrollsToTop` que sur la page visible ; son contenu finit au-dessus de
  * la tab bar native iOS (`useTabBarInset`).

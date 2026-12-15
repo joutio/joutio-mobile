@@ -17,3 +17,35 @@ export function ListGroup({ surface = 'raised', style, children }: ListGroupProp
   const { colors, radius } = useTheme()
   return <View style={[{ overflow: 'hidden', borderRadius: radius.lg, backgroundColor: colors[surface] }, style]}>{children}</View>
 }
+
+export interface ListGroupCellProps extends ListGroupProps {
+  /** Première ligne du groupe : coins du haut arrondis. */
+  first: boolean
+  /** Dernière ligne du groupe : coins du bas arrondis. */
+  last: boolean
+}
+
+/**
+ * Une ligne d'un `ListGroup` virtualisé (`TabFlashList`) : chaque cellule porte sa part de la carte, coins du haut
+ * sur la première, du bas sur la dernière. Même rendu qu'un `ListGroup` dont les lignes seraient toutes montées.
+ */
+export function ListGroupCell({ surface = 'raised', first, last, style, children }: ListGroupCellProps) {
+  const { colors, radius } = useTheme()
+  return (
+    <View
+      style={[
+        {
+          overflow: 'hidden',
+          backgroundColor: colors[surface],
+          borderTopLeftRadius: first ? radius.lg : 0,
+          borderTopRightRadius: first ? radius.lg : 0,
+          borderBottomLeftRadius: last ? radius.lg : 0,
+          borderBottomRightRadius: last ? radius.lg : 0,
+        },
+        style,
+      ]}
+    >
+      {children}
+    </View>
+  )
+}

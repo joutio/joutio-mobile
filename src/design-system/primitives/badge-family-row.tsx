@@ -1,5 +1,6 @@
 import { View, type StyleProp, type ViewStyle } from 'react-native'
-import { TierMedal } from '../brand/tier-medal'
+import { memo } from 'react'
+import { TierMedalArt } from '../brand/tier-medal'
 import type { Icon } from '../icons'
 import { mix } from '../theme/color'
 import { useTheme } from '../theme/theme-provider'
@@ -34,7 +35,7 @@ export interface BadgeFamilyRowProps {
  * Une famille de badges et ses 7 paliers (lab, 2026-11-12) : à droite le dernier palier acquis, dans sa couleur ; sous
  * les médailles, ce qui reste avant le palier suivant puis la barre. Exploits : leurs médailles et le compte.
  */
-export function BadgeFamilyRow({ name, icon, earned, progress, remaining, feats, onPress, style }: BadgeFamilyRowProps) {
+export const BadgeFamilyRow = memo(function BadgeFamilyRow({ name, icon, earned, progress, remaining, feats, onPress, style }: BadgeFamilyRowProps) {
   const t = useT()
   const { colors, radius } = useTheme()
   const featCount = feats ? `${feats.filter((feat) => feat.earned).length} / ${feats.length}` : undefined
@@ -83,10 +84,10 @@ export function BadgeFamilyRow({ name, icon, earned, progress, remaining, feats,
         accessibilityElementsHidden
       >
         {feats
-          ? feats.map((feat, index) => <TierMedal key={index} tier={feat.tier} icon={icon} size={40} state={feat.earned ? 'earned' : 'locked'} />)
-          : TIERS.map((tier, index) => <TierMedal key={tier} tier={tier} icon={icon} size={40} state={index < earned ? 'earned' : 'locked'} />)}
+          ? feats.map((feat, index) => <TierMedalArt key={index} tier={feat.tier} icon={icon} size={40} state={feat.earned ? 'earned' : 'locked'} />)
+          : TIERS.map((tier, index) => <TierMedalArt key={tier} tier={tier} icon={icon} size={40} state={index < earned ? 'earned' : 'locked'} />)}
       </View>
       {next && <ProgressBar value={progress} tone={next} label={remaining} accessibilityLabel={t('ds.towards', { name, tier: t(tierKey(next)) })} />}
     </PressableScale>
   )
-}
+})

@@ -110,7 +110,6 @@ export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
   const follow = useFollowTopic(topicId)
   const wall = useWall(pseudonym)
 
-  const [tab, setTab] = useState<Tab>('games')
   const [duelOpen, setDuelOpen] = useState(false)
   const [reportOpen, setReportOpen] = useState(false)
   const [postOpen, setPostOpen] = useState(false)
@@ -126,7 +125,9 @@ export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
   const followed = topic?.followed ?? false
 
   const myEntry = board.data?.me
-  const showMyRow = tab === 'board' && myEntry && myEntry.rank > BOARD_TOP
+  // Ligne du joueur sous le classement, quand il est hors du top : l'onglet affiché est lu par `bottomBar`, l'écran ne
+  // tient pas d'état d'onglet (changer d'onglet ne le rend pas de nouveau).
+  const myRowBelow = myEntry !== undefined && myEntry !== null && myEntry.rank > BOARD_TOP
 
   const toggleFollow = () => {
     // Une requête en cours : on ignore les appuis répétés.
@@ -244,7 +245,6 @@ export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
         }
         tabsLabel={t('topic.tabs')}
         initialTab="games"
-        onTabChange={setTab}
         tabs={[
           {
             value: 'games',
@@ -254,13 +254,13 @@ export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
           {
             value: 'board',
             label: t('topic.tabBoard'),
-            content: <BoardTab topicId={topicId} topicName={name} rankingsPath={RANKINGS_PATH[stack]} bottomInset={showMyRow ? 64 : 0} />,
+            content: <BoardTab topicId={topicId} topicName={name} rankingsPath={RANKINGS_PATH[stack]} bottomInset={myRowBelow ? 64 : 0} />,
           },
           ...(WALL_ENABLED ? [{ value: 'wall' as const, label: t('mobile.topic.wall'), content: <WallTab wall={wall} onComment={setCommented} /> }] : []),
           { value: 'progress', label: t('topic.tabProgress'), content: data ? <ProgressTab overview={data} /> : <Loading /> },
         ]}
-        floating={
-          WALL_ENABLED && tab === 'wall' ? (
+        floating={(active) =>
+          WALL_ENABLED && active === 'wall' ? (
             <IconButton
               icon={PencilSimpleIcon}
               label={t('mobile.topic.shareAnecdote')}
@@ -271,7 +271,7 @@ export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
             />
           ) : undefined
         }
-        bottomBar={showMyRow ? <MyBoardRow entry={myEntry} /> : undefined}
+        bottomBar={(active) => (active === 'board' && myRowBelow ? <MyBoardRow entry={myEntry} /> : undefined)}
         onRefresh={() => Promise.all([overview.refetch(), board.refetch()])}
       />
       <DuelSheet open={duelOpen} onClose={() => setDuelOpen(false)} topic={{ topicId, name, category }} />

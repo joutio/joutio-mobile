@@ -26,6 +26,7 @@ import {
   useTheme,
   WarningCircleIcon,
   BadgeFamilyRow,
+  useTabPageActive,
   type MatchOutcome,
   type TierCode,
 } from '@/design-system'
@@ -86,15 +87,15 @@ export interface StatsTabProps {
   draws: number
   losses: number
   topics: readonly TopicStatView[] | undefined
-  /** Onglet affiché : le donut se dessine à son arrivée. */
-  active: boolean
   onStreak: () => void
   onRanks: () => void
   onPlayed: () => void
 }
 
-export function StatsTab({ streak, tier, rating, wins, draws, losses, topics, active, onStreak, onRanks, onPlayed }: StatsTabProps) {
+export function StatsTab({ streak, tier, rating, wins, draws, losses, topics, onStreak, onRanks, onPlayed }: StatsTabProps) {
   const t = useT()
+  // Onglet affiché : le donut se dessine à son arrivée.
+  const active = useTabPageActive()
   const played = wins + draws + losses
   const rank = tier ? rankProgress(tier, rating) : undefined
   const { categoryColor } = useTheme()

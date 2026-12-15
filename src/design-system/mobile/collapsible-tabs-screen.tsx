@@ -1,7 +1,7 @@
 import { Image } from 'expo-image'
 import { BottomBarBackground } from './glass'
 import { TopBannerFrame, useScreenTopInset } from './top-banner'
-import { useContext, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react'
+import { memo, useContext, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react'
 import { SectionList, StyleSheet, View } from 'react-native'
 import {
   CollapsibleTabView,
@@ -88,8 +88,11 @@ export interface CollapsibleTabsScreenProps<T extends string> {
   dockAt?: number
   /** Titre à gauche dans la barre compacte, pour laisser la place à plusieurs actions. */
   barTitleStart?: boolean
-  /** Barre fixe en bas de l'écran, au-dessus de la barre d'onglets (ligne du joueur dans un classement). */
-  bottomBar?: ReactNode
+  /**
+   * Barre fixe en bas de l'écran, au-dessus de la barre d'onglets (ligne du joueur dans un classement). En fonction,
+   * reçoit l'onglet affiché : l'écran n'a pas à tenir cet état, et changer d'onglet ne le rend pas de nouveau.
+   */
+  bottomBar?: ReactNode | ((tab: T) => ReactNode)
   /** Sous l'image : défile avec elle (statistiques, actions principales). */
   intro?: ReactNode
   tabs: readonly CollapsibleTab<T>[]
@@ -97,8 +100,8 @@ export interface CollapsibleTabsScreenProps<T extends string> {
   tabsLabel: string
   initialTab?: T
   onTabChange?: (value: T) => void
-  /** Bouton flottant, en bas à droite. */
-  floating?: ReactNode
+  /** Bouton flottant, en bas à droite. En fonction, reçoit l'onglet affiché (comme `bottomBar`). */
+  floating?: ReactNode | ((tab: T) => ReactNode)
   tabsRef?: Ref<CollapsibleTabsRef>
   /** Tiré vers le bas : recharge toute la page (en-tête et onglets). Le spinner reste jusqu'à la fin de la promesse. */
   onRefresh?: () => Promise<unknown> | void
@@ -126,8 +129,11 @@ interface HeroProps {
   barHeight: number
 }
 
-/** Image en parallaxe et titre qui s'efface : l'en-tête que le natif replie. */
-function Hero({
+/**
+ * Image en parallaxe et titre qui s'efface : l'en-tête que le natif replie. Mémorisé : changer d'onglet ne le rend pas
+ * de nouveau.
+ */
+const Hero = memo(function Hero({
   heroHeight,
   image,
   title,
@@ -198,7 +204,15 @@ function Hero({
       {intro && <View style={{ paddingHorizontal: tokens.space[5], paddingTop: INTRO_PADDING_TOP, paddingBottom: tokens.space[4] }}>{intro}</View>}
     </View>
   )
-}
+})
+
+/**
+ * Page d'onglet mémorisée : un changement d'onglet ne rend que les pages entrante et sortante (`active` change), les
+ * autres gardent leur rendu. L'activité se lit par `useTabPageActive`, jamais par un état de l'écran parent.
+ */
+const TabScene = memo(function TabScene({ content, active, ready }: { content: ReactNode; active: boolean; ready: boolean }) {
+  return <TabPageActiveContext.Provider value={active}>{ready ? content : <TabSkeleton />}</TabPageActiveContext.Provider>
+})
 
 /**
  * Écran à en-tête image **avec onglets** (Fiche sujet, Profil, Fiche joueur) : l'en-tête se replie en barre
@@ -236,8 +250,9 @@ export function CollapsibleTabsScreen<T extends string>({
   const barHeight = useScreenTopInset() + TOP_BAR_HEIGHT
   const refresh = usePageRefresh(onRefresh)
   const headerGeometry = refresh.header
-  // L'écran s'ouvre tout de suite : en-tête et onglets d'abord, contenu des pages après l'animation d'entrée.
-  const ready = useTransitionDone()
+  // L'écran s'ouvre tout de suite : en-tête et onglets d'abord, contenu des pages après l'animation d'entrée. Une racine
+  // d'onglet (`back={false}`) n'a pas d'animation d'entrée : son contenu se monte sans attendre.
+  const ready = useTransitionDone(back)
   const [tabBarHeight, setTabBarHeight] = useState(0)
 
   const [index, setIndex] = useState(() =>
@@ -296,6 +311,9 @@ export function CollapsibleTabsScreen<T extends string>({
     [dockLine],
   )
   const rightContent = typeof right === 'function' ? right(docked) : right
+  const activeTab = (tabs[index]?.value ?? tabs[0]?.value) as T
+  const floatingContent = typeof floating === 'function' ? floating(activeTab) : floating
+  const bottomBarContent = typeof bottomBar === 'function' ? bottomBar(activeTab) : bottomBar
   const statusScrim = useAnimatedStyle(() => ({ opacity: 1 - progress.value }))
 
   const changeIndex = (next: number) => {
@@ -340,9 +358,7 @@ export function CollapsibleTabsScreen<T extends string>({
         navigationState={{ index, routes }}
         onIndexChange={changeIndex}
         renderScene={({ route }) => (
-          <TabPageActiveContext.Provider value={route.key === routes[index]?.key}>
-            {ready ? (tabs.find((tab) => tab.value === route.key)?.content ?? null) : <TabSkeleton />}
-          </TabPageActiveContext.Provider>
+          <TabScene active={route.key === routes[index]?.key} ready={ready} content={tabs.find((tab) => tab.value === route.key)?.content ?? null} />
         )}
         renderHeader={() => (
           <Hero
@@ -400,12 +416,12 @@ export function CollapsibleTabsScreen<T extends string>({
         </View>
       </ParallaxProgressProvider>
 
-      {floating && (
-        <View style={{ position: 'absolute', right: tokens.space[5], bottom: tokens.space[5] + bottomInset + (bottomBar ? bottomBarHeight : 0) }}>
-          {floating}
+      {floatingContent && (
+        <View style={{ position: 'absolute', right: tokens.space[5], bottom: tokens.space[5] + bottomInset + (bottomBarContent ? bottomBarHeight : 0) }}>
+          {floatingContent}
         </View>
       )}
-      {bottomBar && (
+      {bottomBarContent && (
         <View
           onLayout={(event) => setBottomBarHeight(event.nativeEvent.layout.height)}
           style={{
@@ -419,7 +435,7 @@ export function CollapsibleTabsScreen<T extends string>({
           }}
         >
           <BottomBarBackground />
-          {bottomBar}
+          {bottomBarContent}
         </View>
       )}
     </TopBannerFrame>

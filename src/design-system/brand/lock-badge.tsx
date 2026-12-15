@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { View, type StyleProp, type ViewStyle } from 'react-native'
 import { LockSimpleIcon } from '../icons'
 import { useTheme } from '../theme/theme-provider'
@@ -6,7 +7,7 @@ import { useTheme } from '../theme/theme-provider'
 export const LOCKED_STYLE = { opacity: 0.4, filter: [{ grayscale: 1 }] } satisfies ViewStyle
 
 /** Pastille cadenas, à positionner dans un parent relatif. Décorative : le parent annonce « verrouillé ». */
-export function LockBadge({ size, style }: { size: number; style?: StyleProp<ViewStyle> }) {
+export const LockBadge = memo(function LockBadge({ size, style }: { size: number; style?: StyleProp<ViewStyle> }) {
   const { colors, radius } = useTheme()
   return (
     <View
@@ -26,4 +27,4 @@ export function LockBadge({ size, style }: { size: number; style?: StyleProp<Vie
       <LockSimpleIcon weight="fill" size={size / 2} color={colors.bg} />
     </View>
   )
-}
+})

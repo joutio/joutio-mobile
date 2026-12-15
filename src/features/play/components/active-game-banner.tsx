@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { usePathname } from 'expo-router'
 import { useActiveGames } from '@joutio/client/game'
 import { Banner } from '@/design-system'
@@ -12,6 +12,19 @@ export function useBannerGame() {
   const games = useActiveGames(useSessionUserId()).data
   const pathname = usePathname()
   return [...(games ?? [])].sort((a, b) => a.createdAt.localeCompare(b.createdAt)).find((game) => pathname !== `/duel/${game.gameId}`)
+}
+
+/**
+ * Signale au layout `(app)` s'il y a une partie en cours à proposer. `useBannerGame` lit l'écran courant
+ * (`usePathname`) : isolé ici, un changement d'onglet ne rend plus de nouveau le layout, ni avec lui tous les écrans
+ * qui portent la bande.
+ */
+export function BannerGameWatch({ onChange }: { onChange: (present: boolean) => void }) {
+  const present = useBannerGame() !== undefined
+  useEffect(() => {
+    onChange(present)
+  }, [present, onChange])
+  return null
 }
 
 /**

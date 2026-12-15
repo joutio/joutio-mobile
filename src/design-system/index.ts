@@ -106,6 +106,8 @@ export * from './mobile/top-banner'
 export * from './timeline'
 export * from './duel'
 export * from './mobile/use-transition-done'
+export { useTabPageActive } from './mobile/tab-page'
+export * from './mobile/tab-flash-list'
 export * from './result'
 export * from './device-settings'
 

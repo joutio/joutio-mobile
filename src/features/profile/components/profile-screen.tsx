@@ -56,7 +56,6 @@ export function ProfileScreen() {
   const titles = useMyTitles()
   const games = useHistory(userId || undefined, DEFAULT_HISTORY_FILTERS)
   const avatar = useMyAvatar()
-  const [tab, setTab] = useState<Tab>('stats')
   const [ranksOpen, setRanksOpen] = useState(false)
   const [family, setFamily] = useState<BadgeFamilySummary>()
   const [familyOpen, setFamilyOpen] = useState(false)
@@ -165,7 +164,6 @@ export function ProfileScreen() {
         }
         tabsLabel={t('profile.tabs')}
         initialTab="stats"
-        onTabChange={setTab}
         tabs={[
           {
             value: 'stats',
@@ -179,7 +177,6 @@ export function ProfileScreen() {
                 draws={stats?.draws ?? 0}
                 losses={stats?.losses ?? 0}
                 topics={topics.data}
-                active={tab === 'stats'}
                 onStreak={() => router.push('/profile/streak')}
                 onRanks={() => setRanksOpen(true)}
                 onPlayed={() => router.push('/profile/played')}
