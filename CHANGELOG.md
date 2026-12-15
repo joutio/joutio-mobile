@@ -1,3 +1,9 @@
+## [0.10.0](https://github.com/joutio/joutio-mobile/compare/v0.9.3...v0.10.0) (2026-12-15)
+
+### Features
+
+* **mobile:** register push devices through catalog commands ([0129024](https://github.com/joutio/joutio-mobile/commit/0129024e20d8366a5833ed74758e8d4689e9e167))
+
 ## [0.9.3](https://github.com/joutio/joutio-mobile/compare/v0.9.2...v0.9.3) (2026-12-15)
 
 ### Performance Improvements
