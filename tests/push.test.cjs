@@ -49,11 +49,8 @@ function runtime({ granted = true, configured = true } = {}) {
     storage = new Map()
   let token = async () => ({ data: 'ExpoPushToken[abc]' })
   const api = {
-    put: async (path, { body }) => {
-      requests.push({ method: 'PUT', path, body })
-    },
-    delete: async (path, options) => {
-      requests.push({ method: 'DELETE', path, options })
+    post: async (path, { body }) => {
+      requests.push({ method: path.endsWith('/unregister-push-device') ? 'UNREGISTER' : 'REGISTER', path, body })
     },
   }
   const module = load(
@@ -99,7 +96,7 @@ function runtime({ granted = true, configured = true } = {}) {
       },
     },
     async (url, options) => {
-      requests.push({ method: 'RAW_DELETE', url, options })
+      requests.push({ method: 'RAW_UNREGISTER', url, options })
       return { ok: true }
     },
   )
@@ -122,6 +119,7 @@ test('registers the platform without any per-installation preference', async () 
   assert.equal('rematches' in r.requests[0].body, false)
   assert.equal(r.requests[0].body.platform, 'ANDROID')
   assert.equal(r.requests[0].body.token, 'ExpoPushToken[abc]')
+  assert.equal(r.requests[0].path, '/api/commands/register-push-device')
 })
 test('an unchanged token is registered once, a new token or account registers again', async () => {
   const r = runtime()
@@ -142,7 +140,7 @@ test('logout forgets the registration so the next login registers again', async 
   await r.module.syncExpoPush()
   assert.deepEqual(
     r.requests.map((request) => request.method),
-    ['PUT', 'RAW_DELETE', 'PUT'],
+    ['REGISTER', 'RAW_UNREGISTER', 'REGISTER'],
   )
 })
 test('only a renewed device token passes the token listener filter', () => {
@@ -159,7 +157,8 @@ test('unconfigured projects do not register', async () => {
 test('revoked permissions remove the subscription', async () => {
   const r = runtime({ granted: false })
   await r.module.syncExpoPush()
-  assert.equal(r.requests[0].method, 'DELETE')
+  assert.equal(r.requests[0].method, 'UNREGISTER')
+  assert.equal(r.requests[0].path, '/api/commands/unregister-push-device')
 })
 test('Android channel exists before the permission prompt', async () => {
   const r = runtime({ granted: false })
@@ -205,7 +204,7 @@ test('logout cancels pending registration then revokes with captured credentials
   await Promise.all([syncing, logout])
   assert.deepEqual(
     r.requests.map((r) => r.method),
-    ['RAW_DELETE'],
+    ['RAW_UNREGISTER'],
   )
   assert.equal(r.requests[0].options.headers.Authorization, 'Bearer jwt')
 })

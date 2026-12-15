@@ -7,7 +7,9 @@ import { getAccessToken, getUserId } from '@/lib/auth'
 import { config } from '@/lib/config'
 import { getItem, setItem } from '@/lib/storage'
 
-const PATH = '/api/push/expo/subscriptions'
+/** Commandes du catalogue du BFF : les appareils sont portés par les préférences de notification. */
+const REGISTER = '/api/commands/register-push-device'
+const UNREGISTER = '/api/commands/unregister-push-device'
 const INSTALLATION_KEY = 'joutio.push.installation'
 const projectId = Constants.expoConfig?.extra?.eas?.projectId as string | undefined
 export const pushConfigured = Boolean(projectId) && Platform.OS !== 'web'
@@ -82,7 +84,7 @@ export function syncExpoPush(): Promise<void> {
         const controller = new AbortController()
         const timeout = setTimeout(() => controller.abort(), 8000)
         try {
-          await api.delete(PATH, { query: { installationId: installation }, signal: controller.signal })
+          await api.post(UNREGISTER, { body: { installationId: installation }, signal: controller.signal })
           registered = undefined
         } finally {
           clearTimeout(timeout)
@@ -110,7 +112,7 @@ export function syncExpoPush(): Promise<void> {
       const controller = new AbortController()
       const timeout = setTimeout(() => controller.abort(), 8000)
       try {
-        await api.put(PATH, {
+        await api.post(REGISTER, {
           body: { installationId: installation, token, platform: Platform.OS === 'ios' ? 'IOS' : 'ANDROID' },
           signal: controller.signal,
         })
@@ -152,9 +154,10 @@ export async function unregisterExpoPush(waitForWrites = true): Promise<void> {
       }
     }
     timeout = setTimeout(() => controller.abort(), 3000)
-    await fetch(`${config.apiUrl}${PATH}?installationId=${encodeURIComponent(installation)}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${accessToken}` },
+    await fetch(`${config.apiUrl}${UNREGISTER}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ installationId: installation }),
       signal: controller.signal,
     })
   } catch {

@@ -31,28 +31,26 @@ Configurer la variable de dépôt **`EXPO_PUBLIC_EAS_PROJECT_ID`** et le secret
 release fournit le fichier à Expo avant le prebuild et refuse une configuration push partielle.
 Les identifiants FCM privés restent chez Expo, jamais dans les secrets publics de l'app.
 
-## 2. BFF
+## 2. Service notification
 
-Déployer d'abord le BFF : Flyway applique `V2__expo_push.sql`. Le canal est désactivé par défaut.
-Les abonnements peuvent déjà être enregistrés, mais aucun envoi n'est préparé tant que
+L'envoi vit dans `joutio-notification` (Flyway `V4__push_devices.sql`). Le canal est désactivé par défaut :
+les appareils peuvent déjà s'inscrire, mais aucune livraison n'est préparée tant que
 `JOUTIO_EXPO_PUSH_ENABLED=false`.
 
-- **`JOUTIO_EXPO_PUSH_ENABLED=true`** active la préparation et le worker d'envoi.
+- **`JOUTIO_EXPO_PUSH_ENABLED=true`** active la mise en file et le worker d'envoi.
 - **`JOUTIO_EXPO_PUSH_ACCESS_TOKEN`** contient le jeton d'accès Expo si la sécurité renforcée
   du projet Expo est activée. Le fournir via un Secret Kubernetes ; jamais dans une variable
   `EXPO_PUBLIC_*`. Sans sécurité renforcée, laisser cette valeur vide.
-- Aucun changement n'est nécessaire dans `joutio-notification` ni dans le SDK.
 
-Une installation est enregistrée par `PUT /api/push/expo/subscriptions` avec
-`{ installationId, token, platform: "ANDROID"|"IOS" }`. Réponse `204`.
-La suppression utilise `DELETE /api/push/expo/subscriptions?installationId=...` (`204`).
-Le joueur provient exclusivement du JWT. Un joueur ne peut supprimer l'installation d'un autre.
-La réinscription d'un token le réaffecte atomiquement au compte courant, sans dupliquer l'appareil.
+Une installation est inscrite par la commande du catalogue `POST /api/commands/register-push-device` avec
+`{ installationId, token, platform: "ANDROID"|"IOS" }`, retirée par `POST /api/commands/unregister-push-device`
+avec `{ installationId }`. Le joueur provient exclusivement du JWT ; un joueur ne retire que ses installations.
+Une installation ou un jeton inscrits par un autre compte lui sont retirés : un appareil n'appartient qu'à un joueur.
 
 Côté app, l'inscription est relancée à l'ouverture de session, au retour au premier plan et quand
-le jeton de l'appareil change. Le `PUT` n'est renvoyé que si le couple compte, installation, jeton
+le jeton de l'appareil change. Elle n'est renvoyée que si le couple compte, installation, jeton
 change, ou après 12 h. `getExpoPushTokenAsync` ré-émet le jeton vers `addPushTokenListener` : le
-listener ignore un jeton identique, sinon l'inscription boucle (plus d'un `PUT` par seconde observé).
+listener ignore un jeton identique, sinon l'inscription boucle (plus d'une par seconde observée).
 
 ## 3. Validation Android
 
@@ -115,7 +113,7 @@ Les identifiants Apple et la validation iOS ne sont pas inclus dans les vérific
 ## Vérifications automatisées
 
 Mobile : `npm run typecheck`, `npm run test:push`, `npm run doctor`.
-BFF : `mvn -pl joutio-bff-infrastructure -Dtest='ExpoPush*Test,WebPushDispatcherTest,PushControllerTest' test`.
+Service notification : `mvn -pl joutio-notification-infrastructure -Dtest='PushDelivery*Test,PushDevice*Test,ExpoPushAdapterTest' test`.
 Les tests PostgreSQL utilisent exclusivement une base jetable, activés par
 `JOUTIO_EXPO_TEST_DB_URL=jdbc:postgresql://127.0.0.1:55439/postgres`, utilisateur `postgres`,
 mot de passe de test `expo-test-only`. Ils créent puis suppriment leur propre schéma.
