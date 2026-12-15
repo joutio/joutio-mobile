@@ -1,3 +1,9 @@
+## [0.9.3](https://github.com/joutio/joutio-mobile/compare/v0.9.2...v0.9.3) (2026-12-15)
+
+### Performance Improvements
+
+* **mobile:** keep tab switches to the entering screen ([a4b3f86](https://github.com/joutio/joutio-mobile/commit/a4b3f8624a0159ad07271b5ccb025e73a93d7b59))
+
 ## [0.9.2](https://github.com/joutio/joutio-mobile/compare/v0.9.1...v0.9.2) (2026-12-14)
 
 ### Reverts
