@@ -2,7 +2,7 @@ export interface PushNotice {
   notificationId: string
   userId: string
   type: 'CHALLENGE_RECEIVED' | 'WIZZ'
-  sourceId: string | null
+  sourceId: string
   gameId: string | null
   expiresAt: string
 }
@@ -19,7 +19,8 @@ export function parsePushNotice(value: unknown): PushNotice | null {
     (data.type !== 'CHALLENGE_RECEIVED' && data.type !== 'WIZZ') ||
     typeof data.expiresAt !== 'string' ||
     !Number.isFinite(Date.parse(data.expiresAt)) ||
-    (data.sourceId != null && typeof data.sourceId !== 'string') ||
+    typeof data.sourceId !== 'string' ||
+    !data.sourceId ||
     (data.gameId != null && typeof data.gameId !== 'string')
   )
     return null
@@ -27,7 +28,7 @@ export function parsePushNotice(value: unknown): PushNotice | null {
     notificationId: data.notificationId,
     userId: data.userId,
     type: data.type,
-    sourceId: typeof data.sourceId === 'string' && data.sourceId ? data.sourceId : null,
+    sourceId: data.sourceId,
     gameId: typeof data.gameId === 'string' && data.gameId ? data.gameId : null,
     expiresAt: data.expiresAt,
   }

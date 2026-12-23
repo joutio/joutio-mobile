@@ -8,8 +8,8 @@ import { safeStorage } from '@/design-system/theme/theme-store'
 
 /**
  * Textes de l'app, en français et en anglais. Dictionnaires et `translate` partagés avec le web dans
- * `@joutio/client/core/i18n` (ADR 0002). Langue : celle de l'appareil avant la connexion, puis `MeView.language`
- * (`useLanguageSync`), mémorisée pour le lancement suivant.
+ * `@joutio/client/core/i18n` (ADR 0002). Langue : celle de l'appareil avant la connexion, puis celle de
+ * l'écran de session (`useLanguageSync`), mémorisée pour le lancement suivant.
  */
 export { translate, type MessageKey, type MessageValues }
 

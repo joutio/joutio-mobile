@@ -1,5 +1,4 @@
 import { router } from '@/shared/navigation/router'
-import { useMemo } from 'react'
 import { View } from 'react-native'
 import {
   Button,
@@ -12,7 +11,6 @@ import {
   Screen,
   Skeleton,
   Text,
-  toCategoryCode,
   tokens,
   TopicRow,
   WarningCircleIcon,
@@ -20,27 +18,24 @@ import {
 import { usePremiumSheet } from '@/features/premium/premium-store'
 import { openTopic } from '@/features/topic'
 import { formatNumber, tierLabel } from '@/features/topic/lib/format'
-import { feedFooterProps, loadMoreOptions, useClientPages } from '@/shared/utils/paging'
-import { topicName } from '@/shared/utils/topic-name'
-import { useMyTopics } from '../hooks/use-profile'
-import { masteryOf } from '../lib/format'
+import { contentOfPages } from '@joutio/client/core'
+import { usePlayedTopicsScreen } from '@joutio/client/player'
+import { feedFooterProps, loadMoreOptions, pagedQuery } from '@/shared/utils/paging'
 import { t, useT } from '@/lib/i18n'
-
-const PAGE_SIZE = 20
 
 const gamesLabel = (games: number) => t(games > 1 ? 'profile.gamesMany' : 'profile.gamesOne', { count: formatNumber(games) })
 
 /**
  * Sujets joués (`profil.md`), ouverte par « Tout voir » : chaque sujet joué avec son nombre de parties, son palier de
- * maîtrise et son XP, du plus maîtrisé au moins maîtrisé ; 20 par page, puis l'encart Premium. Un sujet ouvre sa fiche.
+ * maîtrise et son XP, les plus joués d'abord (pages du serveur), puis l'encart Premium. Un sujet ouvre sa fiche ; un
+ * sujet disparu reste listé, sans fiche.
  */
 export function PlayedTopicsScreen() {
   const t = useT()
-  const topics = useMyTopics()
+  const topics = usePlayedTopicsScreen()
   const showPremium = usePremiumSheet((state) => state.show)
-  // Le BFF renvoie aussi des sujets sans partie : seuls ceux joués au moins une fois comptent ici.
-  const sorted = useMemo(() => (topics.data ?? []).filter((topic) => topic.games > 0).sort((a, b) => b.xp - a.xp || b.games - a.games), [topics.data])
-  const { visible: shown, source } = useClientPages(sorted, PAGE_SIZE)
+  const shown = contentOfPages(topics.data?.pages, (page) => page)
+  const source = pagedQuery(topics)
 
   const content = () => {
     if (topics.isPending)
@@ -51,7 +46,7 @@ export function PlayedTopicsScreen() {
           <Skeleton shape="row" />
         </View>
       )
-    if (topics.isError)
+    if (topics.isError && !topics.isFetchNextPageError)
       return (
         <EmptyState
           icon={WarningCircleIcon}
@@ -64,23 +59,22 @@ export function PlayedTopicsScreen() {
           }
         />
       )
-    if (sorted.length === 0)
-      return <EmptyState icon={ChartLineUpIcon} title={t('profile.noTopicsTitle')} description={t('mobile.profile.noPlayedTopicText')} />
+    if (shown.length === 0) return <EmptyState icon={ChartLineUpIcon} title={t('profile.noTopicsTitle')} description={t('mobile.profile.noPlayedTopicText')} />
     return (
       <>
         <ListGroup surface="surface">
-          {shown.map((topic, index) => {
-            const name = topicName(topic.names)
+          {shown.map((played, index) => {
+            const { topic } = played
             return (
               <TopicRow
-                key={topic.topicId}
-                title={name}
-                official={topic.official ?? false}
-                category={toCategoryCode(undefined)}
-                pictogram={topic.pictogramUrl ?? undefined}
-                image={topic.imageUrl ?? undefined}
-                sub={t('profile.topicSub', { games: gamesLabel(topic.games), tier: tierLabel(masteryOf(topic.xp)), xp: formatNumber(topic.xp) })}
-                onPress={() => openTopic('profile', { topicId: topic.topicId, names: topic.names, bannerUrl: null, imageUrl: topic.imageUrl, category: null })}
+                key={played.topicId}
+                title={topic?.name ?? t('common.topicGone')}
+                official={topic?.official ?? false}
+                category={topic?.category ?? 'GENERAL'}
+                pictogram={topic?.pictogramUrl ?? undefined}
+                image={topic?.bannerUrl ?? undefined}
+                sub={t('profile.topicSub', { games: gamesLabel(played.games), tier: tierLabel(played.tier), xp: formatNumber(played.xp) })}
+                onPress={topic ? () => openTopic('profile', topic) : undefined}
                 last={index === shown.length - 1}
               />
             )

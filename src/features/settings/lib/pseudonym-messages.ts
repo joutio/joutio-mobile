@@ -1,12 +1,13 @@
 import { pseudonymRules, type PseudonymCheck } from '@/features/profile/hooks/use-profile'
 import { t } from '@/lib/i18n'
 
-const ISSUE_MESSAGES = () => ({
-  tooShort: t('settings.pseudonymTooShort'),
-  tooLong: t('settings.pseudonymTooLong'),
-  firstLetter: t('settings.pseudonymFirstLetter'),
-  characters: t('settings.pseudonymCharacters'),
-} as const)
+const ISSUE_MESSAGES = () =>
+  ({
+    tooShort: t('settings.pseudonymTooShort'),
+    tooLong: t('settings.pseudonymTooLong'),
+    firstLetter: t('settings.pseudonymFirstLetter'),
+    characters: t('settings.pseudonymCharacters'),
+  }) as const
 
 export function pseudonymError(check: PseudonymCheck): string | undefined {
   if (check.state === 'invalid') return ISSUE_MESSAGES()[check.issue]

@@ -1,3 +1,4 @@
+import type { TopicItem } from '@joutio/client/topics'
 import { router } from '@/shared/navigation/router'
 import { View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -9,16 +10,13 @@ import { useT } from '@/lib/i18n'
  * Partie expirée (`etats-systeme.md`) : « Adversaire absent » si elle n'a jamais démarré, « Partie expirée » sinon.
  * Écran sombre, Elo inchangé. Refaire une recherche remplace le duel par l'appariement, sur le même sujet.
  */
-export function DuelCancelled({ started, topicId, topicName, category }: { started: boolean; topicId?: string; topicName: string; category?: string }) {
+export function DuelCancelled({ started, topic }: { started: boolean; topic: TopicItem }) {
   const t = useT()
   const insets = useSafeAreaInsets()
   const screenTop = useScreenTopInset()
   const matchmaking = useStartMatchmaking()
   // Refaire une recherche remplace le duel par l'appariement : le duel est quitté, puis la recherche s'ouvre.
-  const search = () => {
-    if (!topicId) return router.back()
-    matchmaking.mutate({ topicId, name: topicName, category }, { onSuccess: () => router.back() })
-  }
+  const search = () => matchmaking.mutate(topic.topicId, { onSuccess: () => router.back() })
 
   return (
     <ForceDark>

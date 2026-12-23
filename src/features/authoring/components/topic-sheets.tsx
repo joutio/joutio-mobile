@@ -1,4 +1,4 @@
-import { MAX_DESCRIPTION, createTopicSchema, topicDescriptionsSchema, topicNamesSchema, MAX_NAME, type Localized } from '@joutio/client/authoring'
+import { MAX_DESCRIPTION, createTopicSchema, topicDescriptionsSchema, topicNamesSchema, MAX_NAME, type Localized } from '@joutio/client/workshop'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect, useState } from 'react'
 import { Controller, useForm, useFormState, useWatch } from 'react-hook-form'
@@ -7,7 +7,6 @@ import { Button, Field, ListGroup, ListRow, MobileSheet, Notice, RadioGroup, Seg
 import type { Language } from '@joutio/client/core/types'
 import { LANGUAGE_NAME, categoryKey, t, useT } from '@/lib/i18n'
 import { router } from '@/shared/navigation/router'
-import { topicName } from '@/shared/utils/topic-name'
 import { useSameNameTopic } from '../hooks/use-authoring'
 
 export const UNIVERSES = Object.keys(tokens.category) as CategoryCode[]
@@ -118,7 +117,7 @@ export function CreateTopicSheet({
             <Notice
               tone="warning"
               title={t('workshop.duplicateName')}
-              message={topicName(sameName.names)}
+              message={sameName.name}
               action={{
                 label: t('workshop.duplicateNameOpen'),
                 onPress: () => {

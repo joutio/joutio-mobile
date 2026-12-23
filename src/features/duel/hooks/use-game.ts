@@ -1,4 +1,3 @@
-import { activityDate, streakDayUnlocked, useActivity } from '@joutio/client/profile'
 import { Image } from 'expo-image'
 import { useEffect, useState } from 'react'
 import { readServerNow } from '@/lib/realtime/server-clock'
@@ -38,22 +37,4 @@ export function usePrefetchQuestionImages(urls: readonly string[]) {
       cancelled = true
     }
   }, [key])
-}
-
-/**
- * Nouveau jour de série ouvert par cette partie (2026-11-13, `resultat.md` § 1) : l'activité est relue **une fois**
- * pour la partie (le cache du profil peut dater d'avant le duel), puis la règle partagée tranche. Jamais pour un
- * entraînement contre le bot, qui ne compte pas dans la série.
- */
-export function useStreakUnlock(userId: string | undefined, enabled: boolean) {
-  const activity = useActivity(enabled ? userId : undefined)
-  const { refetch } = activity
-  useEffect(() => {
-    if (enabled && userId) void refetch()
-  }, [enabled, userId, refetch])
-  const fetched = activity.isFetchedAfterMount && !activity.isFetching
-  return {
-    isFetched: fetched || activity.isError,
-    data: fetched && activity.data ? streakDayUnlocked(activity.data, activityDate(readServerNow())) : undefined,
-  }
 }

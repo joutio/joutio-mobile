@@ -13,7 +13,6 @@ import {
   SearchField,
   SectionHeader,
   Skeleton,
-  toCategoryCode,
   tokens,
   TopicRow,
   useTheme,
@@ -24,13 +23,11 @@ import {
   TopBannerFrame,
   useScreenTopInset,
 } from '@/design-system'
-import { usePlayerIdentity } from '@/features/me'
+import type { PlayerRowItem } from '@joutio/client/player'
+import type { TopicItem } from '@joutio/client/topics'
 import { openTopic } from '@/features/topic'
 import { useOnline } from '@/shared/hooks/use-online'
-import { usePlayerRef } from '@joutio/client/profile'
-import { useTopic } from '@joutio/client/topics'
-import { avatarSvg } from '@/shared/utils/avatar'
-import { topicName } from '@/shared/utils/topic-name'
+import { playerAvatar } from '@/shared/utils/avatar'
 import { useRecentSearches, useSuggestions } from './use-search'
 import { useT } from '@/lib/i18n'
 
@@ -38,44 +35,37 @@ export type SearchStack = 'home' | 'social'
 
 const PLAYER_PATH = { home: '/home/player/[id]', social: '/social/player/[id]' } as const
 
-/** Un sujet trouvé, composé depuis sa ressource `topic` ; rien s'il a disparu. */
-function TopicResult({ topicId, stack, last, onOpen }: { topicId: string; stack: SearchStack; last: boolean; onOpen: (label: string) => void }) {
-  const topic = useTopic(topicId).data
-  if (topic === undefined) return <Skeleton shape="row" />
-  if (topic === null) return null
-  const name = topicName(topic.names)
+/** Un sujet trouvé : la ligne ouvre sa fiche dans la pile de l'onglet. */
+function TopicResult({ topic, stack, last, onOpen }: { topic: TopicItem; stack: SearchStack; last: boolean; onOpen: (label: string) => void }) {
   return (
     <TopicRow
-      title={name}
+      title={topic.name}
       official={topic.official}
-      category={toCategoryCode(topic.category ?? undefined)}
+      category={topic.category}
       pictogram={topic.pictogramUrl ?? undefined}
-      image={topic.imageUrl ?? undefined}
+      image={topic.bannerUrl ?? undefined}
       onPress={() => {
-        onOpen(name)
-        openTopic(stack, { topicId, names: topic.names, bannerUrl: topic.bannerUrl ?? null, imageUrl: topic.imageUrl ?? null, category: topic.category })
+        onOpen(topic.name)
+        openTopic(stack, topic)
       }}
       last={last}
     />
   )
 }
 
-/** Un joueur trouvé, composé depuis `profile` et `user-status`. */
-function PlayerResult({ userId, stack, last, onOpen }: { userId: string; stack: SearchStack; last: boolean; onOpen: (label: string) => void }) {
+/** Un joueur trouvé (`PlayerRowItem`) : la ligne ouvre sa fiche. */
+function PlayerResult({ row: { player }, stack, last, onOpen }: { row: PlayerRowItem; stack: SearchStack; last: boolean; onOpen: (label: string) => void }) {
   const t = useT()
-  const identity = usePlayerIdentity()
-  const player = usePlayerRef(userId).data
-  if (!player) return <Skeleton shape="row" />
   return (
     <PlayerRow
       name={player.pseudonym}
-      premium={identity.premium(player, userId)}
+      premium={player.premium}
       sub={player.suspended ? t('onboarding.ended.suspendedTitle') : undefined}
-      src={avatarSvg(player.avatarOptions, userId) ?? undefined}
+      src={playerAvatar(player)}
       chevron
       onPress={() => {
         onOpen(player.pseudonym)
-        router.push({ pathname: PLAYER_PATH[stack], params: { id: userId } })
+        router.push({ pathname: PLAYER_PATH[stack], params: { id: player.playerId } })
       }}
       last={last}
     />
@@ -84,7 +74,7 @@ function PlayerResult({ userId, stack, last, onOpen }: { userId: string; stack: 
 
 /**
  * Recherche globale (`recherche.md`, 2026-11-07) : un champ (focus à l'ouverture), les recherches récentes tant qu'il
- * est vide, puis les sujets et les joueurs (lecture `suggestions`). Un résultat entre dans les récentes et ouvre sa
+ * est vide, puis les sujets et les joueurs (`SearchScreen`). Un résultat entre dans les récentes et ouvre sa
  * fiche dans la pile de l'onglet (Accueil ou Social).
  */
 export function SearchScreen({ stack }: { stack: SearchStack }) {
@@ -98,8 +88,8 @@ export function SearchScreen({ stack }: { stack: SearchStack }) {
   const [query, setQuery] = useState(q ?? '')
   const results = useSuggestions(query)
   const { recents, remember, clear } = useRecentSearches()
-  const topics = results.data?.topicIds ?? []
-  const players = results.data?.playerIds ?? []
+  const topics = results.data?.topics ?? []
+  const players = results.data?.players ?? []
 
   const content = () => {
     if (!online) return <EmptyState icon={WifiSlashIcon} title={t('search.offline')} description={t('search.offlineText')} />
@@ -159,8 +149,8 @@ export function SearchScreen({ stack }: { stack: SearchStack }) {
           <View style={{ gap: tokens.space[3] }}>
             <SectionHeader title={t('nav.topics')} />
             <ListGroup surface="surface">
-              {topics.map((topicId, index) => (
-                <TopicResult key={topicId} topicId={topicId} stack={stack} onOpen={remember} last={index === topics.length - 1} />
+              {topics.map((topic, index) => (
+                <TopicResult key={topic.topicId} topic={topic} stack={stack} onOpen={remember} last={index === topics.length - 1} />
               ))}
             </ListGroup>
           </View>
@@ -169,8 +159,8 @@ export function SearchScreen({ stack }: { stack: SearchStack }) {
           <View style={{ gap: tokens.space[3] }}>
             <SectionHeader title={t('board.scope')} />
             <ListGroup surface="surface">
-              {players.map((userId, index) => (
-                <PlayerResult key={userId} userId={userId} stack={stack} onOpen={remember} last={index === players.length - 1} />
+              {players.map((row, index) => (
+                <PlayerResult key={row.player.playerId} row={row} stack={stack} onOpen={remember} last={index === players.length - 1} />
               ))}
             </ListGroup>
           </View>

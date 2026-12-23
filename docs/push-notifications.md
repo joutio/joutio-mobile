@@ -42,9 +42,8 @@ les appareils peuvent déjà s'inscrire, mais aucune livraison n'est préparée 
   du projet Expo est activée. Le fournir via un Secret Kubernetes ; jamais dans une variable
   `EXPO_PUBLIC_*`. Sans sécurité renforcée, laisser cette valeur vide.
 
-Une installation est inscrite par la commande du catalogue `POST /api/commands/register-push-device` avec
-`{ installationId, token, platform: "ANDROID"|"IOS" }`, retirée par `POST /api/commands/unregister-push-device`
-avec `{ installationId }`. Le joueur provient exclusivement du JWT ; un joueur ne retire que ses installations.
+Une installation est inscrite par `PUT /api/me/push-devices/{installationId}` avec
+`{ token, platform: "ANDROID"|"IOS" }`, retirée par `DELETE /api/me/push-devices/{installationId}`. Le joueur provient exclusivement du JWT ; un joueur ne retire que ses installations.
 Une installation ou un jeton inscrits par un autre compte lui sont retirés : un appareil n'appartient qu'à un joueur.
 
 Côté app, l'inscription est relancée à l'ouverture de session, au retour au premier plan et quand
@@ -56,7 +55,7 @@ listener ignore un jeton identique, sinon l'inscription boucle (plus d'une par s
 
 Sur un appareil Android (ou un émulateur avec Play Services), avec deux comptes Joutio :
 
-- Autoriser les notifications à l'onboarding ou dans Réglages › Notifications système.
+- Autoriser les notifications dans Réglages › Notifications système.
 - Envoyer un défi, une revanche et une relance depuis le second compte. Vérifier l'affichage
   avec l'app ouverte, en arrière-plan puis fermée normalement. Un arrêt forcé Android depuis
   les réglages peut empêcher toute livraison jusqu'à la prochaine ouverture.
@@ -130,9 +129,10 @@ Les entrées de la boîte de réception, les toasts et les push utilisent la mê
 
 | Type | Écran |
 | --- | --- |
-| FOLLOW, CHALLENGE_DECLINED | Fiche du joueur |
+| FOLLOW | Fiche du joueur |
 | CHALLENGE_RECEIVED (dont revanche) | Défis |
-| ROOM_ACCEPTED, WIZZ | Salle ; elle décide ensuite du passage vers le duel |
+| CHALLENGE_ACCEPTED, CHALLENGE_DECLINED | Aucun : informative, marquée lue |
+| WIZZ | Salle ; elle décide ensuite du passage vers le duel |
 | QUESTION_REPORTED | Modération du sujet, onglet Signalements |
 | TOPIC_UNPUBLISHED | Édition du sujet |
 | ACCOUNT_SUSPENDED | Session suspendue |
@@ -146,7 +146,7 @@ Recette complémentaire avec deux comptes sur l’APK CI :
 - Vérifier un toast pour un follow, un défi normal, un refus, une acceptation et un wizz, puis toucher chaque toast.
 - Vérifier une seule présentation si Expo et STOMP reçoivent la même notification ; aucune sur une suppression.
 - Pendant un duel, aucune interruption par toast ; une revanche conserve son traitement existant.
-- Toucher un push avec app arrêtée, en arrière-plan, sur le catalogue admin et avant connexion/onboarding.
+- Toucher un push avec app arrêtée, en arrière-plan, sur le catalogue admin et avant connexion.
   La destination doit survivre au démarrage et ne s’ouvrir qu’une fois.
 - Tester un push expiré, une salle supprimée et un push adressé au compte précédemment connecté.
 - Tester le marquage lu au toucher et son rollback hors ligne ; la navigation ne dépend pas du succès de la commande.

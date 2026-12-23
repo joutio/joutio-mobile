@@ -1,11 +1,5 @@
-import type { PresenceStatus } from '@joutio/client/profile'
+import type { Presence } from '@joutio/client/player'
 import { t } from '@/lib/i18n'
-
-/** Présence d'un joueur, telle que la portent `PlayerCardView` et `PlayerProfileView`. */
-export interface PresenceLike {
-  status: PresenceStatus
-  lastSeenAt: string | null
-}
 
 /** Dernière présence relative, à la manière du lab : « Il y a 2 h », « Hier », « Il y a 3 j », « Il y a 1 sem. ». */
 export function relativeSeen(lastSeenAt: string, now = Date.now()): string {
@@ -22,23 +16,22 @@ export function relativeSeen(lastSeenAt: string, now = Date.now()): string {
 }
 
 /** Point de présence de l'`Avatar` : en ligne, en partie, hors ligne. */
-export const presenceOf = (presence: PresenceLike | null | undefined): 'online' | 'ingame' | 'offline' =>
-  presence?.status === 'ONLINE' ? 'online' : presence?.status === 'IN_GAME' ? 'ingame' : 'offline'
+export const presenceOf = (presence: Presence): 'online' | 'ingame' | 'offline' =>
+  presence === 'ONLINE' ? 'online' : presence === 'IN_GAME' ? 'ingame' : 'offline'
 
-/** Sous-titre d'une ligne de joueur (Social) : « En ligne », « En partie » ou la dernière présence. */
-export function presenceSub(presence: PresenceLike | null | undefined): string {
-  if (presence?.status === 'ONLINE') return t('presence.online')
-  if (presence?.status === 'IN_GAME') return t('presence.inGame')
-  if (presence?.lastSeenAt) return relativeSeen(presence.lastSeenAt)
-  return t('presence.offline')
+/** Sous-titre d'une ligne de joueur (`PlayerRowItem`) : « En ligne », « En partie », rien hors ligne. */
+export function presenceSub(presence: Presence): string | undefined {
+  if (presence === 'ONLINE') return t('presence.online')
+  if (presence === 'IN_GAME') return t('presence.inGame')
+  return undefined
 }
 
 /** Ligne de présence de la fiche joueur : « En ligne », « En partie » ou « Dernière présence il y a 2 h ». */
-export function presenceLine(presence: PresenceLike | null | undefined): string {
-  if (presence?.status === 'ONLINE') return t('presence.online')
-  if (presence?.status === 'IN_GAME') return t('presence.inGame')
-  if (presence?.lastSeenAt) {
-    const seen = relativeSeen(presence.lastSeenAt)
+export function presenceLine(presence: Presence, lastSeenAt: string | null): string {
+  if (presence === 'ONLINE') return t('presence.online')
+  if (presence === 'IN_GAME') return t('presence.inGame')
+  if (lastSeenAt) {
+    const seen = relativeSeen(lastSeenAt)
     return t('presence.seen', { when: `${seen.charAt(0).toLowerCase()}${seen.slice(1)}` })
   }
   return t('presence.offline')

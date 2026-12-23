@@ -9,26 +9,18 @@ import {
   MobileSheet,
   SearchField,
   Skeleton,
-  toCategoryCode,
   TopicRow,
   tokens,
   WarningCircleIcon,
 } from '@/design-system'
 import { useDebounced } from '@/shared/hooks/use-debounced'
-import { topicName } from '@/shared/utils/topic-name'
-import { useTopics } from '../hooks/use-topics'
-import { DEFAULT_TOPIC_SORT } from '@joutio/client/topics'
+import { contentOfPages } from '@joutio/client/core'
+import { useTopicsScreen, type TopicItem } from '@joutio/client/topics'
 import { feedFooterProps, loadMoreOptions, pagedQuery } from '@/shared/utils/paging'
 import { useT } from '@/lib/i18n'
 
-export interface PickedTopic {
-  topicId: string
-  name: string
-  category?: string
-}
-
 /**
- * Choix d'un sujet en grande feuille : recherche fixe, catalogue en `TopicRow` paginé (lecture `topics`) et `FeedFooter`.
+ * Choix d'un sujet en grande feuille : recherche fixe, catalogue en `TopicRow` paginé (écran Sujets) et `FeedFooter`.
  * Partagée par « Défier un joueur » et « Créer un salon privé ».
  */
 export function TopicPickerSheet({
@@ -45,13 +37,13 @@ export function TopicPickerSheet({
   subtitle?: string
   /** Envoi en cours : les lignes ne répondent plus. */
   busy?: boolean
-  onPick: (topic: PickedTopic) => void
+  onPick: (topic: TopicItem) => void
 }) {
   const t = useT()
   const [query, setQuery] = useState('')
   const search = useDebounced(query.trim())
-  const topics = useTopics({ query: search, categories: [], sort: DEFAULT_TOPIC_SORT, hideFollowed: false })
-  const list = topics.data?.pages.flatMap((page) => page.topics) ?? []
+  const topics = useTopicsScreen({ q: search || undefined })
+  const list = contentOfPages(topics.data?.pages, (page) => page.topics)
   const paged = pagedQuery(topics)
 
   // Vidée à l'ouverture, comme le lab.
@@ -91,21 +83,18 @@ export function TopicPickerSheet({
       ) : (
         <View style={{ gap: tokens.space[4] }}>
           <ListGroup>
-            {list.map((topic, index) => {
-              const name = topicName(topic.names)
-              return (
-                <TopicRow
-                  key={topic.topicId}
-                  title={name}
-                  official={topic.official ?? false}
-                  category={toCategoryCode(topic.category)}
-                  pictogram={topic.pictogramUrl ?? undefined}
-                  image={topic.imageUrl ?? undefined}
-                  last={index === list.length - 1}
-                  onPress={busy ? undefined : () => onPick({ topicId: topic.topicId, name, category: topic.category ?? undefined })}
-                />
-              )
-            })}
+            {list.map((topic, index) => (
+              <TopicRow
+                key={topic.topicId}
+                title={topic.name}
+                official={topic.official}
+                category={topic.category}
+                pictogram={topic.pictogramUrl ?? undefined}
+                image={topic.bannerUrl ?? undefined}
+                last={index === list.length - 1}
+                onPress={busy ? undefined : () => onPick(topic)}
+              />
+            ))}
           </ListGroup>
           <FeedFooter {...feedFooterProps(paged)} endLabel={t('topics.end')} />
         </View>

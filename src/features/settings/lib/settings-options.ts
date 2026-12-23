@@ -4,8 +4,9 @@ export const LANGUAGES = [
   { value: 'en', label: 'English' },
 ] as const
 
-export const APPEARANCE = () => ([
-  { value: 'dark', label: t('settings.dark') },
-  { value: 'light', label: t('settings.light') },
-  { value: 'system', label: t('settings.system') },
-] as const)
+export const APPEARANCE = () =>
+  [
+    { value: 'dark', label: t('settings.dark') },
+    { value: 'light', label: t('settings.light') },
+    { value: 'system', label: t('settings.system') },
+  ] as const

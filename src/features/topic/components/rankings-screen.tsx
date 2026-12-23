@@ -25,21 +25,19 @@ import {
   tabBarScrollInsets,
   useTabBarInset,
 } from '@/design-system'
-import { useMe } from '@joutio/client/me'
-import { usePlayerIdentity } from '@/features/me'
-import { tierOf } from '@/shared/utils/tier'
-import { type LeaderboardEntryView, DEFAULT_RANKING_FILTERS, type RankingFilters } from '@joutio/client/topics'
-import { useTopicLeaderboardPage } from '../hooks/use-topic'
-import { formatNumber, monthlyLegend } from '../lib/format'
-import { boardSub, MyBoardRow } from './board-tab'
-import { RankingsFiltersSheet } from './rankings-filters-sheet'
-import { userAvatar } from '@/shared/utils/avatar'
+import { contentOfPages } from '@joutio/client/core'
+import { useLeaderboardScreen, type LeaderboardRowItem } from '@joutio/client/topics'
+import { useOpenPlayer } from '@/features/me'
+import { formatNumber, monthlyLegend, monthName } from '../lib/format'
+import { MyBoardRow } from './board-tab'
+import { RankingsFiltersSheet, type RankingFilterState } from './rankings-filters-sheet'
+import { playerAvatar } from '@/shared/utils/avatar'
 import { feedFooterProps, pagedQuery } from '@/shared/utils/paging'
 import { useRefreshActive } from '@/shared/hooks/use-refresh-active'
-import { currentLanguage, formatDate, useLanguage, useT } from '@/lib/i18n'
-import { useSessionUserId } from '@/features/auth'
+import { currentLanguage, useT } from '@/lib/i18n'
 
-type RankingFilterState = Pick<RankingFilters, 'period' | 'scope'>
+/** Depuis toujours, monde entier : le classement par défaut. */
+const DEFAULT_FILTERS: RankingFilterState = { period: 'ALL_TIME', scope: 'WORLD' }
 
 const GUTTER = tokens.space[5]
 
@@ -61,58 +59,58 @@ function Loading() {
   )
 }
 
-/** Page complète des classements d'un sujet (`classements.md`) : podium, pagination de 20, filtres période/portée. */
+/**
+ * Page complète des classements d'un sujet (`classements.md`) : podium, pagination de 20, filtres période/portée. Le
+ * mois d'un classement mensuel est celui du serveur (UTC).
+ */
 export function RankingsScreen() {
   const t = useT()
-  const language = useLanguage()
-  const identity = usePlayerIdentity()
+  const openPlayer = useOpenPlayer()
   // Fin de liste au-dessus de la tab bar native iOS (`useTabBarInset`).
   const tabInset = useTabBarInset()
   const params = useLocalSearchParams<RankingsRouteParams>()
   const topicId = params.topicId
-  const me = useMe(useSessionUserId())
   const { colors, radius } = useTheme()
-  const [filterState, setFilterState] = useState<RankingFilterState>(DEFAULT_RANKING_FILTERS)
+  const [filters, setFilters] = useState<RankingFilterState>(DEFAULT_FILTERS)
   const [sheetOpen, setSheetOpen] = useState(false)
-  const listRef = useRef<FlashListRef<LeaderboardEntryView>>(null)
-  const month = useMemo(() => new Date().toISOString().slice(0, 7), [])
+  const listRef = useRef<FlashListRef<LeaderboardRowItem>>(null)
 
-  const filters = useMemo(() => ({ ...filterState, month }), [filterState, month])
-  const list = useTopicLeaderboardPage(topicId, filters, Boolean(topicId))
+  const list = useLeaderboardScreen(topicId, filters)
   const pageRefresh = useRefreshActive(list)
-  const active = filterState.period !== DEFAULT_RANKING_FILTERS.period || filterState.scope !== DEFAULT_RANKING_FILTERS.scope
-  const hasCountry = Boolean(me.data?.country)
+  const active = filters.period !== DEFAULT_FILTERS.period || filters.scope !== DEFAULT_FILTERS.scope
+  const screen = list.data?.pages[0]
+  const country = screen?.country ?? null
 
+  // Un rang à égalité peut renvoyer un même joueur sur deux pages : une seule ligne par joueur.
   const entries = useMemo(() => {
     const seen = new Set<string>()
-    return (list.data?.pages.flatMap((page) => page.entries.content) ?? []).filter((entry) => {
-      if (seen.has(entry.userId)) return false
-      seen.add(entry.userId)
+    return contentOfPages(list.data?.pages, (page) => page.rows).filter((entry) => {
+      if (seen.has(entry.player.playerId)) return false
+      seen.add(entry.player.playerId)
       return true
     })
   }, [list.data])
-  const meEntry = list.data?.pages[0]?.me ?? null
+  const meEntry = screen?.me ?? null
   const podium = entries.slice(0, 3)
   const rest = entries.slice(3)
-  const showMeBar = Boolean(meEntry && !entries.some((entry) => entry.userId === meEntry.userId))
-  // XP de la période demandée.
-  const scoreOf = (entry: LeaderboardEntryView) => entry.xp
+  const showMeBar = Boolean(meEntry && !entries.some((entry) => entry.player.playerId === meEntry.player.playerId))
   const scopeLabel =
-    filterState.scope === 'WORLD'
+    filters.scope === 'WORLD'
       ? t('mobile.rankings.world')
-      : filterState.scope === 'FOLLOWING'
+      : filters.scope === 'FOLLOWING'
         ? t('home.followed')
-        : me.data?.country
-          ? countryName(me.data.country, currentLanguage())
+        : country
+          ? countryName(country, currentLanguage())
           : ''
+  const month = screen?.month ?? null
   const legend =
-    filterState.period === 'MONTHLY' && filterState.scope === 'WORLD'
-      ? monthlyLegend()
-      : filterState.period === 'MONTHLY'
-        ? t('rankings.monthlyScope', { month: formatDate(new Date(), language, { month: 'long' }), scope: scopeLabel })
-        : t('rankings.cumulative', { scope: scopeLabel })
-  const reset = () => setFilterState(DEFAULT_RANKING_FILTERS)
-  const change = (patch: Partial<RankingFilterState>) => setFilterState((current) => ({ ...current, ...patch }))
+    month === null
+      ? t('rankings.cumulative', { scope: scopeLabel })
+      : filters.scope === 'WORLD'
+        ? monthlyLegend(month)
+        : t('rankings.monthlyScope', { month: monthName(month), scope: scopeLabel })
+  const reset = () => setFilters(DEFAULT_FILTERS)
+  const change = (patch: Partial<RankingFilterState>) => setFilters((current) => ({ ...current, ...patch }))
 
   // Un filtre change la première page : on revient en haut pendant que l'ancienne liste reste affichée.
   useEffect(() => {
@@ -146,10 +144,10 @@ export function RankingsScreen() {
         <RankingsFiltersSheet
           open={sheetOpen}
           onClose={() => setSheetOpen(false)}
-          filters={filterState}
+          filters={filters}
           onChange={change}
           onReset={reset}
-          hasCountry={hasCountry}
+          hasCountry={country !== null}
         />
       }
       bottomBar={
@@ -157,11 +155,11 @@ export function RankingsScreen() {
           <MyBoardRow
             entry={meEntry}
             sub={
-              filterState.period === 'MONTHLY'
+              filters.period === 'MONTHLY'
                 ? t('mobile.rankings.xpMonth', { xp: formatNumber(meEntry.xp) })
                 : t('topic.totalXp', { xp: formatNumber(meEntry.xp) })
             }
-            trail={formatNumber(scoreOf(meEntry))}
+            trail={formatNumber(meEntry.xp)}
           />
         ) : undefined
       }
@@ -203,7 +201,7 @@ export function RankingsScreen() {
             maintainVisibleContentPosition={{ disabled: true }}
             style={{ flex: 1 }}
             data={rest}
-            keyExtractor={(entry) => entry.userId}
+            keyExtractor={(entry) => entry.player.playerId}
             showsVerticalScrollIndicator={false}
             {...tabBarScrollInsets(tabInset)}
             contentContainerStyle={{ paddingTop: tokens.space[3], paddingBottom: tokens.space[7] }}
@@ -215,12 +213,11 @@ export function RankingsScreen() {
                 {podium.length > 0 && (
                   <Podium
                     players={podium.map((entry) => ({
-                      name: entry.pseudonym,
-                      src: userAvatar(entry),
-                      tier: tierOf(entry.rating),
-                      value: formatNumber(scoreOf(entry)),
-                      premium: identity.premium(entry),
-                      onPress: identity.open(entry.userId),
+                      name: entry.player.pseudonym,
+                      src: playerAvatar(entry.player),
+                      value: formatNumber(entry.xp),
+                      premium: entry.player.premium,
+                      onPress: openPlayer(entry.player.playerId),
                     }))}
                   />
                 )}
@@ -244,15 +241,13 @@ export function RankingsScreen() {
                 >
                   <PlayerRow
                     rank={entry.rank}
-                    name={entry.pseudonym}
-                    premium={identity.premium(entry)}
-                    onPress={identity.open(entry.userId)}
+                    name={entry.player.pseudonym}
+                    premium={entry.player.premium}
+                    onPress={openPlayer(entry.player.playerId)}
                     chevron
-                    src={userAvatar(entry)}
-                    tier={tierOf(entry.rating)}
-                    sub={boardSub(entry)}
-                    trail={formatNumber(scoreOf(entry))}
-                    highlight={entry.userId === meEntry?.userId}
+                    src={playerAvatar(entry.player)}
+                    trail={formatNumber(entry.xp)}
+                    highlight={entry.player.playerId === meEntry?.player.playerId}
                     last={last}
                   />
                 </View>

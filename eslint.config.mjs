@@ -6,7 +6,8 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 
 /**
  * L'app ne touche jamais au cache (`docs/frontend/donnees-et-etat.md`) : TanStack Query ne s'importe qu'au montage du
- * provider (`src/app/_layout.tsx`, réseau de `onlineManager`). Les lectures et mutations viennent de `@joutio/client`.
+ * provider (`src/app/_layout.tsx`, réseau de `onlineManager`) et dans son pont de premier plan (`src/lib/visibility.ts`,
+ * `focusManager`). Les lectures et mutations viennent de `@joutio/client`.
  */
 const NO_CACHE = {
   paths: [{ name: '@tanstack/react-query', message: "Les données passent par les hooks de @joutio/client : l'app ne touche jamais au cache." }],
@@ -29,7 +30,7 @@ export default defineConfig([
     },
   },
   {
-    files: ['src/app/_layout.tsx'],
+    files: ['src/app/_layout.tsx', 'src/lib/visibility.ts'],
     rules: { 'no-restricted-imports': 'off' },
   },
 ])

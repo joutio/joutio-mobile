@@ -1,31 +1,30 @@
 import { router } from '@/shared/navigation/router'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { OTP_LENGTH, otpSchema, useMe, useDeleteAccount, useRequestDeletionCode } from '@joutio/client/me'
+import { OTP_LENGTH, otpSchema, useDeleteAccount, useRequestDeletionCode, useSettingsScreen } from '@joutio/client/account'
+import { useProfileScreen, useTitlesScreen } from '@joutio/client/player'
 import { useEffect } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { View } from 'react-native'
 import { Notice, Button, CheckCircleIcon, CodeInput, EmptyState, MobileTopBar, Screen, Text, tokens, WarningIcon } from '@/design-system'
-import { useLogout, useSessionUserId } from '@/features/auth'
-import { useMyBadges } from '@/features/profile/hooks/use-profile'
-import { useMyTitles } from '@/features/topic/hooks/use-topic'
+import { useLogout } from '@/features/auth'
 import { formatNumber, tierLabel } from '@/features/topic/lib/format'
 import { tierOf } from '@/shared/utils/tier'
 import { useT } from '@/lib/i18n'
 
 /**
  * Supprimer mon compte (`reglages.md` § 3) : ce que le joueur perd, puis le code reçu par e-mail. La suppression est
- * immédiate et définitive ; la confirmation ramène à la connexion.
+ * immédiate et définitive ; la confirmation ramène à la connexion. Le bilan vient du Profil et des Titres, l'adresse
+ * des Réglages.
  */
 export function DeleteAccountScreen() {
   const t = useT()
-  const me = useMe(useSessionUserId())
-  const badges = useMyBadges()
-  const titles = useMyTitles()
+  const email = useSettingsScreen().data?.email
+  const profile = useProfileScreen().data
+  const titles = useTitlesScreen({}).data?.pages[0]?.titles.totalElements ?? 0
   const request = useRequestDeletionCode()
   const remove = useDeleteAccount()
   const logout = useLogout()
   const form = useForm({ resolver: zodResolver(otpSchema), mode: 'onChange', defaultValues: { code: '' } })
-  const data = me.data
 
   useEffect(() => {
     request.mutate()
@@ -33,9 +32,9 @@ export function DeleteAccountScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const rating = data?.progression?.rating
-  const rank = data?.progression && rating !== undefined ? t('deletion.rank', { tier: tierLabel(tierOf(rating)), rating: formatNumber(rating) }) : ''
-  const summary = t('deletion.summary', { rank, badges: badges.data?.earnedCount ?? 0, titles: titles.data?.titles.length ?? 0 })
+  const rating = profile?.rating ?? null
+  const rank = rating !== null ? t('deletion.rank', { tier: tierLabel(tierOf(rating)), rating: formatNumber(rating) }) : ''
+  const summary = t('deletion.summary', { rank, badges: profile?.badges.earnedCount ?? 0, titles })
 
   if (remove.isSuccess) {
     return (
@@ -71,7 +70,7 @@ export function DeleteAccountScreen() {
       </View>
       <View style={{ gap: tokens.space[3] }}>
         <Text variant="callout" weight="600">
-          {request.isError ? t('onboarding.login.sendError') : t('deletion.codeSent', { email: data?.email ?? t('settings.yourAddress') })}
+          {request.isError ? t('onboarding.login.sendError') : t('deletion.codeSent', { email: email ?? t('settings.yourAddress') })}
         </Text>
         <Controller
           control={form.control}
@@ -96,7 +95,7 @@ export function DeleteAccountScreen() {
           tone="destructive"
           disabled={!form.formState.isValid}
           loading={remove.isPending}
-          onPress={() => void form.handleSubmit(({ code }) => remove.mutate({ code }))()}
+          onPress={() => void form.handleSubmit(({ code }) => remove.mutate({ body: { code } }))()}
         >
           {t('deletion.confirm')}
         </Button>

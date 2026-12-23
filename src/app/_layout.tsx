@@ -1,6 +1,6 @@
 import { onlineManager } from '@tanstack/react-query'
-import { createJoutioQueryClient, JoutioClientProvider } from '@joutio/client/core'
-import { useLiveSession, useMe } from '@joutio/client/me'
+import { useSessionScreen } from '@joutio/client/account'
+import { createJoutioQueryClient, JoutioClientProvider, useFeed } from '@joutio/client/core'
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavigationThemeProvider } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
@@ -11,16 +11,14 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { KeyboardProvider } from 'react-native-keyboard-controller'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { Notice, Button, DialogHost, ThemeProvider, ToastHost, tokens, useJoutioFonts, useTheme } from '@/design-system'
-import { LaunchScreen, SessionRuntime, useLogout, useSessionStore, useSessionUserId } from '@/features/auth'
+import { LaunchScreen, SessionRuntime, SignInActions, useLogout, useSessionStore } from '@/features/auth'
 import { useLanguageSync } from '@/features/me'
 import { ExpoPushRuntime } from '@/features/notifications/components/expo-push-runtime'
 import { useCatalogAccess } from '@/features/auth/hooks/use-catalog-access'
-import { BirthDateScreen } from '@/features/onboarding/components/birth-date-screen'
-import { TermsScreen } from '@/features/onboarding/components/terms-screen'
 import { api } from '@/lib/api'
+import { useAppVisible, useScreenVisible } from '@/lib/visibility'
 import { realtime } from '@/lib/ws'
 import { useNetworkStore, useNetworkWatch } from '@/shared/hooks/use-online'
-import { useRefreshOnForeground } from '@/shared/hooks/use-refresh-on-foreground'
 import { useT } from '@/lib/i18n'
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined)
@@ -45,7 +43,7 @@ function useLaunchMinElapsed(): boolean {
   return elapsed
 }
 
-/** `GET /api/me` a échoué au démarrage : réessayer, ou se déconnecter. */
+/** L'écran d'entrée (`GET /api/screens/session`) a échoué au démarrage : réessayer, ou se déconnecter. */
 function BootError({ onRetry }: { onRetry: () => void }) {
   const t = useT()
   const { colors } = useTheme()
@@ -66,44 +64,34 @@ function BootError({ onRetry }: { onRetry: () => void }) {
 function Navigation() {
   const ready = useSessionStore((state) => state.ready)
   const authenticated = useSessionStore((state) => state.authenticated)
+  const pendingSignIn = useSessionStore((state) => state.pendingSignIn)
   const launchMinElapsed = useLaunchMinElapsed()
 
   if (!launchMinElapsed || !ready) return <LaunchScreen />
-  return authenticated ? <SignedInNavigation /> : <Routes authenticated={false} onboarded={false} />
+  if (authenticated) return <SignedInNavigation />
+  // Connexion en attente : date de naissance et CGU, demandées par identity avant tout jeton (`onboarding.md`).
+  if (pendingSignIn) return <SignInActions pending={pendingSignIn} />
+  return <Routes authenticated={false} />
 }
 
-/**
- * Session ouverte : le compte (`useMe`, composé de ses ressources) décide des étapes obligatoires et de l'onboarding.
- * `useLiveSession` suit les ressources du joueur qui font relire ses listes (partie finie, abonné, notification).
- */
+/** Session ouverte : le fil du joueur fait relire les écrans qu'il concerne ; l'écran d'entrée donne la langue. */
 function SignedInNavigation() {
-  const userId = useSessionUserId()
-  useLiveSession(userId)
-  useRefreshOnForeground()
-  const me = useMe(userId)
-  useLanguageSync(me.data?.language)
+  useFeed()
+  const session = useSessionScreen()
+  useLanguageSync(session.data?.language)
 
-  if (!me.data) return me.isError ? <BootError onRetry={() => void me.refetch()} /> : <LaunchScreen />
-
-  // Compte récent sans date de naissance : demandée une fois avant tout le reste (`onboarding.md`).
-  if (me.data.birthDateRequired) return <BirthDateScreen />
-  // CGU en vigueur pas encore acceptées (première connexion ou nouvelle version) : présentées avant de jouer.
-  if (me.data.termsUpToDate === false) return <TermsScreen />
-
-  return <Routes authenticated onboarded={me.data.onboardingCompleted} />
+  if (!session.data) return session.isError ? <BootError onRetry={() => void session.refetch()} /> : <LaunchScreen />
+  return <Routes authenticated />
 }
 
-function Routes({ authenticated, onboarded }: { authenticated: boolean; onboarded: boolean }) {
+function Routes({ authenticated }: { authenticated: boolean }) {
   const { colors } = useTheme()
   const catalogAccess = useCatalogAccess()
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
       <Stack.Screen name="index" />
-      <Stack.Protected guard={authenticated && onboarded}>
+      <Stack.Protected guard={authenticated}>
         <Stack.Screen name="(app)" />
-      </Stack.Protected>
-      <Stack.Protected guard={authenticated && !onboarded}>
-        <Stack.Screen name="(onboarding)" />
       </Stack.Protected>
       <Stack.Protected guard={!authenticated}>
         <Stack.Screen name="(auth)" />
@@ -114,8 +102,7 @@ function Routes({ authenticated, onboarded }: { authenticated: boolean; onboarde
       <Stack.Screen name="p/[id]" />
       <Stack.Screen name="t/[id]" />
       <Stack.Screen name="j/[id]" />
-      <Stack.Screen name="i/[id]" />
-      <Stack.Protected guard={authenticated && onboarded && catalogAccess}>
+      <Stack.Protected guard={authenticated && catalogAccess}>
         <Stack.Screen name="(dev)" />
       </Stack.Protected>
     </Stack>
@@ -126,15 +113,22 @@ function Routes({ authenticated, onboarded }: { authenticated: boolean; onboarde
 onlineManager.setEventListener((setOnline) => useNetworkStore.subscribe((state) => setOnline(state.online)))
 
 /**
- * Racine de `@joutio/client` : client HTTP, transport STOMP, horloge et un cache **par session** — un autre compte ne
- * voit jamais les données du précédent, sans que l'app touche au cache.
+ * Racine de `@joutio/client` : client HTTP, transport STOMP, horloge, visibilité de l'app et des écrans, et un cache
+ * **par session** — un autre compte ne voit jamais les données du précédent, sans que l'app touche au cache.
  */
 function JoutioRoot({ children }: { children: ReactNode }) {
   const userId = useSessionStore((state) => state.userId)
   const [cache, setCache] = useState(() => ({ userId, client: createJoutioQueryClient() }))
   if (cache.userId !== userId) setCache({ userId, client: createJoutioQueryClient() })
   return (
-    <JoutioClientProvider http={api} realtime={realtime} clock={Date.now} queryClient={cache.client}>
+    <JoutioClientProvider
+      http={api}
+      realtime={realtime}
+      clock={Date.now}
+      useScreenVisible={useScreenVisible}
+      useAppVisible={useAppVisible}
+      queryClient={cache.client}
+    >
       {children}
     </JoutioClientProvider>
   )

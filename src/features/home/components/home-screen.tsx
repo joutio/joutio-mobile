@@ -1,7 +1,7 @@
 import { NotificationButton } from '@/features/notifications/components/notification-button'
 import { useScrollToTop } from 'expo-router'
 import { router } from '@/shared/navigation/router'
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { ScrollView, View } from 'react-native'
 import Animated, { interpolate, useAnimatedStyle, useDerivedValue, useSharedValue } from 'react-native-reanimated'
 import {
@@ -33,31 +33,22 @@ import {
   TopTen,
   TOP_TEN_CARD_WIDTH,
   tokens,
-  toCategoryCode,
   useHorizontalGesture,
-  useTheme,
   WarningCircleIcon,
-  HeartIcon,
   compactBarProgress,
   useReducedMotion,
-  type CategoryCode,
   type CollapsibleTabsRef,
   TOP_BAR_HEIGHT,
 } from '@/design-system'
-import { useMe } from '@joutio/client/me'
+import { contentOfPages } from '@joutio/client/core'
+import { useFollowedTopicsScreen, useHomeScreen } from '@joutio/client/home'
+import type { TopicCategory, TopicItem } from '@joutio/client/topics'
+import { useWorkshopScreen } from '@joutio/client/workshop'
 import { MyTopicsList } from '@/features/authoring'
-import { openSettingsPage } from '@/features/settings/components/settings-frame'
-import { useMyActivity } from '@/features/profile/hooks/use-profile'
-import type { TopicCardView, CatalogueFilters as TopicFilters } from '@joutio/client/topics'
-import { tierOf } from '@/shared/utils/tier'
-import { topicName } from '@/shared/utils/topic-name'
 import { openTopic } from '@/features/topic'
-import { useTopicFacets, useTopics } from '@/features/topics/hooks/use-topics'
-import { useHome } from '@joutio/client/home'
-import { useUnreadCount } from '@joutio/client/notifications'
-import { feedFooterProps, pagedQuery } from '@/shared/utils/paging'
 import { categoryKey, t, tierKey, useT } from '@/lib/i18n'
-import { useSessionUserId } from '@/features/auth'
+import { feedFooterProps, pagedQuery } from '@/shared/utils/paging'
+import { tierOf } from '@/shared/utils/tier'
 
 const LANDSCAPE_WIDTH = 240
 const GUTTER = tokens.space[5]
@@ -70,11 +61,11 @@ const TABS = [
 
 type Tab = (typeof TABS)[number]['value']
 
-const imageOf = (topic: TopicCardView) => topic.imageUrl ?? undefined
+const imageOf = (topic: TopicItem) => topic.bannerUrl ?? undefined
 const remainingFollowed = (count: number) => t(count > 1 ? 'home.remainingMany' : 'home.remainingOne', { count })
 
 /** Rail de cartes paysage, sans « Tout voir » (2026-11-13 : la sélection est courte, le catalogue est dans Sujets). */
-function TopicRail({ title, topics }: { title: string; topics: TopicCardView[] }) {
+function TopicRail({ title, topics }: { title: string; topics: TopicItem[] }) {
   return (
     <View style={{ gap: tokens.space[4] }}>
       <SectionHeader title={title} style={{ paddingHorizontal: GUTTER }} />
@@ -82,9 +73,9 @@ function TopicRail({ title, topics }: { title: string; topics: TopicCardView[] }
         {topics.map((topic) => (
           <TopicCard
             key={topic.topicId}
-            official={topic.official ?? false}
-            title={topicName(topic.names)}
-            category={toCategoryCode(topic.category)}
+            official={topic.official}
+            title={topic.name}
+            category={topic.category}
             image={imageOf(topic)}
             onPress={() => openTopic('home', topic)}
           />
@@ -94,37 +85,7 @@ function TopicRail({ title, topics }: { title: string; topics: TopicCardView[] }
   )
 }
 
-/**
- * Invitation à choisir ses centres d'intérêt (`accueil.md` § 3) : sans intérêt, la sélection « Pour toi » est vide.
- * Ouvre Réglages › Jeu dans la pile de l'Accueil.
- */
-function InterestsInvite() {
-  const t = useT()
-  const { colors, radius } = useTheme()
-  return (
-    <View style={{ marginHorizontal: GUTTER, padding: tokens.space[5], gap: tokens.space[3], borderRadius: radius.lg, backgroundColor: colors.surface }}>
-      <Text variant="headline">{t('home.interestsTitle')}</Text>
-      <Text variant="callout" color="muted">
-        {t('home.interestsText')}
-      </Text>
-      <Button style={{ alignSelf: 'flex-start' }} icon={HeartIcon} onPress={() => openSettingsPage('home', 'game')}>
-        {t('home.interestsAction')}
-      </Button>
-    </View>
-  )
-}
-
-function ForYou({
-  trending,
-  fresh,
-  recommended,
-  hasInterests,
-}: {
-  trending: TopicCardView[]
-  fresh: TopicCardView[]
-  recommended: TopicCardView[]
-  hasInterests: boolean
-}) {
+function ForYou({ trending, fresh }: { trending: TopicItem[]; fresh: TopicItem[] }) {
   const t = useT()
   const seeAll = () => router.navigate('/topics')
   return (
@@ -133,9 +94,9 @@ function ForYou({
         <TopTen
           topics={trending.map((topic) => ({
             id: topic.topicId,
-            title: topicName(topic.names),
-            official: topic.official ?? false,
-            category: toCategoryCode(topic.category),
+            title: topic.name,
+            official: topic.official,
+            category: topic.category,
             image: imageOf(topic),
           }))}
           onSelect={(item) => {
@@ -146,42 +107,34 @@ function ForYou({
         />
       )}
       {fresh.length > 0 && <TopicRail title={t('home.newTopics')} topics={fresh} />}
-      {/* « Pour toi » (`recommendedTopics` : intérêts enregistrés, sujets suivis exclus) ; rien si elle est vide. */}
-      {hasInterests ? recommended.length > 0 && <TopicRail title={t('home.recommended')} topics={recommended} /> : <InterestsInvite />}
     </>
   )
 }
 
-/** Filtres de l'onglet Suivis : tous les sujets suivis, paginés côté serveur (lecture `topics?followed=true`). */
-const followedFilters = (categories: readonly CategoryCode[]): TopicFilters => ({ query: '', categories, sort: 'ALPHA', hideFollowed: false, followed: true })
-
 /**
- * Sujets suivis : puces d'univers à sélection multiple (« Tous » par défaut), 20 par page **côté serveur** (l'Accueil
- * n'en renvoie que 10). Liste virtualisée : seules les lignes visibles sont montées. La page suivante arrive par traction
- * en bas de l'onglet (`DragToLoadMore`) ou par le bouton.
+ * Sujets suivis (`FollowedTopicsScreen`) : puces des univers représentés, à sélection multiple (« Tous » par défaut),
+ * pages servies dans l'ordre alphabétique. Liste virtualisée : seules les lignes visibles sont montées. La page
+ * suivante arrive par traction en bas de l'onglet (`DragToLoadMore`) ou par le bouton.
  */
 function FollowedPage({
   list,
   selected,
   onSelect,
 }: {
-  list: ReturnType<typeof useTopics>
-  selected: CategoryCode[]
-  onSelect: (next: CategoryCode[]) => void
+  list: ReturnType<typeof useFollowedTopicsScreen>
+  selected: TopicCategory[]
+  onSelect: (next: TopicCategory[]) => void
 }) {
   const t = useT()
   // Les puces d'univers sont un rail horizontal : elles possèdent le geste comme le Top 10.
   const gesture = useHorizontalGesture()
-  const facets = useTopicFacets('', true)
-  const universes = (facets.data?.categories ?? []).filter((facet) => facet.count > 0).map((facet) => toCategoryCode(facet.category))
+  const first = list.data?.pages[0]
+  const universes = (first?.universes ?? []).map((universe) => universe.category)
   // Une référence par lecture : `extraData` fait rendre de nouveau les lignes visibles quand la liste change.
-  const topics = useMemo(() => list.data?.pages.flatMap((page) => page.topics) ?? [], [list.data])
-  const total = facets.data
-    ? selected.length === 0
-      ? facets.data.total
-      : facets.data.categories.filter((facet) => selected.includes(toCategoryCode(facet.category))).reduce((sum, facet) => sum + facet.count, 0)
-    : undefined
-  const toggle = (category: CategoryCode) => onSelect(selected.includes(category) ? selected.filter((item) => item !== category) : [...selected, category])
+  const topics = useMemo(() => contentOfPages(list.data?.pages, (page) => page.topics), [list.data])
+  // Sujets des univers choisis : le compteur « N autres sujets ».
+  const total = first?.topics.totalElements
+  const toggle = (category: TopicCategory) => onSelect(selected.includes(category) ? selected.filter((item) => item !== category) : [...selected, category])
 
   const header = (
     <View style={{ gap: tokens.space[4], paddingBottom: tokens.space[4] }}>
@@ -229,9 +182,9 @@ function FollowedPage({
         renderItem={({ item, index }) => (
           <ListGroupCell surface="surface" first={index === 0} last={index === topics.length - 1} style={{ marginHorizontal: GUTTER }}>
             <TopicRow
-              official={item.official ?? false}
-              title={topicName(item.names)}
-              category={toCategoryCode(item.category)}
+              official={item.official}
+              title={item.name}
+              category={item.category}
               pictogram={item.pictogramUrl ?? undefined}
               image={imageOf(item)}
               onPress={() => openTopic('home', item)}
@@ -276,68 +229,93 @@ function Loading() {
   )
 }
 
-/** Contenu d'un onglet selon l'état des données : chargement, erreur, vide, ou la page. */
-function TabPage({ tab, home }: { tab: Tab; home: ReturnType<typeof useHome> }) {
-  if (tab === 'creation') return <CreationPage />
-  return <FeedPage tab={tab} home={home} />
+type Followed = { list: ReturnType<typeof useFollowedTopicsScreen>; selected: TopicCategory[]; onSelect: (next: TopicCategory[]) => void }
+
+/** Contenu d'un onglet. */
+function TabPage({
+  tab,
+  home,
+  followed,
+  workshop,
+}: {
+  tab: Tab
+  home: ReturnType<typeof useHomeScreen>
+  followed: Followed
+  workshop: ReturnType<typeof useWorkshopScreen>
+}) {
+  if (tab === 'creation') return <MyTopicsList workshop={workshop} gutter={GUTTER} />
+  if (tab === 'followed') return <FollowedTab {...followed} />
+  return <ForYouTab home={home} />
 }
 
-/** Onglet Création : Mes sujets (`creation.md` § 1), entrée unique depuis le 2026-11-13. */
-function CreationPage() {
-  return (
-    <TabLoadMoreScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: tokens.space[5], paddingBottom: tokens.space[7] }}>
-      <MyTopicsList gutter={GUTTER} />
-    </TabLoadMoreScrollView>
-  )
-}
-
-function FeedPage({ tab, home }: { tab: Exclude<Tab, 'creation'>; home: ReturnType<typeof useHome> }) {
-  const t = useT()
-  const me = useMe(useSessionUserId())
-  const hasInterests = (me.data?.interests ?? []).length > 0
-  const followed = tab === 'followed'
-  const data = home.data
-  const [selected, setSelected] = useState<CategoryCode[]>([])
-  const list = useTopics(followedFilters(selected))
-  // Un échec (rafraîchissement compris) remplace la vue : jamais le message d'erreur au-dessus d'anciennes sections.
-  const failed = home.isError
-  const empty = !failed && data && (followed ? data.followedTopics.length === 0 : data.trendingTopics.length === 0 && data.newTopics.length === 0)
-  if (followed && data && !failed && !empty) return <FollowedPage list={list} selected={selected} onSelect={setSelected} />
+/** Une page d'onglet sans liste : chargement, erreur ou vide, puis le contenu. */
+function StatePage({ children }: { children: ReactNode }) {
   return (
     <TabLoadMoreScrollView
       showsVerticalScrollIndicator={false}
       contentContainerStyle={{ gap: tokens.space[7], paddingTop: tokens.space[5], paddingBottom: tokens.space[7] }}
     >
-      {home.isPending && <Loading />}
-      {home.isError && (
-        <EmptyState
-          icon={WarningCircleIcon}
-          title={t('home.errorTitle')}
-          description={t('home.errorText')}
-          action={
-            <Button style={{ alignSelf: 'center' }} loading={home.isRefetching} onPress={() => void home.refetch()}>
-              {t('callback.retry')}
-            </Button>
-          }
-        />
-      )}
-      {empty && (
-        <EmptyState
-          icon={CompassIcon}
-          title={followed ? t('home.followedEmptyTitle') : t('home.emptyTitle')}
-          description={followed ? t('home.followedEmptyText') : t('home.emptyText')}
-          action={
-            <Button style={{ alignSelf: 'center' }} onPress={() => router.navigate('/topics')}>
-              {t('home.explore')}
-            </Button>
-          }
-        />
-      )}
-      {data && !failed && !empty && !followed && (
-        <ForYou trending={data.trendingTopics} fresh={data.newTopics} recommended={data.recommendedTopics ?? []} hasInterests={hasInterests} />
-      )}
+      {children}
     </TabLoadMoreScrollView>
   )
+}
+
+/** Échec de lecture d'un onglet : il remplace la vue, jamais au-dessus d'anciennes sections. */
+function ErrorState({ retrying, onRetry }: { retrying: boolean; onRetry: () => void }) {
+  const t = useT()
+  return (
+    <EmptyState
+      icon={WarningCircleIcon}
+      title={t('home.errorTitle')}
+      description={t('home.errorText')}
+      action={
+        <Button style={{ alignSelf: 'center' }} loading={retrying} onPress={onRetry}>
+          {t('callback.retry')}
+        </Button>
+      }
+    />
+  )
+}
+
+function ExploreState({ title, description }: { title: string; description: string }) {
+  const t = useT()
+  return (
+    <EmptyState
+      icon={CompassIcon}
+      title={title}
+      description={description}
+      action={
+        <Button style={{ alignSelf: 'center' }} onPress={() => router.navigate('/topics')}>
+          {t('home.explore')}
+        </Button>
+      }
+    />
+  )
+}
+
+/** Onglet Pour toi : Top 10 des tendances et nouveaux sujets (`HomeScreen`). */
+function ForYouTab({ home }: { home: ReturnType<typeof useHomeScreen> }) {
+  const t = useT()
+  const data = home.data
+  if (home.isError) return <StatePage>{<ErrorState retrying={home.isRefetching} onRetry={() => void home.refetch()} />}</StatePage>
+  if (!data) return <StatePage>{<Loading />}</StatePage>
+  if (data.trending.length === 0 && data.fresh.length === 0)
+    return <StatePage>{<ExploreState title={t('home.emptyTitle')} description={t('home.emptyText')} />}</StatePage>
+  return (
+    <StatePage>
+      <ForYou trending={data.trending} fresh={data.fresh} />
+    </StatePage>
+  )
+}
+
+/** Onglet Suivis : la liste des sujets suivis, ou l'invitation à explorer sans aucun suivi. */
+function FollowedTab({ list, selected, onSelect }: Followed) {
+  const t = useT()
+  const first = list.data?.pages[0]
+  if (list.isError && !list.isFetchNextPageError)
+    return <StatePage>{<ErrorState retrying={list.isRefetching} onRetry={() => void list.refetch()} />}</StatePage>
+  if (first?.total === 0) return <StatePage>{<ExploreState title={t('home.followedEmptyTitle')} description={t('home.followedEmptyText')} />}</StatePage>
+  return <FollowedPage list={list} selected={selected} onSelect={onSelect} />
 }
 
 /** Montée du logo et du bonjour dans la barre pendant le passage, en points. */
@@ -351,12 +329,11 @@ const BAR_SHIFT = 10
  */
 export function HomeScreen() {
   const t = useT()
-  const userId = useSessionUserId()
-  const unread = useUnreadCount(userId)
-  const me = useMe(userId)
-  const activity = useMyActivity()
-  const streak = activity.data?.currentStreak
-  const home = useHome(userId)
+  const home = useHomeScreen()
+  const [selected, setSelected] = useState<TopicCategory[]>([])
+  const followedList = useFollowedTopicsScreen({ categories: selected })
+  // Onglet Création : Mes sujets (`creation.md` § 1), entrée unique depuis le 2026-11-13.
+  const workshop = useWorkshopScreen()
   const tabsRef = useRef<CollapsibleTabsRef>(null)
   useScrollToTop(tabsRef)
 
@@ -377,11 +354,13 @@ export function HomeScreen() {
     transform: [{ translateY: reduced ? 0 : BAR_SHIFT * (1 - progress.value) }],
   }))
 
-  const pseudonym = me.data?.pseudonym ?? ''
-  const rating = me.data?.progression?.rating
-  const tier = rating !== undefined ? tierOf(rating) : undefined
+  const pseudonym = home.data?.pseudonym ?? ''
+  // Elo `null` avant le premier duel classé : ni rang ni badge.
+  const rating = home.data?.rating ?? null
+  const tier = rating !== null ? tierOf(rating) : undefined
+  const streak = home.data?.streak ?? 0
   const greeting = pseudonym ? t('home.hello', { name: pseudonym }) : t('home.helloAnonymous')
-  const premium = me.data?.premium ?? false
+  const premium = home.data?.premium ?? false
 
   const header = (
     <View
@@ -425,8 +404,8 @@ export function HomeScreen() {
         initialValue="for-you"
         scroll={scroll}
         onStuckChange={setStuck}
-        // Tiré vers le bas : tout l'Accueil se recharge (rails, profil, cloche).
-        onRefresh={() => Promise.all([home.refetch(), me.refetch(), unread.refetch()])}
+        // Tiré vers le bas : les écrans de l'Accueil se relisent (en-tête et rails, sujets suivis, mes sujets).
+        onRefresh={() => Promise.all([home.refetch(), followedList.refetch(), workshop.refetch()])}
         header={
           <View style={{ gap: tokens.space[3], paddingHorizontal: GUTTER, paddingTop: tokens.space[4], paddingBottom: tokens.space[3] }}>
             <View
@@ -442,17 +421,21 @@ export function HomeScreen() {
               {premium && <PremiumBadge size={22} />}
             </View>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: tokens.space[3] }}>
-              {tier && rating !== undefined && (
+              {tier && rating !== null && (
                 <Badge variant="tier" tier={tier}>
                   {t('common.dotPair', { a: t(tierKey(tier)), b: rating })}
                 </Badge>
               )}
-              {/* Série en jours, relue sur lecture `player-activity`. */}
-              {streak !== undefined && streak > 0 && <Pill icon={FireIcon}>{t(streak > 1 ? 'home.streakMany' : 'home.streakOne', { count: streak })}</Pill>}
+              {/* Série de jours actifs en cours (`HomeScreen.streak`). */}
+              {streak > 0 && <Pill icon={FireIcon}>{t(streak > 1 ? 'home.streakMany' : 'home.streakOne', { count: streak })}</Pill>}
             </View>
           </View>
         }
-        pages={TABS.map((page) => ({ ...page, label: t(page.label), content: <TabPage tab={page.value} home={home} /> }))}
+        pages={TABS.map((page) => ({
+          ...page,
+          label: t(page.label),
+          content: <TabPage tab={page.value} home={home} followed={{ list: followedList, selected, onSelect: setSelected }} workshop={workshop} />,
+        }))}
       />
     </Screen>
   )

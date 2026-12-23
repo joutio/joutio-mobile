@@ -2,15 +2,14 @@ import { Redirect, useLocalSearchParams } from 'expo-router'
 import { router } from '@/shared/navigation/router'
 import * as WebBrowser from 'expo-web-browser'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { birthDateSchema, isoDay } from '@joutio/client/profile'
+import { birthDateSchema, isoDay } from '@joutio/client/account'
 import { useState } from 'react'
 import { Controller, useForm, useFormState } from 'react-hook-form'
-import { Linking, View } from 'react-native'
+import { Linking } from 'react-native'
 import {
   ArrowCounterClockwiseIcon,
   Button,
   CakeIcon,
-  CategoryTile,
   CheckCircleIcon,
   CrownSimpleIcon,
   DatabaseIcon,
@@ -29,36 +28,37 @@ import {
   RadioGroup,
   RobotIcon,
   ShieldCheckIcon,
-  SparkleIcon,
   SpeakerHighIcon,
-  Text,
   toast,
-  tokens,
   TrashIcon,
   UserPlusIcon,
   useDeviceSettings,
   useThemeStore,
   VibrateIcon,
-  type CategoryCode,
 } from '@/design-system'
-import { type NotificationCategory, useNotificationPreferences, useSetNotificationPreference } from '@joutio/client/notifications'
-import { useMe, useSetBirthDate, useUpdateInterests, useUpdateLanguage, useBlockedPlayers } from '@joutio/client/me'
+import {
+  useBlockedPlayersScreen,
+  useDisableNotificationCategory,
+  useEnableNotificationCategory,
+  useSettingsScreen,
+  useUpdateBirthDate,
+  useUpdateLanguage,
+  type SettingsScreen,
+} from '@joutio/client/account'
 import { PushPermissionRow } from '@/features/notifications/components/push-permission-row'
 import { useAutoTrain } from '@/features/play/hooks/use-play'
 import { usePremiumSheet } from '@/features/premium/premium-store'
-import { profileSaveError } from '@/features/profile/hooks/use-profile'
 import { config } from '@/lib/config'
 import { appVersion } from '@/shared/utils/app-info'
 import { BirthDatePicker, formatBirthDate } from '@/shared/components/birth-date-picker'
 import { APPEARANCE, LANGUAGES } from '../lib/settings-options'
 import { Group, openBlockedPlayers, SettingsFrame, useSettingsOrigin, type SettingsPage } from './settings-frame'
 import { useT } from '@/lib/i18n'
-import { useSessionUserId } from '@/features/auth'
+
+type NotificationCategory = SettingsScreen['disabledNotificationCategories'][number]
 
 const PAGES: readonly SettingsPage[] = ['account', 'privacy', 'notifications', 'game', 'display', 'help']
 const SUPPORT = 'mailto:contact@joutio.com'
-const MAX_INTERESTS = 3
-const UNIVERSES = Object.keys(tokens.category) as CategoryCode[]
 
 const openPage = (path: string) => () => void WebBrowser.openBrowserAsync(`${config.siteUrl}${path}`)
 
@@ -87,7 +87,7 @@ export function SettingsCategoryScreen() {
 /** Date de naissance, modifiable ici seulement (`editer-profil.md` § 5) : enregistrée à la validation. */
 function BirthDateSheet({ open, value, onClose }: { open: boolean; value: string | null | undefined; onClose: () => void }) {
   const t = useT()
-  const save = useSetBirthDate(useSessionUserId() ?? '')
+  const save = useUpdateBirthDate()
   const form = useForm({ resolver: zodResolver(birthDateSchema(isoDay(new Date()))), mode: 'onChange', defaultValues: { birthDate: value ?? '' } })
   const { isValid } = useFormState({ control: form.control })
   const dismiss = () => {
@@ -107,13 +107,13 @@ function BirthDateSheet({ open, value, onClose }: { open: boolean; value: string
           onPress={() =>
             void form.handleSubmit(({ birthDate }) =>
               save.mutate(
-                { birthDate },
+                { body: { birthDate } },
                 {
                   onSuccess: () => {
                     toast.success(t('account.birthDateSaved'))
                     dismiss()
                   },
-                  onError: () => toast.error(t('mobile.onboarding.birthFailed')),
+                  onError: () => toast.error(t('birth.error')),
                 },
               ),
             )()
@@ -134,7 +134,7 @@ function BirthDateSheet({ open, value, onClose }: { open: boolean; value: string
 
 function AccountPage() {
   const t = useT()
-  const data = useMe(useSessionUserId()).data
+  const data = useSettingsScreen().data
   const showPremium = usePremiumSheet((state) => state.show)
   const [birthOpen, setBirthOpen] = useState(false)
   return (
@@ -156,7 +156,7 @@ function AccountPage() {
         <ListRow
           icon={CrownSimpleIcon}
           label={t('pending.premium')}
-          value={data?.premium ? t('settings.premiumActive') : t('settings.premiumSoon')}
+          value={data?.premium != null ? t('settings.premiumActive') : t('settings.premiumSoon')}
           control="chevron"
           onPress={() => showPremium()}
           last
@@ -172,14 +172,15 @@ function AccountPage() {
 function PrivacyPage() {
   const t = useT()
   const origin = useSettingsOrigin()
-  const blocked = useBlockedPlayers()
+  // Le nombre de bloqués : le total de la première page.
+  const blocked = useBlockedPlayersScreen().data?.pages[0]?.players.totalElements ?? 0
   return (
     <SettingsFrame title={t('settings.privacyCategory')}>
       <Group title={t('privacy.players')}>
         <ListRow
           icon={ProhibitIcon}
           label={t('privacy.blocked')}
-          value={blocked.data?.length ? String(blocked.data.length) : undefined}
+          value={blocked > 0 ? String(blocked) : undefined}
           control="chevron"
           onPress={() => openBlockedPlayers(origin)}
           last
@@ -195,15 +196,15 @@ function PrivacyPage() {
 
 function NotificationsPage() {
   const t = useT()
-  const preferences = useNotificationPreferences()
-  const setPreference = useSetNotificationPreference()
+  const disabled = useSettingsScreen().data?.disabledNotificationCategories ?? []
+  const enable = useEnableNotificationCategory()
+  const disable = useDisableNotificationCategory()
   // Préférences serveur, activées par défaut (`reglages.md` § 5), communes à tous les appareils.
-  const enabled = (category: NotificationCategory) => preferences.data?.find((item) => item.category === category)?.enabled ?? true
   const row = (category: NotificationCategory) => ({
     control: 'toggle' as const,
-    on: enabled(category),
-    disabled: setPreference.isPending,
-    onToggle: (on: boolean) => setPreference.mutate({ category, enabled: on }, { onError: () => toast.error(t('settings.preferenceError')) }),
+    on: !disabled.includes(category),
+    disabled: enable.isPending || disable.isPending,
+    onToggle: (on: boolean) => (on ? enable : disable).mutate({ path: { category } }, { onError: () => toast.error(t('settings.preferenceError')) }),
   })
   return (
     <SettingsFrame title={t('home.notifications')}>
@@ -211,8 +212,8 @@ function NotificationsPage() {
         <PushPermissionRow />
       </ListGroup>
       <Group title={t('notifications.when')}>
-        <ListRow icon={LightningIcon} label={t('settings.notifyChallenges')} sub={t('onboarding.notifications.challenge')} {...row('ROOM')} />
-        <ListRow icon={ArrowCounterClockwiseIcon} label={t('settings.notifyRematches')} sub={t('onboarding.notifications.rematch')} {...row('REMATCH')} />
+        <ListRow icon={LightningIcon} label={t('settings.notifyChallenges')} sub={t('settings.notifyChallengesText')} {...row('ROOM')} />
+        <ListRow icon={ArrowCounterClockwiseIcon} label={t('settings.notifyRematches')} sub={t('settings.notifyRematchesText')} {...row('REMATCH')} />
         <ListRow icon={UserPlusIcon} label={t('settings.notifyFollowers')} sub={t('notifications.followersSub')} {...row('FOLLOW')} />
         <ListRow icon={FlagIcon} label={t('settings.notifyReports')} sub={t('notifications.reportsSub')} {...row('QUESTION')} last />
       </Group>
@@ -222,58 +223,10 @@ function NotificationsPage() {
 
 function GamePage() {
   const t = useT()
-  const data = useMe(useSessionUserId()).data
   const device = useDeviceSettings()
   const autoTrain = useAutoTrain()
-  const saveInterests = useUpdateInterests(useSessionUserId() ?? '')
-  const [open, setOpen] = useState(false)
-  const [draft, setDraft] = useState<string[]>([])
-  const interests = data?.interests ?? []
-  const toggle = (category: string) => setDraft(draft.includes(category) ? draft.filter((item) => item !== category) : [...draft, category])
   return (
-    <SettingsFrame
-      title={t('settings.game')}
-      overlay={
-        <MobileSheet
-          open={open}
-          onClose={() => setOpen(false)}
-          title={t('settings.interests')}
-          subtitle={t('settings.interestsCount', { count: draft.length, max: MAX_INTERESTS })}
-          tall
-          footer={
-            <Button
-              full
-              disabled={draft.join() === interests.join()}
-              loading={saveInterests.isPending}
-              onPress={() => saveInterests.mutate({ interests: draft as CategoryCode[] }, { onSuccess: () => setOpen(false), onError: profileSaveError })}
-            >
-              {t('settings.save')}
-            </Button>
-          }
-        >
-          <View style={{ gap: tokens.space[4] }}>
-            <Text variant="callout" color="muted">
-              {t('settings.interestsText')}
-            </Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tokens.space[3] }}>
-              {UNIVERSES.map((category) => {
-                const on = draft.includes(category)
-                return (
-                  <CategoryTile
-                    key={category}
-                    category={category}
-                    selected={on}
-                    disabled={draft.length === MAX_INTERESTS && !on}
-                    onToggle={() => toggle(category)}
-                    style={{ width: '31.5%' }}
-                  />
-                )
-              })}
-            </View>
-          </View>
-        </MobileSheet>
-      }
-    >
+    <SettingsFrame title={t('settings.game')}>
       <Group title={t('pending.duel')}>
         <ListRow icon={SpeakerHighIcon} label={t('settings.sound')} control="toggle" on={device.sounds} onToggle={(sounds) => device.set({ sounds })} />
         <ListRow icon={VibrateIcon} label={t('mobile.settings.haptics')} control="toggle" on={device.haptics} onToggle={(haptics) => device.set({ haptics })} />
@@ -299,27 +252,14 @@ function GamePage() {
           last
         />
       </Group>
-      <Group title={t('nav.home')}>
-        <ListRow
-          icon={SparkleIcon}
-          label={t('settings.interests')}
-          sub={interests.map((category) => tokens.category[category as CategoryCode]?.label ?? category).join(', ') || t('settings.interestsEmpty')}
-          control="chevron"
-          onPress={() => {
-            setDraft(interests)
-            setOpen(true)
-          }}
-          last
-        />
-      </Group>
     </SettingsFrame>
   )
 }
 
 function DisplayPage() {
   const t = useT()
-  const data = useMe(useSessionUserId()).data
-  const language = useUpdateLanguage(data?.userId ?? '')
+  const data = useSettingsScreen().data
+  const language = useUpdateLanguage()
   const appearance = useThemeStore((state) => state.preference)
   const setAppearance = useThemeStore((state) => state.setPreference)
   const [sheet, setSheet] = useState<'language' | 'appearance'>()
@@ -341,7 +281,14 @@ function DisplayPage() {
                     last={index === LANGUAGES.length - 1}
                     onToggle={() => {
                       if (option.value === (data?.language ?? 'fr')) setSheet(undefined)
-                      else language.mutate({ language: option.value }, { onSuccess: () => setSheet(undefined), onError: profileSaveError })
+                      else
+                        language.mutate(
+                          { body: { language: option.value } },
+                          {
+                            onSuccess: () => setSheet(undefined),
+                            onError: () => toast.error(t('settings.saveError'), { description: t('home.errorText') }),
+                          },
+                        )
                     }}
                   />
                 ))}

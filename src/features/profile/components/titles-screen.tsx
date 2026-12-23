@@ -10,13 +10,12 @@ import {
   FeedFooter,
   IconButton,
   ListGroup,
+  ListGroupCell,
   ListRow,
-  MagnifyingGlassIcon,
   MobileSheet,
   MobileTopBar,
   RadioGroup,
   Screen,
-  SearchField,
   SectionHeader,
   Skeleton,
   SlidersHorizontalIcon,
@@ -28,96 +27,61 @@ import {
   tabBarScrollInsets,
   useTabBarInset,
 } from '@/design-system'
-import { useMyTitles, useWearTitle } from '@/features/topic/hooks/use-topic'
+import { contentOfPages } from '@joutio/client/core'
+import { useTitlesScreen, type TitleItem, type TitlesFilters } from '@joutio/client/player'
+import { MASTERY_TIERS, type MasteryTier } from '@joutio/client/topics'
+import { useWearTitle } from '@/features/topic/hooks/use-topic'
 import { tierLabel } from '@/features/topic/lib/format'
-import type { Language } from '@joutio/client/core/types'
-import type { MasteryTier, TitleView } from '@joutio/client/profile'
-import { clientSource, feedFooterProps, loadMoreOptions } from '@/shared/utils/paging'
-import { topicName } from '@/shared/utils/topic-name'
+import { feedFooterProps, loadMoreOptions, pagedQuery } from '@/shared/utils/paging'
 import { titleLabel } from '../lib/format'
 import { t, useLanguage, useT } from '@/lib/i18n'
 
 const GUTTER = tokens.space[5]
-const PAGE_SIZE = 5
-const TIERS: MasteryTier[] = ['DIAMANT', 'EMERAUDE', 'PLATINE', 'OR', 'ARGENT', 'BRONZE', 'FER']
-interface Group {
-  topicId: string
-  topic: string
-  titles: TitleView[]
-}
 
-type Sort = 'RECENT' | 'OLDEST' | 'ALPHA'
-const SORTS: readonly { value: Sort; label: 'titles.sortRecent' | 'titles.sortOldest' | 'titles.sortAlpha' }[] = [
+type Sort = NonNullable<TitlesFilters['sort']>
+const SORTS: readonly { value: Sort; label: 'titles.sortRecent' | 'titles.sortOldest' }[] = [
   { value: 'RECENT', label: 'titles.sortRecent' },
   { value: 'OLDEST', label: 'titles.sortOldest' },
-  { value: 'ALPHA', label: 'titles.sortAlpha' },
 ]
 
 const countLabel = (count: number) => t(count > 1 ? 'titles.countMany' : 'titles.countOne', { count })
 
-/**
- * Groupes par sujet, titres du palier le plus haut au plus bas. Les sujets suivent leur dernier déblocage
- * (`unlockedAt`) : décroissant (« Plus récents »), croissant (« Plus anciens ») ou par nom (« Alphabétique »).
- */
-function groupsOf(
-  titles: readonly TitleView[],
-  tier: MasteryTier | undefined,
-  query: string,
-  sort: Sort,
-  language: Language,
-): Group[] {
-  const search = query.trim().toLowerCase()
-  const groups = new Map<string, Group>()
-  const recentFirst = [...titles].sort((a, b) => b.unlockedAt.localeCompare(a.unlockedAt))
-  for (const title of recentFirst) {
-    if (tier && title.tier !== tier) continue
-    const topic = topicName(title.topic.names)
-    if (search && !`${titleLabel(title, language)} ${topic}`.toLowerCase().includes(search)) continue
-    const group = groups.get(title.topicId) ?? { topicId: title.topicId, topic, titles: [] }
-    group.titles.push(title)
-    groups.set(title.topicId, group)
-  }
-  const list = [...groups.values()].map((group) => ({ ...group, titles: group.titles.sort((a, b) => TIERS.indexOf(a.tier) - TIERS.indexOf(b.tier)) }))
-  if (sort === 'OLDEST') list.reverse()
-  if (sort === 'ALPHA') list.sort((a, b) => a.topic.localeCompare(b.topic))
-  return list
-}
+const sameTitle = (a: { topicId: string; tier: string }, b: { topicId: string; tier: string } | null | undefined) =>
+  b != null && a.topicId === b.topicId && a.tier === b.tier
 
-/** Tous les titres (`titres.md`) : recherche, filtre par rang et tri ; liste groupée par sujet, 5 sujets par page. */
+/**
+ * Tous les titres (`titres.md`) : liste à plat des titres débloqués, paginée par le serveur, filtre par rang et tri par
+ * date de déblocage.
+ */
 export function TitlesScreen() {
   const t = useT()
   const language = useLanguage()
   // Fin de liste au-dessus de la tab bar native iOS (`useTabBarInset`).
   const tabInset = useTabBarInset()
-  const titles = useMyTitles()
-  const wear = useWearTitle()
-  const [query, setQuery] = useState('')
   const [tier, setTier] = useState<MasteryTier>()
   const [sort, setSort] = useState<Sort>('RECENT')
-  const [pages, setPages] = useState(1)
   const [filtersOpen, setFiltersOpen] = useState(false)
-  const all = titles.data?.titles
-  const groups = useMemo(() => groupsOf(all ?? [], tier, query, sort, language), [all, tier, query, sort, language])
-  const count = groups.reduce((sum, group) => sum + group.titles.length, 0)
-  const shown = groups.slice(0, pages * PAGE_SIZE)
-  const source = clientSource(pages, setPages, shown.length < groups.length)
+  const titles = useTitlesScreen({ tier, sort })
+  const wear = useWearTitle()
+  const items = useMemo(() => contentOfPages(titles.data?.pages, (page) => page.titles), [titles.data])
+  const first = titles.data?.pages[0]
+  const equipped = first?.equipped ?? null
+  const count = first?.titles.totalElements ?? 0
+  const source = pagedQuery(titles)
   const { refreshing, refresh } = useGuardedRefresh(() => titles.refetch())
   const filtered = tier !== undefined || sort !== 'RECENT'
-  const hasTitles = (all?.length ?? 0) > 0
-  const change = (next: () => void) => {
-    next()
-    setPages(1)
+  const failed = titles.isError && !titles.isFetchNextPageError
+  // Le filtre reste offert dès qu'un titre existe, même si le rang choisi n'en a aucun.
+  const hasTitles = filtered || count > 0
+  const reset = () => {
+    setTier(undefined)
+    setSort('RECENT')
   }
-  const reset = () =>
-    change(() => {
-      setTier(undefined)
-      setSort('RECENT')
-    })
 
   const header = (
     <View>
       <MobileTopBar variant="inline" back={t('nav.profile')} onBack={() => router.back()} title={t('titles.title')} />
-      {hasTitles && !titles.isError && (
+      {hasTitles && !failed && (
         <View
           style={{
             flexDirection: 'row',
@@ -128,9 +92,7 @@ export function TitlesScreen() {
             paddingBottom: tokens.space[3],
           }}
         >
-          <View style={{ flex: 1 }}>
-            <SearchField value={query} onChange={(next) => change(() => setQuery(next))} placeholder={t('titles.search')} label={t('titles.search')} />
-          </View>
+          <View style={{ flex: 1 }} />
           <IconButton
             icon={SlidersHorizontalIcon}
             label={t('titles.filter')}
@@ -153,7 +115,7 @@ export function TitlesScreen() {
           <Skeleton shape="row" />
         </View>
       )
-    if (titles.isError)
+    if (failed)
       return (
         <EmptyState
           icon={WarningCircleIcon}
@@ -167,18 +129,6 @@ export function TitlesScreen() {
         />
       )
     if (!hasTitles) return <EmptyState icon={CrownSimpleIcon} title={t('profile.noTitlesTitle')} description={t('profile.noTitlesText')} />
-    if (query.trim())
-      return (
-        <EmptyState
-          icon={MagnifyingGlassIcon}
-          title={t('titles.noMatch')}
-          action={
-            <Button variant="gray" tone="neutral" style={{ alignSelf: 'center' }} onPress={() => change(() => setQuery(''))}>
-              {t('titles.clearSearch')}
-            </Button>
-          }
-        />
-      )
     return (
       <EmptyState
         icon={CrownSimpleIcon}
@@ -224,7 +174,7 @@ export function TitlesScreen() {
                       label={t(option.label)}
                       control="radio"
                       on={sort === option.value}
-                      onToggle={() => change(() => setSort(option.value))}
+                      onToggle={() => setSort(option.value)}
                       last={index === SORTS.length - 1}
                     />
                   ))}
@@ -235,14 +185,14 @@ export function TitlesScreen() {
               <SectionHeader title={t('titles.rank')} />
               <RadioGroup label={t('titles.rank')}>
                 <ListGroup>
-                  {[undefined, ...[...TIERS].reverse()].map((item, index) => (
+                  {[undefined, ...MASTERY_TIERS].map((item, index) => (
                     <ListRow
                       key={item ?? 'all'}
                       label={item ? tierLabel(item) : t('titles.allRanks')}
                       control="radio"
                       on={tier === item}
-                      onToggle={() => change(() => setTier(item))}
-                      last={index === TIERS.length}
+                      onToggle={() => setTier(item)}
+                      last={index === MASTERY_TIERS.length}
                     />
                   ))}
                 </ListGroup>
@@ -254,59 +204,67 @@ export function TitlesScreen() {
     >
       <DragToLoadMore {...loadMoreOptions(source)}>
         <FlatList
-          data={shown}
+          data={items}
           renderScrollComponent={(props) => <LoadMoreScrollView {...props} />}
           refreshing={refreshing}
           onRefresh={refresh}
-          keyExtractor={(group) => group.topicId}
+          keyExtractor={(title) => `${title.topicId}:${title.tier}`}
           {...tabBarScrollInsets(tabInset)}
           contentContainerStyle={{
             flexGrow: 1,
-            gap: tokens.space[5],
             paddingHorizontal: GUTTER,
             paddingTop: tokens.space[2],
             paddingBottom: tokens.space[7],
           }}
           ListHeaderComponent={
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: tokens.space[3] }}>
+            <View style={{ paddingBottom: tokens.space[4] }}>
               <Text variant="callout" color="muted">
                 {countLabel(count)}
               </Text>
             </View>
           }
           ListEmptyComponent={empty()}
-          renderItem={({ item }) => (
-            <View style={{ gap: tokens.space[3] }}>
-              <Text variant="caption" weight="600" color="muted">
-                {item.topic}
-              </Text>
-              <ListGroup surface="surface">
-                {item.titles.map((title, index) => (
-                  <TitleRow
-                    key={title.key}
-                    tier={title.tier}
-                    title={titleLabel(title, language)}
-                    worn={titles.data?.equippedKey === title.key}
-                    wearing={wear.isPending && wear.variables === title.key}
-                    disabled={wear.isPending}
-                    onWear={() => wear.mutate(titles.data?.equippedKey === title.key ? null : title.key)}
-                    last={index === item.titles.length - 1}
-                  />
-                ))}
-              </ListGroup>
-            </View>
+          renderItem={({ item, index }) => (
+            <TitleLine title={item} first={index === 0} last={index === items.length - 1} equipped={equipped} wear={wear} language={language} />
           )}
           ListFooterComponent={
-            shown.length > 0 ? (
-              <FeedFooter
-                {...feedFooterProps(source)}
-                endLabel={t('titles.end')}
-                remainingLabel={t('mobile.profile.otherTopics', { count: groups.length - shown.length })}
-              />
-            ) : undefined
+            items.length > 0 ? <FeedFooter style={{ marginTop: tokens.space[4] }} {...feedFooterProps(source)} endLabel={t('titles.end')} /> : undefined
           }
         />
       </DragToLoadMore>
     </Screen>
+  )
+}
+
+/** Une ligne de la liste à plat, dans la carte (`surface`) qui réunit les titres. */
+function TitleLine({
+  title,
+  first,
+  last,
+  equipped,
+  wear,
+  language,
+}: {
+  title: TitleItem
+  first: boolean
+  last: boolean
+  equipped: { topicId: string; tier: string } | null
+  wear: ReturnType<typeof useWearTitle>
+  language: ReturnType<typeof useLanguage>
+}) {
+  const worn = sameTitle(title, equipped)
+  return (
+    <ListGroupCell surface="surface" first={first} last={last}>
+      <TitleRow
+        tier={title.tier}
+        title={titleLabel(title, language)}
+        topic={title.topic?.name}
+        worn={worn}
+        wearing={sameTitle(title, wear.wearing)}
+        disabled={wear.isPending}
+        onWear={() => wear.mutate(worn ? null : { topicId: title.topicId, tier: title.tier })}
+        last={last}
+      />
+    </ListGroupCell>
   )
 }

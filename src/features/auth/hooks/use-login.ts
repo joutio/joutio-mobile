@@ -1,38 +1,49 @@
-import { useCommand } from '@joutio/client/core/query'
+import { useCommand } from '@joutio/client/core'
+import { useCallback } from 'react'
 import { logout, persistSession } from '@/lib/auth'
-import { IdentityAuthError, loginWithCode, loginWithFacebook, loginWithGoogle, requestLoginCode, type MobileLoginResponse } from '../lib/auth-service'
+import {
+  acceptTerms,
+  completeBirthDate,
+  IdentityAuthError,
+  loginWithCode,
+  loginWithFacebook,
+  loginWithGoogle,
+  requestLoginCode,
+  type MobileSignIn,
+} from '../lib/auth-service'
 import { signInWithFacebook, signOutFacebook } from '../lib/facebook'
 import { signInWithGoogle, signOutGoogle } from '../lib/google'
 import { useSessionStore } from '../session-store'
 
 /**
- * Session : commandes d'identity (hors BFF), sans donnée en cache. Elles passent par `useCommand` de la lib comme toute
- * commande ; une session ouverte ou fermée change de cache (`JoutioRoot`).
+ * Connexion par identity (hors BFF, hors contrat de la lib) : des commandes de l'app (`useCommand`). Une connexion admise ouvre la
+ * session (un cache par session, `JoutioRoot`) ; une connexion en attente présente ses actions.
  */
-export function useRequestLoginCode() {
-  return useCommand(['session', 'code'], (email: string) => requestLoginCode(email))
-}
-
-/** Persiste une session mobile et laisse la navigation suivre l'état authentifié. */
-function useStartSession() {
+export function useAdmit() {
   const setSession = useSessionStore((state) => state.setSession)
-  return async (session: MobileLoginResponse | null) => {
-    if (!session) return
-    await persistSession({ accessToken: session.accessToken, refreshToken: session.refreshToken, expiresIn: session.expiresIn, userId: session.userId })
-    setSession(true)
-  }
+  const setPendingSignIn = useSessionStore((state) => state.setPendingSignIn)
+  return useCallback(
+    async (signIn: MobileSignIn | null) => {
+      if (!signIn) return
+      if (signIn.status === 'ACTIONS_REQUIRED' && signIn.signInId) {
+        setPendingSignIn({ signInId: signIn.signInId, actions: signIn.actions, termsVersion: signIn.termsVersion })
+        return
+      }
+      if (!signIn.tokens) return
+      await persistSession({ ...signIn.tokens, userId: signIn.userId })
+      setSession(true)
+    },
+    [setPendingSignIn, setSession],
+  )
 }
 
-/**
- * Ouvre la session obtenue ; un compte suspendu (`403` d'identity) termine la session avec sa fin et son motif, et
- * l'écran dédié s'affiche.
- */
+/** Connexion qui échoue sur un compte suspendu (`403` d'identity) : la session se termine avec sa fin et son motif. */
 function useSignIn() {
-  const start = useStartSession()
+  const admit = useAdmit()
   const endSession = useSessionStore((state) => state.endSession)
-  return async (login: () => Promise<MobileLoginResponse | null>) => {
+  return async (login: () => Promise<MobileSignIn | null>) => {
     try {
-      await start(await login())
+      await admit(await login())
     } catch (error) {
       if (error instanceof IdentityAuthError && error.status === 403 && error.type?.includes('accountSuspended')) endSession('suspended', error.suspension)
       throw error
@@ -40,16 +51,20 @@ function useSignIn() {
   }
 }
 
-/** Vérifie le code, persiste la session et laisse la navigation suivre l'état authentifié. */
-export function useLoginWithCode() {
-  const signIn = useSignIn()
-  return useCommand(['session', 'login', 'code'], ({ email, code }: { email: string; code: string }) => signIn(() => loginWithCode(email, code)))
+export function useRequestLoginCode() {
+  return useCommand<string, void, IdentityAuthError>((email) => requestLoginCode(email))
 }
 
-/** Sélecteur de compte Google natif, puis session identity. Annuler ne fait rien (`null`). */
+/** Vérifie le code, puis ouvre la session ou présente les actions demandées. */
+export function useLoginWithCode() {
+  const signIn = useSignIn()
+  return useCommand<{ email: string; code: string }, void, IdentityAuthError>(({ email, code }) => signIn(() => loginWithCode(email, code)))
+}
+
+/** Sélecteur de compte Google natif, puis connexion identity. Annuler ne fait rien. */
 export function useLoginWithGoogle() {
   const signIn = useSignIn()
-  return useCommand(['session', 'login', 'google'], (_: void) =>
+  return useCommand<void, void, IdentityAuthError>(() =>
     signIn(async () => {
       const idToken = await signInWithGoogle()
       return idToken ? loginWithGoogle(idToken) : null
@@ -57,10 +72,10 @@ export function useLoginWithGoogle() {
   )
 }
 
-/** Login Facebook natif (Limited Login sur iOS), puis session identity. Annuler ne fait rien (`null`). */
+/** Login Facebook natif (Limited Login sur iOS), puis connexion identity. Annuler ne fait rien. */
 export function useLoginWithFacebook() {
   const signIn = useSignIn()
-  return useCommand(['session', 'login', 'facebook'], (_: void) =>
+  return useCommand<void, void, IdentityAuthError>(() =>
     signIn(async () => {
       const credential = await signInWithFacebook()
       return credential ? loginWithFacebook(credential) : null
@@ -68,9 +83,21 @@ export function useLoginWithFacebook() {
   )
 }
 
+/** Action date de naissance de la connexion en attente. */
+export function useCompleteBirthDate(signInId: string) {
+  const signIn = useSignIn()
+  return useCommand<string, void, IdentityAuthError>((birthDate) => signIn(() => completeBirthDate(signInId, birthDate)))
+}
+
+/** Action CGU de la connexion en attente, à la version présentée. */
+export function useAcceptTerms(signInId: string) {
+  const signIn = useSignIn()
+  return useCommand<string, void, IdentityAuthError>((version) => signIn(() => acceptTerms(signInId, version)))
+}
+
 export function useLogout() {
   const setSession = useSessionStore((state) => state.setSession)
-  return useCommand(['session', 'logout'], async (_: void) => {
+  return useCommand(async () => {
     try {
       await logout()
       // Sessions natives des fournisseurs, best-effort : la session Joutio est déjà purgée.

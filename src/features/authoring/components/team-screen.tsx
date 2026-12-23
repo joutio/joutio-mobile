@@ -15,62 +15,68 @@ import {
   Screen,
   SectionHeader,
   ShieldCheckIcon,
-  Skeleton,
   showDialog,
   Text,
   tokens,
   TrashIcon,
   UserPlusIcon,
 } from '@/design-system'
-import { usePlayerIdentity } from '@/features/me'
-import { useSuggestions } from '@/features/search/use-search'
-import { useCreationLimits, useMyTopic, useTeam, useTeamChange } from '../hooks/use-authoring'
-import type { TeamMember } from '@joutio/client/authoring'
-import { usePlayerRef, type UserRefView } from '@joutio/client/profile'
-import { topicName } from '@/shared/utils/topic-name'
-import { avatarSvg } from '@/shared/utils/avatar'
+import type { PlayerCard } from '@joutio/client/player'
+import {
+  useAddTopicMember,
+  useRemoveTopicMember,
+  useTeamCandidatesScreen,
+  useTeamScreen,
+  useUpdateTopicMemberRole,
+  type TeamMemberItem,
+} from '@joutio/client/workshop'
+import { usePremiumSheet } from '@/features/premium/premium-store'
+import { useDebounced } from '@/shared/hooks/use-debounced'
+import { playerAvatar } from '@/shared/utils/avatar'
+import { useWorkshopCommand } from '../hooks/use-authoring'
 import { useT } from '@/lib/i18n'
 
-/** Un joueur trouvé, composé depuis `profile` et `user-status` ; un compte suspendu n'est pas proposé. */
-function CandidateRow({ userId, last, disabled, onPick }: { userId: string; last: boolean; disabled: boolean; onPick: (player: UserRefView) => void }) {
-  const identity = usePlayerIdentity()
-  const player = usePlayerRef(userId).data
-  if (!player) return <Skeleton shape="row" />
+/** Un joueur à inviter ; un compte suspendu n'est pas proposé. */
+function CandidateRow({ player, last, disabled, onPick }: { player: PlayerCard; last: boolean; disabled: boolean; onPick: () => void }) {
   if (player.suspended) return null
-  return (
-    <PlayerRow
-      name={player.pseudonym}
-      premium={identity.premium(player, userId)}
-      chevron
-      last={last}
-      disabled={disabled}
-      src={avatarSvg(player.avatarOptions, userId) ?? undefined}
-      onPress={() => onPick(player)}
-    />
-  )
+  return <PlayerRow name={player.pseudonym} premium={player.premium} chevron last={last} disabled={disabled} src={playerAvatar(player)} onPress={onPick} />
 }
 
+/**
+ * Équipe (`creation.md` § 1, `TeamScreen`) : administrateurs et rédacteurs. Le créateur n'est pas modifiable ; une ligne
+ * ouvre une feuille (changer le rôle, retirer après confirmation). Inviter cherche parmi les joueurs hors de l'équipe
+ * (`TeamCandidatesScreen`) ; sans équipe Premium, la feuille Premium s'ouvre.
+ */
 export function TeamScreen() {
   const t = useT()
-  const identity = usePlayerIdentity()
-  const { id } = useLocalSearchParams<{ id: string }>()
-  const workshop = useMyTopic(id)
-  const { askPremium } = useCreationLimits()
-  const team = useTeam(id)
-  const change = useTeamChange(id)
-  const [selected, setSelected] = useState<TeamMember>()
+  const { id, name: topicName } = useLocalSearchParams<{ id: string; name?: string }>()
+  const team = useTeamScreen(id)
+  const showPremium = usePremiumSheet((state) => state.show)
+  const addMember = useAddTopicMember()
+  const updateRole = useUpdateTopicMemberRole()
+  const removeMember = useRemoveTopicMember()
+  const change = useWorkshopCommand({ error: 'workshop.teamError', description: 'workshop.teamErrorText' })
+  const [selected, setSelected] = useState<TeamMemberItem>()
   const [adding, setAdding] = useState(false)
   const [query, setQuery] = useState('')
-  const suggestions = useSuggestions(query)
-  const permissions = workshop.permissions
-  const name = workshop.topic ? topicName(workshop.topic.names) : t('pending.topic')
-  const candidates = (suggestions.data?.playerIds ?? []).filter((userId) => !team.data?.some((m) => m.userId === userId))
-  const remove = (member: TeamMember) =>
+  const q = useDebounced(query.trim(), 250)
+  const candidates = useTeamCandidatesScreen(id, q)
+  const actions = team.data?.actions ?? []
+  const manage = actions.includes('MANAGE_TEAM')
+  const addMembers = actions.includes('ADD_MEMBERS')
+  const name = topicName || t('pending.topic')
+  const found = candidates.data?.players ?? []
+  const remove = (member: TeamMemberItem) =>
     showDialog({
-      title: t('workshop.removeTitle', { name: member.pseudonym }),
+      title: t('workshop.removeTitle', { name: member.player.pseudonym }),
       message: t('mobile.authoring.removeText'),
       actions: [
-        { label: t('workshop.remove'), variant: 'tinted', tone: 'destructive', onPress: () => change.mutate({ action: 'remove', userId: member.userId }) },
+        {
+          label: t('workshop.remove'),
+          variant: 'tinted',
+          tone: 'destructive',
+          onPress: () => change.run(() => removeMember.mutateAsync({ path: { topicId: id, memberId: member.player.playerId } })),
+        },
         { label: t('topic.cancel'), variant: 'plain' },
       ],
     })
@@ -83,13 +89,13 @@ export function TeamScreen() {
           back={name}
           onBack={() => router.back()}
           right={
-            permissions?.canManageTeam ? (
+            manage ? (
               <IconButton
                 icon={UserPlusIcon}
                 label={t('workshop.invite')}
                 variant="plain"
                 tone="accent"
-                onPress={() => (permissions?.canAddMembers ? setAdding(true) : askPremium('team'))}
+                onPress={() => (addMembers ? setAdding(true) : showPremium('team'))}
               />
             ) : undefined
           }
@@ -97,16 +103,17 @@ export function TeamScreen() {
       }
       overlay={
         <>
-          <MobileSheet open={Boolean(selected)} title={selected?.pseudonym ?? ''} onClose={() => setSelected(undefined)}>
+          <MobileSheet open={Boolean(selected)} title={selected?.player.pseudonym ?? ''} onClose={() => setSelected(undefined)}>
             {selected && (
               <ListGroup>
-                {permissions?.canAddMembers && (
+                {addMembers && (
                   <ListRow
                     icon={ShieldCheckIcon}
                     label={selected.role === 'ADMIN' ? t('workshop.makeWriter') : t('mobile.authoring.makeAdmin')}
                     control="none"
                     onPress={() => {
-                      change.mutate({ action: 'updateRole', userId: selected.userId, role: selected.role === 'ADMIN' ? 'WRITER' : 'ADMIN' })
+                      const role = selected.role === 'ADMIN' ? 'WRITER' : 'ADMIN'
+                      change.run(() => updateRole.mutateAsync({ path: { topicId: id, memberId: selected.player.playerId }, body: { role } }))
                       setSelected(undefined)
                     }}
                   />
@@ -134,21 +141,26 @@ export function TeamScreen() {
             // Recherche collée en haut, hors de la liste : les lignes défilent dessous sans la chevaucher.
             stickyHeader={<SearchField label={t('play.searchPlayer')} value={query} onChange={setQuery} placeholder={t('play.searchPlayer')} />}
           >
-            {suggestions.isError && <Text>{t('mobile.authoring.searchFailed')}</Text>}
-            {candidates.length > 0 && (
+            {candidates.isError && <Text>{t('mobile.authoring.searchFailed')}</Text>}
+            {found.length > 0 && (
               <ListGroup>
-                {candidates.map((userId, index) => (
+                {found.map(({ player }, index) => (
                   <CandidateRow
-                    key={userId}
-                    userId={userId}
-                    last={index === candidates.length - 1}
-                    disabled={change.isPending}
-                    onPick={() => change.mutate({ action: 'add', userId, role: 'WRITER' }, { onSuccess: () => setAdding(false) })}
+                    key={player.playerId}
+                    player={player}
+                    last={index === found.length - 1}
+                    disabled={change.pending}
+                    onPick={() =>
+                      change.run(
+                        () => addMember.mutateAsync({ path: { topicId: id }, body: { playerId: player.playerId, role: 'WRITER' } }),
+                        () => setAdding(false),
+                      )
+                    }
                   />
                 ))}
               </ListGroup>
             )}
-            {query.trim().length >= 2 && !suggestions.isPending && candidates.length === 0 && (
+            {q !== '' && candidates.data && found.length === 0 && (
               <EmptyState icon={UserPlusIcon} title={t('play.noPlayerTitle')} description={t('play.noPlayerText')} />
             )}
           </MobileSheet>
@@ -161,13 +173,13 @@ export function TeamScreen() {
       ) : team.isError ? (
         <EmptyState
           icon={UserPlusIcon}
-          title={t('mobile.authoring.teamUnavailable')}
+          title={t('workshop.teamUnavailable')}
           action={<Button onPress={() => void team.refetch()}>{t('callback.retry')}</Button>}
         />
       ) : (
         <>
           {(['ADMIN', 'WRITER'] as const).map((role) => {
-            const members = (team.data ?? []).filter((member) =>
+            const members = (team.data?.members ?? []).filter((member) =>
               role === 'ADMIN' ? member.role === 'CREATOR' || member.role === 'ADMIN' : member.role === 'WRITER',
             )
             return (
@@ -177,21 +189,21 @@ export function TeamScreen() {
                   <ListGroup surface="surface">
                     {members.map((member, index) => (
                       <PlayerRow
-                        key={member.userId}
-                        name={member.pseudonym}
-                        premium={identity.premium(member)}
-                        src={avatarSvg(member.avatarOptions, member.userId) ?? undefined}
+                        key={member.player.playerId}
+                        name={member.player.pseudonym}
+                        premium={member.player.premium}
+                        src={playerAvatar(member.player)}
                         sub={
                           member.role === 'CREATOR'
                             ? t('workshop.creator')
-                            : member.role === 'ADMIN' && !member.premium
+                            : member.role === 'ADMIN' && !member.player.premium
                               ? t('mobile.authoring.editorPremium')
                               : undefined
                         }
-                        chevron={member.role !== 'CREATOR' && permissions?.canManageTeam}
+                        chevron={member.role !== 'CREATOR' && manage}
                         last={index === members.length - 1}
-                        disabled={change.isPending}
-                        onPress={member.role !== 'CREATOR' && permissions?.canManageTeam ? () => setSelected(member) : undefined}
+                        disabled={change.pending}
+                        onPress={member.role !== 'CREATOR' && manage ? () => setSelected(member) : undefined}
                       />
                     ))}
                   </ListGroup>

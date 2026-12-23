@@ -13,9 +13,9 @@ import {
   SquaresFourIcon,
   UserCircleIcon,
 } from '@/design-system'
-import { useLogout, useSessionUserId } from '@/features/auth'
+import { useLogout } from '@/features/auth'
 import { useCatalogAccess } from '@/features/auth/hooks/use-catalog-access'
-import { useMe } from '@joutio/client/me'
+import { useSessionScreen } from '@joutio/client/account'
 import { usePremiumSheet } from '@/features/premium/premium-store'
 import { Group, openSettingsPage, SettingsFrame, useSettingsOrigin } from './settings-frame'
 import { useT } from '@/lib/i18n'
@@ -29,7 +29,8 @@ export function SettingsScreen() {
   const t = useT()
   const origin = useSettingsOrigin()
   const catalogAccess = useCatalogAccess()
-  const data = useMe(useSessionUserId()).data
+  // Premium en cours, porté par la session.
+  const premium = useSessionScreen().data?.premium != null
   const logout = useLogout()
   const showPremium = usePremiumSheet((state) => state.show)
   const open = (page: Parameters<typeof openSettingsPage>[1]) => () => openSettingsPage(origin, page)
@@ -49,11 +50,11 @@ export function SettingsScreen() {
   return (
     <SettingsFrame title={t('profile.settings')} root>
       <Notice
-        tone={data?.premium ? 'success' : 'live'}
+        tone={premium ? 'success' : 'live'}
         icon={CrownSimpleIcon}
-        title={data?.premium ? t('settings.premiumCardActive') : t('settings.premiumCard')}
-        message={data?.premium ? t('settings.premiumCardActiveText') : t('settings.premiumCardText')}
-        action={{ label: data?.premium ? t('workshop.manage') : t('settings.premiumDiscover'), onPress: () => showPremium() }}
+        title={premium ? t('settings.premiumCardActive') : t('settings.premiumCard')}
+        message={premium ? t('settings.premiumCardActiveText') : t('settings.premiumCardText')}
+        action={{ label: premium ? t('workshop.manage') : t('settings.premiumDiscover'), onPress: () => showPremium() }}
       />
       <Group>
         <ListRow icon={UserCircleIcon} label={t('settings.account')} sub={t('settings.accountSub')} control="chevron" onPress={open('account')} />

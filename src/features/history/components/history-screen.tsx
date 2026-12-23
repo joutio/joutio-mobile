@@ -20,29 +20,25 @@ import {
   SlidersHorizontalIcon,
   SwordIcon,
   Text,
-  toCategoryCode,
   tokens,
   WarningCircleIcon,
-  type MatchOutcome,
   tabBarScrollInsets,
   useTabBarInset,
 } from '@/design-system'
 import { dayLabel, formatNumber } from '@/features/topic/lib/format'
-import { useMe } from '@joutio/client/me'
-import { type GameHistoryItemView, DEFAULT_HISTORY_FILTERS, useHistory, type HistoryFilterState } from '@joutio/client/profile'
-import type { GameOutcome } from '@joutio/client/game'
-import { topicName } from '@/shared/utils/topic-name'
-import { HistoryFiltersSheet, HISTORY_SORTS } from './history-filters-sheet'
+import { contentOfPages } from '@joutio/client/core'
+import type { MatchItem } from '@joutio/client/game'
+import { useHistoryScreen } from '@joutio/client/player'
+import { DEFAULT_HISTORY_FILTERS, HistoryFiltersSheet, HISTORY_SORTS, type HistoryFilterState } from './history-filters-sheet'
 import { feedFooterProps, pagedQuery } from '@/shared/utils/paging'
+import { finishedMatches, groupByDay, matchOutcome, matchScore, openMatchResult } from '@/shared/utils/match'
 import { useRefreshActive } from '@/shared/hooks/use-refresh-active'
 import { t, useT } from '@/lib/i18n'
-import { useSessionUserId } from '@/features/auth'
 
 const GUTTER = tokens.space[5]
-const OUTCOMES: Partial<Record<GameOutcome, MatchOutcome>> = { WIN: 'win', LOSS: 'loss', DRAW: 'draw' }
 
+/** Filtres posés par l'écran d'origine (sujet, adversaire) ; leurs noms s'affichent avant la lecture. */
 export interface HistoryRouteParams {
-  userId?: string
   topicId?: string
   topicName?: string
   opponentId?: string
@@ -65,38 +61,39 @@ function Loading() {
   )
 }
 
-type DayGroup = { day: string; games: GameHistoryItemView[] }
+type DayGroup = { day: string; items: MatchItem[] }
 
-/** Historique complet (`historique.md`) : filtres type/résultat/tri, pagination de 20 parties, groupement par jour. */
+/**
+ * Toutes mes parties (`historique.md`, `HistoryScreen`) : filtres type/résultat/tri, pagination de 20 parties,
+ * groupement par jour ; filtrées sur un sujet ou un adversaire selon l'écran d'origine.
+ */
 export function HistoryScreen() {
   const t = useT()
   // Fin de liste au-dessus de la tab bar native iOS (`useTabBarInset`).
   const tabInset = useTabBarInset()
   const params = useLocalSearchParams<HistoryRouteParams>()
-  const me = useMe(useSessionUserId())
-  const userId = params.userId ?? me.data?.userId ?? ''
   const [filterState, setFilterState] = useState<HistoryFilterState>(DEFAULT_HISTORY_FILTERS)
   const [sheetOpen, setSheetOpen] = useState(false)
   const listRef = useRef<FlashListRef<DayGroup>>(null)
 
   const filters = useMemo(() => ({ ...filterState, topicId: params.topicId, opponentId: params.opponentId }), [filterState, params.topicId, params.opponentId])
-  const list = useHistory(userId || undefined, filters)
+  const list = useHistoryScreen(filters)
   const pageRefresh = useRefreshActive(list)
-  const active = filterState.opponentType !== undefined || filterState.outcome !== 'ALL' || filterState.sort !== 'RECENT'
+  const active = filterState.opponentType !== undefined || filterState.outcome !== undefined || filterState.sort !== 'RECENT'
 
-  const games = useMemo(() => (list.data?.pages ?? []).flatMap((page) => page.content).filter((game) => OUTCOMES[game.outcome]), [list.data])
-  const groups = useMemo(() => {
-    const result: DayGroup[] = []
-    for (const game of games) {
-      const day = dayLabel(new Date(game.playedAt))
-      const last = result[result.length - 1]
-      if (last?.day === day) last.games.push(game)
-      else result.push({ day, games: [game] })
-    }
-    return result
-  }, [games])
+  const games = useMemo(() => finishedMatches(contentOfPages(list.data?.pages, (page) => page.matches)), [list.data])
+  const groups = useMemo<DayGroup[]>(
+    () =>
+      groupByDay(
+        games,
+        (game) => game.playedAt,
+        (date) => dayLabel(date),
+      ),
+    [games],
+  )
 
-  const count = (list.data?.pages ?? [])[0]?.totalElements ?? 0
+  const first = list.data?.pages[0]
+  const count = first?.matches.totalElements ?? 0
   const reset = () => setFilterState(DEFAULT_HISTORY_FILTERS)
   const change = (patch: Partial<HistoryFilterState>) => setFilterState((current) => ({ ...current, ...patch }))
 
@@ -105,21 +102,14 @@ export function HistoryScreen() {
     listRef.current?.scrollToOffset({ offset: 0, animated: false })
   }, [filters])
 
-  const openResult = (game: GameHistoryItemView) =>
-    router.push({
-      pathname: '/result/[gameId]',
-      params: {
-        gameId: game.gameId,
-        topicName: topicName(game.topic.names),
-        topicId: game.topic.topicId,
-        category: game.topic.category ?? '',
-      },
-    })
-
   const empty = !list.isPending && games.length === 0
-  // Fiche joueur : le sous-titre est l'adversaire ; sinon on retombe sur le sujet de la première partie (deep link restauré).
+  // Fiche joueur : le sous-titre est l'adversaire ; fiche sujet : le sujet (l'écran les nomme, le paramètre en attendant).
   // Depuis le Profil (ni sujet ni adversaire) : toutes les parties, sans sous-titre.
-  const subtitle = params.opponentId ? params.opponentName : params.topicId ? (params.topicName ?? games[0]?.topic.names.fr) : undefined
+  const subtitle = params.opponentId
+    ? (first?.opponent?.pseudonym ?? params.opponentName)
+    : params.topicId
+      ? (first?.topic?.name ?? params.topicName)
+      : undefined
   const backLabel = params.backLabel ?? (params.opponentId ? t('history.backPlayer') : t('pending.topic'))
 
   return (
@@ -232,19 +222,19 @@ export function HistoryScreen() {
                   {group.day}
                 </Text>
                 <ListGroup surface="surface">
-                  {group.games.map((game, index) => (
+                  {group.items.map((game, index) => (
                     <MatchRow
                       key={game.gameId}
-                      topic={topicName(game.topic.names)}
-                      category={toCategoryCode(game.topic.category)}
-                      pictogram={game.topic.pictogramUrl ?? undefined}
-                      image={game.topic.imageUrl ?? undefined}
+                      topic={game.topic?.name ?? t('common.topicGone')}
+                      category={game.topic?.category ?? 'GENERAL'}
+                      pictogram={game.topic?.pictogramUrl ?? undefined}
+                      image={game.topic?.bannerUrl ?? undefined}
                       sub={game.opponentType === 'BOT' ? t('room.training') : (game.opponent?.pseudonym ?? t('topic.opponent'))}
-                      outcome={OUTCOMES[game.outcome] ?? 'draw'}
-                      score={`${game.myScore} · ${game.opponentScore}`}
+                      outcome={matchOutcome(game) ?? 'draw'}
+                      score={matchScore(game)}
                       bot={game.opponentType === 'BOT'}
-                      last={index === group.games.length - 1}
-                      onPress={() => openResult(game)}
+                      last={index === group.items.length - 1}
+                      onPress={() => openMatchResult(game.gameId)}
                     />
                   ))}
                 </ListGroup>

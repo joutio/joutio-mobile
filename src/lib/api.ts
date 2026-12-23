@@ -1,6 +1,6 @@
 import { createApiClient } from './api-client'
 import { config } from './config'
-import { clearSession, getAccessToken, refreshAccessToken, SessionRefreshError } from './auth'
+import { clearSession, getAccessToken, refreshAccessToken, SessionRefreshError, SignInActionsRequiredError } from './auth'
 
 const ACCOUNT_SUSPENDED_TYPE = 'urn:joutio:authorization:accountSuspended'
 const UNKNOWN_USER_TYPE = 'urn:joutio:authentification:unknownUser'
@@ -34,6 +34,8 @@ export const api = createApiClient({
           '[auth] renouvellement refusé',
           error instanceof SessionRefreshError ? { message: error.message, definitive: error.definitive, reason: error.reason } : error,
         )
+      // Actions requises : la session est déjà rendue à la reprise de connexion.
+      if (error instanceof SignInActionsRequiredError) return false
       if (error instanceof SessionRefreshError && !error.definitive) {
         // Incident réseau/5xx : on ne purge pas la session, le prochain appel réessaiera.
         return false

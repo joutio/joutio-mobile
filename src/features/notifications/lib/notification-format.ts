@@ -1,4 +1,3 @@
-import type { NotificationResponse } from '@joutio/client/notifications'
 import { currentLanguage, formatDate, t } from '@/lib/i18n'
 
 /** Temps écoulé, comme `joutio-web` : « à l'instant », « il y a 12 min », « il y a 3 h », « il y a 2 j », puis la date. */
@@ -25,6 +24,3 @@ export function dayOf(iso: string, now = new Date()): NotificationDay {
   if (date >= start) return 'today'
   return start.getTime() - date.getTime() < 6 * 24 * 3_600_000 ? 'week' : 'older'
 }
-
-export const isExpired = (notification: NotificationResponse, now = Date.now()) => Boolean(notification.expiresAt && Date.parse(notification.expiresAt) <= now)
-export const isUnread = (notification: NotificationResponse) => notification.readAt === null

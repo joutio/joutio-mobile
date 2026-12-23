@@ -1,23 +1,22 @@
 import { Linking, ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Button, ScrollIcon, Text, toast, tokens, useTheme } from '@/design-system'
-import { useAcceptTerms, useMe } from '@joutio/client/me'
 import { config } from '@/lib/config'
 import { useT } from '@/lib/i18n'
-import { useSessionUserId } from '@/features/auth'
+import { useAcceptTerms } from '../hooks/use-login'
+import { useSignInExpiry } from '../hooks/use-sign-in-expiry'
 
 /**
- * Acceptation des CGU (2026-11-15) : présentée avant de jouer tant que la version en vigueur (`MeView.termsVersion`)
- * n'est pas acceptée, à la première connexion comme à chaque nouvelle version. L'acceptation est conservée dans
- * identity (preuve du consentement).
+ * Acceptation des CGU : action de connexion (`TERMS`) qu'identity demande tant que la version en vigueur n'est pas
+ * acceptée, à la première connexion comme à chaque nouvelle version, avant tout jeton. L'acceptation est conservée
+ * dans identity (preuve du consentement).
  */
-export function TermsScreen() {
+export function TermsScreen({ signInId, version }: { signInId: string; version: string }) {
   const t = useT()
   const { colors } = useTheme()
   const insets = useSafeAreaInsets()
-  const me = useMe(useSessionUserId())
-  const accept = useAcceptTerms(useSessionUserId() ?? '')
-  const version = me.data?.termsVersion ?? ''
+  const accept = useAcceptTerms(signInId)
+  const expired = useSignInExpiry()
   const open = (path: string) => () => {
     Linking.openURL(`${config.siteUrl}${path}`).catch(() => undefined)
   }
@@ -42,11 +41,9 @@ export function TermsScreen() {
             {t('terms.title')}
           </Text>
           <Text color="muted">{t('terms.text')}</Text>
-          {!!version && (
-            <Text variant="caption" color="muted">
-              {t('terms.version', { version })}
-            </Text>
-          )}
+          <Text variant="caption" color="muted">
+            {t('terms.version', { version })}
+          </Text>
         </View>
         <View style={{ gap: tokens.space[3] }}>
           <Text variant="callout" accessibilityRole="link" onPress={open('/terms')} style={{ textDecorationLine: 'underline' }}>
@@ -60,9 +57,14 @@ export function TermsScreen() {
       <View style={{ paddingHorizontal: tokens.space[5], paddingTop: tokens.space[3], paddingBottom: insets.bottom + tokens.space[5] }}>
         <Button
           full
-          disabled={!version}
           loading={accept.isPending}
-          onPress={() => accept.mutate({ version }, { onError: () => toast.error(t('terms.error'), { description: t('home.errorText') }) })}
+          onPress={() =>
+            accept.mutate(version, {
+              onError: (error) => {
+                if (!expired(error)) toast.error(t('terms.error'), { description: t('home.errorText') })
+              },
+            })
+          }
         >
           {t('terms.accept')}
         </Button>

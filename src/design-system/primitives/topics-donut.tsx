@@ -50,6 +50,8 @@ export interface TopicsDonutProps {
   /** Parts au plus, « Autres » comprise. */
   maxSegments?: number
   otherLabel?: string
+  /** Valeur déjà réunie hors de `data` (sujets au-delà des plus joués) : elle rejoint « Autres ». */
+  otherValue?: number
   /** Lance le dessin de l'anneau (graphique sous le pli : à son entrée dans la vue). */
   play?: boolean
   style?: StyleProp<ViewStyle>
@@ -66,13 +68,13 @@ const zoneOf = (angle: number): Zone => (angle <= 40 || angle >= 320 ? 'top' : a
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
 
-function plan(data: readonly TopicsDonutDatum[], maxSegments: number, otherLabel: string, otherColor: string) {
+function plan(data: readonly TopicsDonutDatum[], maxSegments: number, otherLabel: string, otherValue: number, otherColor: string) {
   const played = data.filter((datum) => datum.value > 0).sort((a, b) => b.value - a.value)
-  const total = played.reduce((sum, datum) => sum + datum.value, 0)
+  const total = played.reduce((sum, datum) => sum + datum.value, otherValue)
   if (total === 0) return []
   const overflow = played.length > maxSegments
   const kept = overflow ? played.slice(0, maxSegments - 1) : played
-  const rest = overflow ? played.slice(maxSegments - 1).reduce((sum, datum) => sum + datum.value, 0) : 0
+  const rest = (overflow ? played.slice(maxSegments - 1).reduce((sum, datum) => sum + datum.value, 0) : 0) + otherValue
   const parts = rest > 0 ? [...kept, { key: OTHER_KEY, label: otherLabel, value: rest, color: otherColor }] : kept
 
   let start = 0
@@ -160,9 +162,17 @@ function Arc({ color, length, rotation, progress }: { color: string; length: num
 }
 
 /** Répartition par sujet : parts colorées, compteur dans chaque part, libellés reliés à l'anneau. */
-export const TopicsDonut = memo(function TopicsDonut({ data, label, maxSegments = 6, otherLabel = t('profile.others'), play = true, style }: TopicsDonutProps) {
+export const TopicsDonut = memo(function TopicsDonut({
+  data,
+  label,
+  maxSegments = 6,
+  otherLabel = t('profile.others'),
+  otherValue = 0,
+  play = true,
+  style,
+}: TopicsDonutProps) {
   const { colors } = useTheme()
-  const segments = useMemo(() => plan(data, maxSegments, otherLabel, colors.border), [data, maxSegments, otherLabel, colors.border])
+  const segments = useMemo(() => plan(data, maxSegments, otherLabel, otherValue, colors.border), [data, maxSegments, otherLabel, otherValue, colors.border])
   const progress = useReveal(play)
   // Compteurs, traits et libellés apparaissent en fondu sur la fin du dessin.
   const reveal = useDerivedValue(() => Math.max(0, Math.min(1, (progress.value - 0.6) / 0.4)))

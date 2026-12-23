@@ -20,9 +20,8 @@ import {
   type Icon,
 } from '@/design-system'
 import type { BotDifficulty } from '@joutio/client/game'
-import type { PlayerCardView } from '@joutio/client/profile'
-import { useContactCard, useContacts } from '@joutio/client/social'
-import { useSessionUserId } from '@/features/auth'
+import { contentOfPages } from '@joutio/client/core'
+import { useSocialScreen, type PlayerRowItem, type SocialTab } from '@joutio/client/player'
 import {
   useBotDifficulty,
   useChallengePlayer,
@@ -31,16 +30,13 @@ import {
   useStartTraining,
   type PlayTopic,
 } from '@/features/play/hooks/use-play'
-import { usePlayerIdentity } from '@/features/me'
-import { tierOf } from '@/shared/utils/tier'
-import { userAvatar } from '@/shared/utils/avatar'
 import { presenceOf, presenceSub } from '@/features/social/lib/presence'
-import { feedFooterProps, loadMoreOptions, pagedQuery } from '@/shared/utils/paging'
 import { t, useT } from '@/lib/i18n'
+import { playerAvatar } from '@/shared/utils/avatar'
+import { feedFooterProps, loadMoreOptions, pagedQuery } from '@/shared/utils/paging'
 
 type Step = 'modes' | 'training' | 'player'
 type Mode = 'world' | 'training' | 'room' | 'player'
-type Contacts = 'following' | 'followers'
 
 const MODES = (): { value: Mode; icon: Icon; label: string; sub: string }[] => [
   { value: 'world', icon: GlobeHemisphereWestIcon, label: t('play.modeWorld'), sub: t('mobile.duel.worldSub') },
@@ -57,40 +53,36 @@ const LEVELS = (): { value: BotDifficulty; label: string; sub: string }[] => [
 
 const CONTACTS = () =>
   [
-    { value: 'following', label: t('play.following') },
-    { value: 'followers', label: t('play.followers') },
+    { value: 'FOLLOWING', label: t('play.following') },
+    { value: 'FOLLOWERS', label: t('play.followers') },
   ] as const
 
-/** Un contact de la feuille, composé de ses ressources ; le toucher envoie le défi. */
+/** Un contact de la feuille ; le toucher envoie le défi. */
 function PickerRow({
-  userId,
+  row: { player, presence },
   last,
   loading,
   disabled,
   onPick,
 }: {
-  userId: string
+  row: PlayerRowItem
   last: boolean
   loading: boolean
   disabled: boolean
-  onPick: (player: PlayerCardView) => void
+  onPick: () => void
 }) {
-  const identity = usePlayerIdentity()
-  const player = useContactCard(userId, useSessionUserId()).data
-  if (!player) return null
   return (
     <PlayerRow
       loading={loading}
       disabled={disabled}
       name={player.pseudonym}
-      premium={identity.premium(player)}
-      src={userAvatar(player)}
-      tier={tierOf(player.rating)}
-      presence={presenceOf(player.presence)}
-      sub={player.presence?.status === 'OFFLINE' ? undefined : presenceSub(player.presence)}
+      premium={player.premium}
+      src={playerAvatar(player)}
+      presence={presenceOf(presence)}
+      sub={presenceSub(presence)}
       chevron
       last={last}
-      onPress={() => onPick(player)}
+      onPress={onPick}
     />
   )
 }
@@ -101,11 +93,10 @@ function PickerRow({
  */
 export function PlayerPickerSheet({ open, onClose, topic, onSent }: { open: boolean; onClose: () => void; topic: PlayTopic; onSent: () => void }) {
   const t = useT()
-  const [contacts, setContacts] = useState<Contacts>('following')
-  const userId = useSessionUserId()
-  const list = useContacts({ userId: open ? userId : undefined, direction: contacts })
+  const [contacts, setContacts] = useState<SocialTab>('FOLLOWING')
+  const list = useSocialScreen(contacts, { enabled: open })
   const challenge = useChallengePlayer()
-  const players = (list.data?.pages ?? []).flatMap((page) => page.content)
+  const players = contentOfPages(list.data?.pages, (page) => page.players)
   const paged = pagedQuery(list)
 
   return (
@@ -115,20 +106,20 @@ export function PlayerPickerSheet({ open, onClose, topic, onSent }: { open: bool
         {list.isPending ? null : players.length === 0 ? (
           <EmptyState
             icon={UsersThreeIcon}
-            title={contacts === 'following' ? t('social.followingEmptyTitle') : t('mobile.duel.noFollower')}
+            title={contacts === 'FOLLOWING' ? t('social.followingEmptyTitle') : t('mobile.duel.noFollower')}
             description={t('mobile.duel.contactsOnly')}
           />
         ) : (
           <>
             <ListGroup>
-              {players.map((playerId, index) => (
+              {players.map((row, index) => (
                 <PickerRow
-                  key={playerId}
-                  userId={playerId}
-                  loading={challenge.opponentId === playerId}
+                  key={row.player.playerId}
+                  row={row}
+                  loading={challenge.opponentId === row.player.playerId}
                   disabled={challenge.isPending}
                   last={index === players.length - 1}
-                  onPick={(player) => challenge.mutate({ topic, opponent: { userId: player.userId, pseudonym: player.pseudonym } }, { onSuccess: onSent })}
+                  onPick={() => challenge.mutate({ topic, opponent: row.player }, { onSuccess: onSent })}
                 />
               ))}
             </ListGroup>
@@ -159,8 +150,8 @@ export function DuelSheet({ open, onClose, topic }: { open: boolean; onClose: ()
   const choose = (mode: Mode) => {
     if (mode === 'training') return setStep('training')
     if (mode === 'player') return setStep('player')
-    if (mode === 'world') matchmaking.mutate(topic, { onSuccess: close })
-    else room.mutate(topic, { onSuccess: close })
+    if (mode === 'world') matchmaking.mutate(topic.topicId, { onSuccess: close })
+    else room.mutate(topic.topicId, { onSuccess: close })
   }
   const busy = matchmaking.isPending || room.isPending
 
@@ -188,7 +179,7 @@ export function DuelSheet({ open, onClose, topic }: { open: boolean; onClose: ()
         title={t('play.levelTitle')}
         subtitle={topic.name}
         footer={
-          <Button full loading={training.isPending} onPress={() => training.mutate({ topic, difficulty }, { onSuccess: close })}>
+          <Button full loading={training.isPending} onPress={() => training.mutate({ topicId: topic.topicId, difficulty }, { onSuccess: close })}>
             {t('play.startTraining')}
           </Button>
         }

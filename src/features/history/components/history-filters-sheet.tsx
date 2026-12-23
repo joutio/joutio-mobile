@@ -1,7 +1,21 @@
 import { View } from 'react-native'
 import { Button, ListGroup, ListRow, MobileSheet, RadioGroup, SectionHeader, tokens } from '@/design-system'
-import type { HistoryFilterState, HistoryOpponentType, HistoryOutcome, HistorySort } from '@joutio/client/profile'
+import type { HistoryFilters } from '@joutio/client/player'
 import { t, useT } from '@/lib/i18n'
+
+type HistoryOpponentType = NonNullable<HistoryFilters['opponentType']>
+/** Les issues que la feuille propose : une partie terminée (`undefined` : toutes). */
+type HistoryOutcome = Extract<NonNullable<HistoryFilters['outcome']>, 'WIN' | 'LOSS' | 'DRAW'>
+type HistorySort = Extract<NonNullable<HistoryFilters['sort']>, 'RECENT' | 'OLDEST'>
+
+/** Les filtres de la feuille ; `undefined` : sans filtre. */
+export interface HistoryFilterState {
+  opponentType?: HistoryOpponentType
+  outcome?: HistoryOutcome
+  sort: HistorySort
+}
+
+export const DEFAULT_HISTORY_FILTERS: HistoryFilterState = { sort: 'RECENT' }
 
 const TYPES = (): { value: HistoryOpponentType | undefined; label: string }[] => [
   { value: undefined, label: t('pending.games') },
@@ -9,8 +23,8 @@ const TYPES = (): { value: HistoryOpponentType | undefined; label: string }[] =>
   { value: 'BOT', label: t('history.typeTraining') },
 ]
 
-const OUTCOMES = (): { value: HistoryOutcome; label: string }[] => [
-  { value: 'ALL', label: t('home.all') },
+const OUTCOMES = (): { value: HistoryOutcome | undefined; label: string }[] => [
+  { value: undefined, label: t('home.all') },
   { value: 'WIN', label: t('profile.wins') },
   { value: 'LOSS', label: t('profile.losses') },
   { value: 'DRAW', label: t('profile.draws') },

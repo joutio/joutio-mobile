@@ -1,4 +1,5 @@
-import { calendarOf, streakHint, weekOf } from '@joutio/client/profile'
+import { useSessionScreen } from '@joutio/client/account'
+import { calendarOf, streakHint, useStreakScreen, weekOf } from '@joutio/client/player'
 import { router } from '@/shared/navigation/router'
 import { View } from 'react-native'
 import {
@@ -16,13 +17,10 @@ import {
   WarningCircleIcon,
 } from '@/design-system'
 import { formatNumber } from '@/features/topic/lib/format'
-import { useMyActivity, useMyBadges, useMyRewards } from '../hooks/use-profile'
-import { useMe } from '@joutio/client/me'
 import { useAvatarPreview } from '@/features/avatar/lib/avatar-preview'
-import { avatarStylesFor } from '@/features/avatar/lib/avatar-styles'
+import { micahEntry } from '@/features/avatar/lib/avatar-styles'
 import { useRefreshActive } from '@/shared/hooks/use-refresh-active'
 import { currentLanguage, useT } from '@/lib/i18n'
-import { useSessionUserId } from '@/features/auth'
 
 function Card({ children }: { children: React.ReactNode }) {
   const { colors, radius } = useTheme()
@@ -31,20 +29,17 @@ function Card({ children }: { children: React.ReactNode }) {
 
 /**
  * Série (`profil.md` § 2) : compteur et semaine, En cours / Record / Jours actifs, calendrier du mois et récompense
- * Micah. Un jour compte dès qu'un duel entre joueurs est terminé ; un jour manqué remet à zéro.
+ * Micah (`StreakScreen`). Un jour compte dès qu'un duel entre joueurs est terminé ; un jour manqué remet à zéro.
  */
 export function StreakScreen() {
   const t = useT()
-  const activity = useMyActivity()
-  const badges = useMyBadges()
+  const activity = useStreakScreen()
   const data = activity.data
-  const me = useMe(useSessionUserId())
-  const rewards = useMyRewards()
-  const pageRefresh = useRefreshActive(activity, badges, rewards)
+  // Micah se porte débloqué par le badge, ou avec Premium.
+  const premium = useSessionScreen().data?.premium != null
+  const pageRefresh = useRefreshActive(activity)
   const preview = useAvatarPreview()
-  const micah = avatarStylesFor(me.data, rewards.data, badges.data).find((style) => style.id === 'micah')!
-  const rewardLoading = me.isPending || rewards.isPending || badges.isPending
-  const rewardError = me.isError || rewards.isError || badges.isError
+  const micah = data ? micahEntry(data.micah, { usable: data.micah.unlocked || premium, active: data.micah.worn }) : undefined
   return (
     <Screen
       onRefresh={pageRefresh.refresh}
@@ -81,27 +76,14 @@ export function StreakScreen() {
           <Card>
             <StreakCalendar {...calendarOf(data, t, currentLanguage(), new Date())} />
           </Card>
-          {rewardLoading ? (
-            <Skeleton shape="card" />
-          ) : rewardError ? (
-            <EmptyState
-              icon={WarningCircleIcon}
-              title={t('mobile.profile.micahFailed')}
-              description={t('home.errorText')}
-              action={
-                <Button style={{ alignSelf: 'center' }} onPress={() => void pageRefresh.refresh()}>
-                  {t('callback.retry')}
-                </Button>
-              }
-            />
-          ) : (
+          {micah && (
             <RewardCard
               title={micah.title}
               state={micah.state}
               rule={micah.rule}
               progress={micah.progress}
               progressLabel={micah.progressLabel}
-              image={preview('micah')}
+              image={preview('MICAH')}
             />
           )}
         </>

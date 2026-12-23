@@ -1,39 +1,38 @@
 import { countryName } from '@joutio/client/core/geo'
-import { SYSTEM_USER_ID, usePlayerProfile } from '@joutio/client/profile'
-import { useCancelMatchmaking, useCancelRooms, useCreateBotRoom, useEnqueueMatchmaking, useMatchmaking } from '@joutio/client/rooms'
+import { useCancelMatchmaking, useCancelRoom, useCreateRoom, useMatchmakingScreen, useStartMatchmaking } from '@joutio/client/game'
 import { useLocalSearchParams } from 'expo-router'
-import { router } from '@/shared/navigation/router'
 import { useEffect, useRef, useState } from 'react'
 import { useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
   Avatar,
-  Notice,
   Button,
   CheckCircleIcon,
   EmptyState,
   ForceDark,
   haptic,
   MatchmakingMap,
+  Notice,
+  PlayerName,
   RobotIcon,
   Text,
   toast,
   tokens,
+  TopBannerFrame,
+  useScreenTopInset,
   useTheme,
   useToastSuppression,
   type MapPlayer,
-  PlayerName,
-  TopBannerFrame,
-  useScreenTopInset,
 } from '@/design-system'
-import { usePlayerIdentity } from '@/features/me'
 import { PlayerPickerSheet } from '@/features/topic/components/duel-sheet'
 import { formatNumber } from '@/features/topic/lib/format'
-import { readServerNow, useServerClock } from '@/lib/realtime/server-clock'
-import { tierOf } from '@/shared/utils/tier'
-import { botRoomError, useAutoTrain, useBotDifficulty, useTicketPresence, type PlayTopic } from '../hooks/use-play'
-import { userAvatar } from '@/shared/utils/avatar'
 import { currentLanguage, tierKey, useT } from '@/lib/i18n'
+import { useServerClock } from '@/lib/realtime/server-clock'
+import { router } from '@/shared/navigation/router'
+import { playerAvatar } from '@/shared/utils/avatar'
+import { tierOf } from '@/shared/utils/tier'
+import { botRoomError, useAutoTrain, useBotDifficulty } from '../hooks/use-play'
+import { useSecondsUntil } from '../lib/countdown'
 
 /** Joueurs décoratifs qui apparaissent sur la carte pendant la recherche (le BFF n'expose pas la file d'attente). */
 const PINS: MapPlayer[] = [
@@ -42,26 +41,10 @@ const PINS: MapPlayer[] = [
   { name: 'Nora', lon: 31, lat: 30, tier: 'PLATINE', color: '#c0e8ff' },
   { name: 'Hugo', lon: -46, lat: -23, tier: 'BRONZE', color: '#c0e8ff' },
 ]
-/** Position de l'adversaire trouvé : le BFF ne donne pas son pays, la carte se pose sur l'Europe. */
+/** Position de l'adversaire trouvé : la salle n'expose pas de coordonnées, la carte se pose sur l'Europe. */
 const FOUND_AT = { lon: 2.35, lat: 46.6 }
+/** Temps laissé sur la carte de l'adversaire trouvé avant d'ouvrir le salon (`matchmaking.md`). */
 const FOUND_MS = 1200
-
-export interface MatchmakingRouteParams {
-  ticketId: string
-  topicId: string
-  topicName: string
-  category?: string
-  [key: string]: string | undefined
-}
-
-function useSecondsLeft(deadlineAt: string | null) {
-  const [now, setNow] = useState(readServerNow)
-  useEffect(() => {
-    const timer = setInterval(() => setNow(readServerNow()), 250)
-    return () => clearInterval(timer)
-  }, [])
-  return deadlineAt ? Math.max(0, Math.ceil((Date.parse(deadlineAt) - now) / 1000)) : null
-}
 
 /** Pastille « Partie classée », seule en haut : toutes les actions sont en bas, à portée de pouce. */
 function Chrome() {
@@ -80,110 +63,86 @@ function Chrome() {
 }
 
 /**
- * Recherche d'adversaire (`matchmaking.md`) : plein écran sombre, carte en fond. Le décompte suit l'échéance
- * serveur (`deadlineAt`). À l'expiration : entraînement automatique (préférence du profil) ou les choix.
+ * Recherche d'adversaire (`matchmaking.md`) : plein écran sombre, carte en fond. L'écran vient du BFF
+ * (`useMatchmakingScreen`) et son état du canal de la recherche, dont l'abonnement vaut présence : quitter l'écran
+ * annule la recherche. Le décompte suit l'échéance serveur (`deadlineAt`). À l'expiration, le serveur ne bascule
+ * jamais seul vers un bot : l'entraînement automatique (réglage du joueur) ou les choix.
  */
 export function MatchmakingScreen() {
   return (
     <ForceDark>
-      <MatchmakingScreenContent />
+      <Matchmaking />
     </ForceDark>
   )
 }
 
-function MatchmakingScreenContent() {
+function Matchmaking() {
   const t = useT()
-  const identity = usePlayerIdentity()
   useToastSuppression()
-  const params = useLocalSearchParams<MatchmakingRouteParams>()
-  const topic: PlayTopic = { topicId: params.topicId, name: params.topicName, category: params.category }
   useServerClock()
+  const { matchmakingId } = useLocalSearchParams<{ matchmakingId: string }>()
   const { colors, radius } = useTheme()
   const insets = useSafeAreaInsets()
   const { width, height } = useWindowDimensions()
-  const ticket = useMatchmaking(params.ticketId).data
-  const status = ticket?.status ?? 'SEARCHING'
-  const seconds = useSecondsLeft(ticket?.deadlineAt ?? null)
+  const screen = useMatchmakingScreen(matchmakingId).data
+  const status = screen?.state.status ?? 'SEARCHING'
+  const roomId = screen?.state.roomId ?? null
+  const topic = screen?.topic
+  const seconds = useSecondsUntil(screen?.state.deadlineAt)
   const autoTrain = useAutoTrain()
-  const difficulty = useBotDifficulty((state) => state.difficulty)
+  const training = useTrainingAfterSearch()
+  const restart = useStartMatchmaking()
+  const cancelSearch = useCancelMatchmaking()
   const [pickerOpen, setPickerOpen] = useState(false)
 
-  const roomId = ticket?.roomId ?? null
-  // Adversaire trouvé : sa fiche (pseudonyme, avatar, Elo, pays, Premium).
-  const opponent = usePlayerProfile(ticket?.opponentId ?? undefined, identity.myId ?? undefined).data ?? null
-  const opponentRating = opponent?.progression?.rating ?? null
-  const opponentTier = opponentRating !== null ? tierOf(opponentRating) : undefined
+  const opponent = screen?.opponent ?? null
+  const opponentName = opponent?.player.pseudonym ?? t('topic.opponent')
+  const opponentTier = opponent?.rating == null ? undefined : tierOf(opponent.rating)
   const opponentMeta = [
     opponentTier ? t(tierKey(opponentTier)) : undefined,
-    opponentRating !== null ? formatNumber(opponentRating) : undefined,
+    opponent?.rating == null ? undefined : formatNumber(opponent.rating),
     opponent?.country ? countryName(opponent.country, currentLanguage()) : undefined,
     t('mm.starting'),
   ]
     .filter(Boolean)
     .join(' · ')
 
-  const mounted = useRef(true)
-  useEffect(
-    () => () => {
-      mounted.current = false
-    },
-    [],
-  )
-  const cancelRooms = useCancelRooms()
-  const cancelTicket = useCancelMatchmaking()
-  const toRoom = (id: string) => {
-    // Écran quitté entre-temps (« Annuler l'entraînement ») : la salle créée trop tard est fermée.
-    if (!mounted.current) {
-      cancelRooms.mutate([id])
-      return
-    }
-    router.replace({ pathname: '/room/[roomId]', params: { roomId: id, topicId: topic.topicId, topicName: topic.name, category: topic.category ?? '' } })
-  }
-  const botRoom = useCreateBotRoom()
-  const training = {
-    isPending: botRoom.isPending,
-    isSuccess: botRoom.isSuccess,
-    mutate: () => botRoom.mutate({ topicId: topic.topicId, difficulty }, { onSuccess: ({ id }) => toRoom(id), onError: botRoomError }),
-  }
-  const enqueue = useEnqueueMatchmaking()
-  const retry = {
-    isPending: enqueue.isPending,
-    mutate: () =>
-      enqueue.mutate(
-        { topicId: topic.topicId },
-        {
-          onSuccess: (next) => router.replace({ pathname: '/matchmaking/[ticketId]', params: { ...params, ticketId: next.id } }),
-          onError: () => toast.error(t('mobile.play.searchRestartFailed')),
-        },
-      ),
-  }
-
-  // Adversaire trouvé : 1,2 s sur sa carte, puis la salle prépare le duel.
+  // Adversaire trouvé : un temps sur sa carte, puis le salon prépare le duel.
   useEffect(() => {
     if (status !== 'COMPLETED' || !roomId) return
     haptic('light')
-    const timer = setTimeout(() => toRoom(roomId), ticket?.opponentId === SYSTEM_USER_ID ? 0 : FOUND_MS)
+    const timer = setTimeout(() => router.replace({ pathname: '/room/[roomId]', params: { roomId } }), FOUND_MS)
     return () => clearTimeout(timer)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, roomId])
 
-  // Expiré, réglage activé : l'entraînement démarre seul.
+  // Expirée, réglage activé : l'entraînement démarre seul, une fois.
+  const autoTrained = useRef(false)
   useEffect(() => {
-    if (status === 'EXPIRED' && autoTrain.enabled && !training.isPending && !training.isSuccess) training.mutate()
-    if (status === 'FAILED') {
-      toast.error(t('mm.failed'), { description: t('mm.failedText') })
-      router.back()
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status])
+    if (status !== 'EXPIRED' || !autoTrain.enabled || !topic || autoTrained.current) return
+    autoTrained.current = true
+    training.start(topic.topicId)
+  }, [status, autoTrain.enabled, topic, training])
 
-  // Quitter l'écran pendant la recherche (ou perdre la connexion) l'annule : le serveur le constate.
-  // « Annuler la recherche » est une intention du joueur : la commande part, l'écran se ferme sans attendre.
-  const cancelSearch = () => {
-    cancelTicket.mutate({ ticketId: params.ticketId })
+  // Échec de la recherche : retour, avec son message.
+  useEffect(() => {
+    if (status !== 'FAILED') return
+    toast.error(t('mm.failed'), { description: t('mm.failedText') })
+    router.back()
+  }, [status, t])
+
+  // « Annuler la recherche » est une intention : la commande part, l'écran se ferme sans attendre.
+  const cancel = () => {
+    cancelSearch.mutate({ path: { matchmakingId } })
     router.back()
   }
-  useTicketPresence(params.ticketId, status === 'SEARCHING')
+  const retry = (topicId: string) =>
+    restart.mutate(
+      { body: { topicId } },
+      {
+        onSuccess: (next) => router.replace({ pathname: '/matchmaking/[matchmakingId]', params: { matchmakingId: next.matchmakingId } }),
+        onError: () => toast.error(t('mobile.play.searchRestartFailed')),
+      },
+    )
 
   const bottom = { position: 'absolute' as const, left: tokens.space[5], right: tokens.space[5], bottom: insets.bottom + tokens.space[5] }
   const found = status === 'COMPLETED'
@@ -197,9 +156,7 @@ function MatchmakingScreenContent() {
           state={found ? 'found' : 'search'}
           // L'entraînement automatique garde les joueurs qui apparaissent (2026-11-15), comme la recherche.
           pins={status === 'SEARCHING' || (status === 'EXPIRED' && autoTrain.enabled) ? PINS : []}
-          opponent={
-            found ? { name: opponent?.pseudonym ?? t('topic.opponent'), src: userAvatar(opponent), ...FOUND_AT, label: opponent?.pseudonym } : undefined
-          }
+          opponent={found ? { name: opponentName, src: playerAvatar(opponent?.player), ...FOUND_AT, label: opponent?.player.pseudonym } : undefined}
         />
         {!found && <Chrome />}
 
@@ -207,7 +164,7 @@ function MatchmakingScreenContent() {
           // Même hauteur que l'entraînement automatique (2026-11-15) : « Annuler la recherche » au même endroit.
           <View style={[bottom, { bottom: insets.bottom + tokens.space[8], alignItems: 'center', gap: tokens.space[4] }]}>
             <Text variant="title2" align="center">
-              {topic.name}
+              {topic?.name ?? ''}
             </Text>
             <View
               accessible
@@ -232,7 +189,7 @@ function MatchmakingScreenContent() {
                 </Text>
               )}
             </View>
-            <Button full size="L" variant="tinted" tone="destructive" onPress={cancelSearch}>
+            <Button full size="L" variant="tinted" tone="destructive" onPress={cancel}>
               {t('mm.cancel')}
             </Button>
           </View>
@@ -254,12 +211,12 @@ function MatchmakingScreenContent() {
               },
             ]}
           >
-            <Avatar name={opponent?.pseudonym ?? '?'} src={userAvatar(opponent)} size="lg" decorative />
+            <Avatar name={opponentName} src={playerAvatar(opponent?.player)} size="lg" decorative />
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text variant="caption" weight="600" color="correct">
                 {t('mm.found')}
               </Text>
-              <PlayerName name={opponent?.pseudonym ?? '…'} premium={identity.premium(opponent)} />
+              <PlayerName name={opponentName} premium={opponent?.player.premium ?? false} />
               <Text variant="caption" color="muted" numberOfLines={1}>
                 {opponentMeta}
               </Text>
@@ -295,14 +252,21 @@ function MatchmakingScreenContent() {
             <EmptyState
               icon={RobotIcon}
               title={t('mm.noneTitle')}
-              description={t('mm.noneText', { topic: topic.name })}
+              description={t('mm.noneText', { topic: topic?.name ?? '' })}
               action={
                 <View style={{ alignSelf: 'stretch', gap: tokens.space[3] }}>
-                  <Button full size="L" icon={RobotIcon} loading={training.isPending} onPress={() => training.mutate()}>
+                  <Button full size="L" icon={RobotIcon} loading={training.isPending} disabled={!topic} onPress={() => topic && training.start(topic.topicId)}>
                     {t('mm.train')}
                   </Button>
                   <View style={{ flexDirection: 'row', gap: tokens.space[3] }}>
-                    <Button full variant="tinted" style={{ flex: 1 }} loading={retry.isPending} onPress={() => retry.mutate()}>
+                    <Button
+                      full
+                      variant="tinted"
+                      style={{ flex: 1 }}
+                      loading={restart.isPending}
+                      disabled={!topic}
+                      onPress={() => topic && retry(topic.topicId)}
+                    >
                       {t('mm.retry')}
                     </Button>
                     <Button full variant="gray" tone="neutral" style={{ flex: 1 }} onPress={() => setPickerOpen(true)}>
@@ -318,16 +282,49 @@ function MatchmakingScreenContent() {
           </View>
         )}
 
-        <PlayerPickerSheet
-          open={pickerOpen}
-          onClose={() => setPickerOpen(false)}
-          topic={topic}
-          onSent={() => {
-            setPickerOpen(false)
-            router.back()
-          }}
-        />
+        {topic && (
+          <PlayerPickerSheet
+            open={pickerOpen}
+            onClose={() => setPickerOpen(false)}
+            topic={topic}
+            onSent={() => {
+              setPickerOpen(false)
+              router.back()
+            }}
+          />
+        )}
       </View>
     </TopBannerFrame>
   )
+}
+
+/**
+ * Entraînement après une recherche vaine : le salon bot, puis son écran à la place de la recherche. Écran quitté
+ * entre-temps (« Annuler l'entraînement ») : le salon créé trop tard est fermé.
+ */
+function useTrainingAfterSearch() {
+  const create = useCreateRoom()
+  const cancel = useCancelRoom()
+  const difficulty = useBotDifficulty((state) => state.difficulty)
+  const mounted = useRef(true)
+  useEffect(
+    () => () => {
+      mounted.current = false
+    },
+    [],
+  )
+  return {
+    isPending: create.isPending,
+    start: (topicId: string) =>
+      create.mutate(
+        { body: { topicId, type: 'BOT', difficulty } },
+        {
+          onSuccess: ({ roomId }) => {
+            if (mounted.current) router.replace({ pathname: '/room/[roomId]', params: { roomId } })
+            else cancel.mutate({ path: { roomId } })
+          },
+          onError: botRoomError,
+        },
+      ),
+  }
 }

@@ -28,32 +28,26 @@ import {
   SwordIcon,
   Text,
   TitleRibbon,
-  toCategoryCode,
   tokens,
   useTheme,
   WarningCircleIcon,
-  type MatchOutcome,
 } from '@/design-system'
+import { usePlayerScreen } from '@joutio/client/player'
+import { useSessionUserId } from '@/features/auth'
 import { ReportPlayerSheet } from '@/features/duel/components/report-sheets'
-import { useEquippedTitle, useHistory, type PlayerCardView } from '@joutio/client/profile'
-import { useMe } from '@joutio/client/me'
-import { usePlayerIdentity } from '@/features/me'
+import { titleLabel } from '@/features/profile/lib/format'
 import { dayLabel, formatNumber, tierLabel } from '@/features/topic/lib/format'
-import type { GameOutcome } from '@joutio/client/game'
+import { playerAvatar } from '@/shared/utils/avatar'
+import { finishedMatches, matchOutcome, matchScore, openMatchResult } from '@/shared/utils/match'
 import { tierOf } from '@/shared/utils/tier'
-import { topicName } from '@/shared/utils/topic-name'
-import { useBlockPlayer, useFollowPlayer, useHeadToHead, usePlayerProfile } from '../hooks/use-social'
+import { useBlockPlayer, useFollowPlayer } from '../hooks/use-social'
+import { confirmUnfollow } from '../lib/confirm-unfollow'
 import { presenceLine } from '../lib/presence'
 import { BlockPlayerDialog } from './block-player-dialog'
 import { ChallengePlayerSheet } from './challenge-player-sheet'
-import { userAvatar } from '@/shared/utils/avatar'
-import { confirmUnfollow } from '../lib/confirm-unfollow'
 import { useLanguage, useT } from '@/lib/i18n'
-import { useSessionUserId } from '@/features/auth'
 
 const GUTTER = tokens.space[5]
-const OUTCOMES: Partial<Record<GameOutcome, MatchOutcome>> = { WIN: 'win', LOSS: 'loss', DRAW: 'draw' }
-const outcomeOf = (outcome: GameOutcome) => OUTCOMES[outcome]
 
 /** Lab : fond uni (pas de bannière) et squelettes, `gap-6 pt-1`. */
 function Loading() {
@@ -68,81 +62,42 @@ function Loading() {
 
 /**
  * Fiche joueur (`fiche-joueur.md`) : bannière, avatar, titre porté, rang/Elo, pays et présence ; Défier/Suivre ;
- * bilan et dernières parties. Les actions de la barre compacte prennent le relais une fois l'intro repliée, comme
- * dans le lab.
+ * bilan et dernières parties, tous lus sur `PlayerScreen`. Les actions de la barre compacte prennent le relais une
+ * fois l'intro repliée, comme dans le lab.
  */
 export function PlayerProfileScreen() {
   const t = useT()
   const language = useLanguage()
-  const identity = usePlayerIdentity()
   const params = useLocalSearchParams<{ id: string }>()
   const id = params.id ?? ''
-  const me = useMe(useSessionUserId())
   const { colors, radius } = useTheme()
-  const profile = usePlayerProfile(id)
+  const screen = usePlayerScreen(id)
   const follow = useFollowPlayer(id)
-  const head = useHeadToHead(id)
   const [challengeOpen, setChallengeOpen] = useState(false)
   const [reportOpen, setReportOpen] = useState(false)
   const [blockOpen, setBlockOpen] = useState(false)
-  const data = profile.data
+  const data = screen.data
+  const player = data?.player ?? null
+  const me = useSessionUserId()
+  const isMe = player !== null && player.playerId === me
   const blocked = Boolean(data?.blocked)
-  const blockMutation = useBlockPlayer({ userId: id, pseudonym: data?.pseudonym ?? '' })
-  const games = useHistory(id && me.data?.userId ? id : undefined, { opponentId: me.data?.userId, outcome: 'ALL', sort: 'RECENT' })
+  const blockMutation = useBlockPlayer({ playerId: id, pseudonym: player?.pseudonym ?? '' })
 
-  // Titre porté : clé `topicId:TIER` lue dans le profil, libellé composé par la lib avec le sujet et la langue.
-  const title = useEquippedTitle(data?.equippedTitle, language)
-
-  const rating = data?.progression?.rating
-  const tier = rating != null ? tierOf(rating) : undefined
-  const canAct = Boolean(data && !data.isMe && !data.suspended && !blocked)
-  const latest = (games.data?.pages ?? [])
-    .flatMap((page) => page.content)
-    .filter((game) => outcomeOf(game.outcome))
-    .slice(0, 10)
-  const challengePlayer: PlayerCardView | null = data
-    ? {
-        userId: data.userId,
-        pseudonym: data.pseudonym,
-        avatarOptions: data.avatarOptions,
-        rating: rating ?? 0,
-        following: data.following,
-        presence: data.presence,
-        suspended: data.suspended,
-        premium: data.premium,
-      }
-    : null
+  const rating = data?.rating ?? null
+  const tier = rating !== null ? tierOf(rating) : undefined
+  const canAct = Boolean(player && !isMe && !player.suspended && !blocked)
+  const latest = finishedMatches(data?.recentGames ?? [])
+  const head = data?.headToHead
   const openHistory = () =>
-    router.push({
-      pathname: '/social/history',
-      params: {
-        userId: data?.userId ?? '',
-        opponentId: me.data?.userId ?? '',
-        opponentName: data?.pseudonym ?? '',
-        backLabel: t('history.backPlayer'),
-      },
-    })
-  const openResult = (game: (typeof latest)[number]) => {
-    const outcome = outcomeOf(game.outcome)
-    if (!outcome) return
-    router.push({
-      pathname: '/result/[gameId]',
-      params: {
-        gameId: game.gameId,
-        topicName: topicName(game.topic.names),
-        topicId: game.topic.topicId,
-        category: game.topic.category ?? '',
-      },
-    })
-  }
+    router.push({ pathname: '/social/history', params: { opponentId: id, opponentName: player?.pseudonym, backLabel: t('history.backPlayer') } })
 
-  const seen = data ? presenceLine(data.presence) : ''
-  const played = (head.data?.played ?? 0) > 0
+  const seen = data ? presenceLine(data.presence, data.lastSeenAt) : ''
+  const played = (head?.played ?? 0) > 0
 
   const toggleFollow = () => {
-    if (!data || follow.isPending) return
+    if (!data || !player || follow.isPending) return
     if (!data.following) return follow.mutate(true)
-    confirmUnfollow(data.pseudonym, () => follow.mutate(false))
+    confirmUnfollow(player.pseudonym, () => follow.mutate(false))
   }
 
   const block = () => blockMutation.mutate(true)
@@ -153,15 +108,15 @@ export function PlayerProfileScreen() {
       <ParallaxScreen
         heroHeight={HERO_HEIGHT + AVATAR_SIZES.xxl - AVATAR_SIZES.xl}
         image={data?.bannerUrl ?? undefined}
-        title={data?.pseudonym ?? t('history.backPlayer')}
-        premium={identity.premium(data)}
-        eyebrow={data ? <Avatar name={data.pseudonym} src={userAvatar(data)} tier={tier} size="xxl" /> : undefined}
+        title={player?.pseudonym ?? t('history.backPlayer')}
+        premium={player?.premium === true}
+        eyebrow={player ? <Avatar name={player.pseudonym} src={playerAvatar(player)} tier={tier} size="xxl" /> : undefined}
         centered
         barTitleStart
         onBack={() => router.back()}
-        onRefresh={() => Promise.all([profile.refetch(), head.refetch(), games.refetch()])}
+        onRefresh={() => screen.refetch()}
         right={
-          data && !data.isMe ? (
+          player && !isMe ? (
             <>
               <Menu
                 items={[
@@ -175,10 +130,10 @@ export function PlayerProfileScreen() {
           ) : undefined
         }
         intro={
-          data ? (
+          data && player ? (
             <View style={{ gap: tokens.space[5] }}>
               <View style={{ alignItems: 'center', gap: tokens.space[3] }}>
-                {title && (
+                {data.equippedTitle && (
                   <ScrollView
                     horizontal
                     nestedScrollEnabled
@@ -187,26 +142,26 @@ export function PlayerProfileScreen() {
                     style={{ alignSelf: 'stretch', flexGrow: 0 }}
                     contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center' }}
                   >
-                    <TitleRibbon tier={title.tier} text={title.label} width="auto" />
+                    <TitleRibbon tier={data.equippedTitle.tier} text={titleLabel(data.equippedTitle, language)} width="auto" />
                   </ScrollView>
                 )}
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: tokens.space[3] }}>
-                  {tier && (
+                  {tier && rating !== null && (
                     <Badge variant="tier" tier={tier}>
-                      {t('common.dotPair', { a: tierLabel(tier), b: formatNumber(rating ?? 0) })}
+                      {t('common.dotPair', { a: tierLabel(tier), b: formatNumber(rating) })}
                     </Badge>
                   )}
                   {data.country && <Pill>{`${countryFlag(data.country)} ${countryName(data.country, language)}`}</Pill>}
-                  {data.suspended && <Pill tone="suspended">{t('onboarding.ended.suspendedTitle')}</Pill>}
+                  {player.suspended && <Pill tone="suspended">{t('onboarding.ended.suspendedTitle')}</Pill>}
                   {blocked && <Pill tone="wrong">{t('player.blockedBadge')}</Pill>}
                 </View>
-                {!data.suspended && !blocked && (
+                {!player.suspended && !blocked && (
                   <Text variant="caption" color="muted">
                     {seen}
                   </Text>
                 )}
               </View>
-              {blocked && !data.isMe && (
+              {blocked && !isMe && (
                 <Button full variant="gray" tone="neutral" loading={blockMutation.isPending} onPress={unblock}>
                   {t('player.unblock')}
                 </Button>
@@ -235,16 +190,16 @@ export function PlayerProfileScreen() {
           ) : undefined
         }
       >
-        {profile.isPending ? (
+        {screen.isPending ? (
           <Loading />
-        ) : profile.isError || !data ? (
+        ) : screen.isError || !data || !player ? (
           <View style={{ paddingHorizontal: GUTTER }}>
             <EmptyState
               icon={WarningCircleIcon}
               title={t('player.error')}
               description={t('home.errorText')}
               action={
-                <Button style={{ alignSelf: 'center' }} loading={profile.isRefetching} onPress={() => void profile.refetch()}>
+                <Button style={{ alignSelf: 'center' }} loading={screen.isRefetching} onPress={() => void screen.refetch()}>
                   {t('callback.retry')}
                 </Button>
               }
@@ -253,25 +208,23 @@ export function PlayerProfileScreen() {
         ) : (
           <View style={{ gap: tokens.space[6], paddingHorizontal: GUTTER, paddingTop: tokens.space[4], paddingBottom: tokens.space[8] }}>
             <View style={{ gap: tokens.space[3] }}>
-              <SectionHeader title={t('player.headToHead', { name: data.pseudonym })} />
-              {head.isPending ? (
-                <Skeleton shape="card" style={{ height: 120 }} />
-              ) : head.data && head.data.played > 0 ? (
+              <SectionHeader title={t('player.headToHead', { name: player.pseudonym })} />
+              {head && played ? (
                 <>
                   <View style={{ flexDirection: 'row', gap: tokens.space[2] }}>
-                    <Stat label={t('profile.wins')} value={String(head.data.wins)} tone="up" compact />
-                    <Stat label={t('profile.draw')} value={String(head.data.draws)} compact />
-                    <Stat label={t('profile.losses')} value={String(head.data.losses)} tone="down" compact />
+                    <Stat label={t('profile.wins')} value={String(head.wins)} tone="up" compact />
+                    <Stat label={t('profile.draw')} value={String(head.draws)} compact />
+                    <Stat label={t('profile.losses')} value={String(head.losses)} tone="down" compact />
                   </View>
                   <View style={{ backgroundColor: colors.surface, borderRadius: radius.lg, padding: tokens.space[4] }}>
-                    <OutcomeBar wins={head.data.wins} draws={head.data.draws} losses={head.data.losses} />
+                    <OutcomeBar wins={head.wins} draws={head.draws} losses={head.losses} />
                   </View>
                 </>
               ) : (
-                <EmptyState icon={SwordIcon} title={t('history.emptyPlayer')} description={t('player.noDuelText', { name: data.pseudonym })} />
+                <EmptyState icon={SwordIcon} title={t('history.emptyPlayer')} description={t('player.noDuelText', { name: player.pseudonym })} />
               )}
             </View>
-            {(head.isPending || played) && (
+            {played && (
               <View style={{ gap: tokens.space[3] }}>
                 <SectionHeader
                   title={t('topic.lastGames')}
@@ -281,35 +234,25 @@ export function PlayerProfileScreen() {
                     </Button>
                   }
                 />
-                {games.isPending ? (
-                  <View style={{ gap: tokens.space[2] }}>
-                    <Skeleton shape="row" />
-                    <Skeleton shape="row" />
-                    <Skeleton shape="row" />
-                  </View>
-                ) : latest.length === 0 ? (
+                {latest.length === 0 ? (
                   <EmptyState icon={SwordIcon} title={t('history.empty')} description={t('mobile.social.noGameText')} />
                 ) : (
                   <ListGroup surface="surface">
-                    {latest.map((game, index) => {
-                      const outcome = outcomeOf(game.outcome)
-                      if (!outcome) return null
-                      return (
-                        <MatchRow
-                          key={game.gameId}
-                          topic={topicName(game.topic.names)}
-                          category={toCategoryCode(game.topic.category)}
-                          pictogram={game.topic.pictogramUrl ?? undefined}
-                          image={game.topic.imageUrl ?? undefined}
-                          sub={dayLabel(new Date(game.playedAt))}
-                          outcome={outcome}
-                          score={`${game.myScore} · ${game.opponentScore}`}
-                          bot={game.opponentType === 'BOT'}
-                          last={index === latest.length - 1}
-                          onPress={() => openResult(game)}
-                        />
-                      )
-                    })}
+                    {latest.map((game, index) => (
+                      <MatchRow
+                        key={game.gameId}
+                        topic={game.topic?.name ?? t('common.topicGone')}
+                        category={game.topic?.category ?? 'GENERAL'}
+                        pictogram={game.topic?.pictogramUrl ?? undefined}
+                        image={game.topic?.bannerUrl ?? undefined}
+                        sub={dayLabel(new Date(game.playedAt))}
+                        outcome={matchOutcome(game) ?? 'draw'}
+                        score={matchScore(game)}
+                        bot={game.opponentType === 'BOT'}
+                        last={index === latest.length - 1}
+                        onPress={() => openMatchResult(game.gameId)}
+                      />
+                    ))}
                   </ListGroup>
                 )}
               </View>
@@ -317,18 +260,18 @@ export function PlayerProfileScreen() {
           </View>
         )}
       </ParallaxScreen>
-      <ChallengePlayerSheet player={challengeOpen ? challengePlayer : null} onClose={() => setChallengeOpen(false)} />
-      {data && !data.isMe && (
+      <ChallengePlayerSheet player={challengeOpen ? player : null} onClose={() => setChallengeOpen(false)} />
+      {player && !isMe && (
         <ReportPlayerSheet
           open={reportOpen}
           onClose={() => setReportOpen(false)}
-          userId={data.userId}
-          name={data.pseudonym}
+          userId={player.playerId}
+          name={player.pseudonym}
           subtitle={t('mobile.social.playerCard')}
           onBlock={blocked ? undefined : () => setBlockOpen(true)}
         />
       )}
-      {data && <BlockPlayerDialog open={blockOpen} name={data.pseudonym} onClose={() => setBlockOpen(false)} onConfirm={block} />}
+      {player && <BlockPlayerDialog open={blockOpen} name={player.pseudonym} onClose={() => setBlockOpen(false)} onConfirm={block} />}
     </>
   )
 }

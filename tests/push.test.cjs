@@ -26,7 +26,11 @@ function load(path, mocks = {}, fetch) {
 }
 const targets = load('src/features/notifications/lib/push-target.ts')
 // La politique des notifications est celle de la lib, chargée comme les sources de l'app.
-const policy = load('node_modules/@joutio/client/dist/features/notifications/domain/notification-target.js')
+const policy = load('node_modules/@joutio/client/dist/features/account/domain/notification-target.js')
+// Les opérations du contrat, telles que `request` de la lib les adresse : la méthode et le chemin rempli.
+const pathOf = (path, parameters) => path.replace(/\{(\w+)\}/g, (_, name) => encodeURIComponent(String(parameters[name])))
+const INSTALLATION = '12345678-1234-1234-1234-123456789012'
+const DEVICE_PATH = `/api/me/push-devices/${INSTALLATION}`
 const notice = {
   notificationId: 'n',
   userId: 'u',
@@ -48,17 +52,19 @@ function runtime({ granted = true, configured = true } = {}) {
     events = [],
     storage = new Map()
   let token = async () => ({ data: 'ExpoPushToken[abc]' })
-  const api = {
-    post: async (path, { body }) => {
-      requests.push({ method: path.endsWith('/unregister-push-device') ? 'UNREGISTER' : 'REGISTER', path, body })
+  const core = {
+    pathOf,
+    request: async (_http, method, path, options) => {
+      requests.push({ method: method === 'put' ? 'REGISTER' : 'UNREGISTER', path: pathOf(path, options.path), body: options.body })
     },
   }
   const module = load(
     'src/features/notifications/lib/expo-push.ts',
     {
+      '@joutio/client/core': core,
       'expo-constants': {
         __esModule: true,
-        default: { sessionId: '12345678-1234-1234-1234-123456789012', expoConfig: { extra: { eas: { projectId: configured ? 'project' : undefined } } } },
+        default: { sessionId: INSTALLATION, expoConfig: { extra: { eas: { projectId: configured ? 'project' : undefined } } } },
       },
       'expo-notifications': {
         getPermissionsAsync: async () => ({ granted: permission, status: permission ? 'granted' : 'denied' }),
@@ -85,7 +91,7 @@ function runtime({ granted = true, configured = true } = {}) {
           }
         },
       },
-      '@/lib/api': { api },
+      '@/lib/api': { api: {} },
       '@/lib/auth': { getUserId: () => user, getAccessToken: () => 'jwt' },
       '@/lib/config': { config: { apiUrl: 'https://api.example' } },
       '@/lib/storage': {
@@ -119,7 +125,7 @@ test('registers the platform without any per-installation preference', async () 
   assert.equal('rematches' in r.requests[0].body, false)
   assert.equal(r.requests[0].body.platform, 'ANDROID')
   assert.equal(r.requests[0].body.token, 'ExpoPushToken[abc]')
-  assert.equal(r.requests[0].path, '/api/commands/register-push-device')
+  assert.equal(r.requests[0].path, DEVICE_PATH)
 })
 test('an unchanged token is registered once, a new token or account registers again', async () => {
   const r = runtime()
@@ -158,7 +164,7 @@ test('revoked permissions remove the subscription', async () => {
   const r = runtime({ granted: false })
   await r.module.syncExpoPush()
   assert.equal(r.requests[0].method, 'UNREGISTER')
-  assert.equal(r.requests[0].path, '/api/commands/unregister-push-device')
+  assert.equal(r.requests[0].path, DEVICE_PATH)
 })
 test('Android channel exists before the permission prompt', async () => {
   const r = runtime({ granted: false })
@@ -206,12 +212,16 @@ test('logout cancels pending registration then revokes with captured credentials
     r.requests.map((r) => r.method),
     ['RAW_UNREGISTER'],
   )
+  assert.equal(r.requests[0].options.method, 'DELETE')
+  assert.equal(r.requests[0].url, `https://api.example${DEVICE_PATH}`)
   assert.equal(r.requests[0].options.headers.Authorization, 'Bearer jwt')
 })
 
-test('accepts omitted nullable push fields and drops arbitrary navigation fields', () => {
-  const { gameId, sourceId, ...minimal } = notice
-  assert.deepEqual(targets.parsePushNotice({ ...minimal, url: 'https://untrusted.test' }), { ...minimal, gameId: null, sourceId: null })
+test('accepts an omitted game, requires the source and drops arbitrary navigation fields', () => {
+  const { gameId, ...minimal } = notice
+  assert.deepEqual(targets.parsePushNotice({ ...minimal, url: 'https://untrusted.test' }), { ...minimal, gameId: null })
+  // Un défi reçu ou une relance désigne toujours sa salle.
+  assert.equal(targets.parsePushNotice({ ...notice, sourceId: null }), null)
   assert.equal(targets.parsePushNotice({ ...notice, notificationId: '' }), null)
   assert.equal(targets.parsePushNotice({ ...notice, gameId: {} }), null)
   assert.equal(targets.parsePushNotice({ ...notice, userId: '' }), null)
@@ -282,8 +292,7 @@ function hooks() {
 function pushRuntime() {
   const h = hooks()
   const state = { ready: false, authenticated: false }
-  let me,
-    segments = ['index'],
+  let segments = ['index'],
     responseListener,
     beforeClear,
     lastResolve
@@ -321,8 +330,7 @@ function pushRuntime() {
       useRootNavigationState: () => ({ key: 'root' }),
     },
     react: h.react,
-    '@joutio/client/me': { useMe: () => ({ data: me }) },
-    '@/features/auth': { useSessionUserId: () => 'u' },
+    '@joutio/client/account': policy,
     'react-native': { AppState: { addEventListener: () => ({ remove() {} }) } },
     '@/features/auth/session-store': { useSessionStore: (select) => select(state) },
     '@/lib/auth': {
@@ -334,7 +342,6 @@ function pushRuntime() {
     },
     '../hooks/use-open-notification': { useOpenNotification: () => open },
     '../lib/expo-push': { syncExpoPush: async () => {}, unregisterExpoPush: async () => {}, devicePushTokenChanged: () => true },
-    '@joutio/client/notifications': policy,
     '../lib/push-target': targets,
   })
   const response = (data = notice) => ({ actionIdentifier: 'default', notification: { request: { content: { data } } } })
@@ -355,15 +362,10 @@ function pushRuntime() {
     enter: () => {
       state.ready = true
       state.authenticated = true
-      me = { userId: 'u', onboardingCompleted: true }
       h.render()
     },
     catalog: () => {
       segments = ['(dev)', 'catalog']
-      h.render()
-    },
-    onboarding: () => {
-      me = { userId: 'u', onboardingCompleted: false }
       h.render()
     },
     inApp: () => {
@@ -373,7 +375,7 @@ function pushRuntime() {
   }
 }
 
-test('cold-start click waits for auth, onboarding and the app route before navigating once', async () => {
+test('cold-start click waits for auth and the app route before navigating once', async () => {
   const r = pushRuntime()
   r.last(notice)
   await r.flush()
@@ -422,6 +424,7 @@ test('opening a notification marks read and routes at once, without a preliminar
   const routes = [],
     reads = [],
     messages = []
+  const session = { authenticated: true, userId: 'u' }
   const mod = load('src/features/notifications/hooks/use-open-notification.ts', {
     'expo-router': {
       router: {
@@ -430,12 +433,11 @@ test('opening a notification marks read and routes at once, without a preliminar
       },
     },
     react: { useCallback: (callback) => callback },
-    '@joutio/client/notifications': { ...policy, useReadNotification: () => ({ mutate: ({ notificationId }) => reads.push(notificationId) }) },
+    '@joutio/client/account': { ...policy, useReadNotification: () => ({ mutate: ({ path }) => reads.push(path.notificationId) }) },
     '@/design-system': { toast: { info: (message) => messages.push(message) } },
-    '@/lib/auth': { getUserId: () => 'u', clearSession: async () => {} },
-    '@/features/auth/session-store': {
-      useSessionStore: Object.assign((select) => select({ userId: 'u' }), { getState: () => ({ authenticated: true }) }),
-    },
+    '@/lib/auth': { clearSession: async () => {} },
+    '@/lib/realtime/server-clock': { readServerNow: () => Date.now() },
+    '@/features/auth/session-store': { useSessionStore: { getState: () => session } },
   })
   const open = mod.useOpenNotification()
   await open(notice)
@@ -443,16 +445,10 @@ test('opening a notification marks read and routes at once, without a preliminar
   assert.deepEqual(reads, ['n'])
   await open({ ...notice, type: 'WIZZ' })
   assert.deepEqual(routes.at(-1), { pathname: '/room/[roomId]', params: { roomId: 's', fromPush: '1' } })
-  // Signalement : la route de résolution lit le signalement, puis ouvre l'écran de sa question.
-  await open({ ...notice, type: 'QUESTION_REPORTED', topicId: 't' })
-  assert.deepEqual(routes.at(-1), {
-    pathname: '/workshop/[id]/report/[reportId]',
-    params: { id: 't', reportId: 's', from: 'notifications' },
-  })
-  // Sans signalement : la file Signalements du sujet.
-  await open({ ...notice, type: 'QUESTION_REPORTED', topicId: 't', sourceId: null })
-  assert.deepEqual(routes.at(-1), { pathname: '/workshop/[id]/moderation', params: { id: 't', tab: 'reports' } })
-  await open({ ...notice, type: 'FOLLOW', actorId: 'p' })
+  // Signalement : l'écran du signalement nomme le sujet et la question, puis ouvre leurs Signalements.
+  await open({ ...notice, type: 'QUESTION_REPORTED' })
+  assert.deepEqual(routes.at(-1), { pathname: '/workshop/reports/[reportId]', params: { reportId: 's', from: 'notifications' } })
+  await open({ ...notice, type: 'FOLLOW', actor: { playerId: 'p' } })
   assert.deepEqual(routes.at(-1), { pathname: '/home/player/[id]', params: { id: 'p' } })
   // Expirée : retombée sur l'onglet des défis, avec son message.
   await open({ ...notice, expiresAt: new Date(Date.now() - 1000).toISOString() })
@@ -463,63 +459,38 @@ test('opening a notification marks read and routes at once, without a preliminar
   assert.equal(routes.length, count) // destinataire d'un autre compte : rien ne s'ouvre
 })
 
-test('Expo and STOMP reception share one foreground toast, excluding background, duel and rematches', async () => {
-  const h = hooks(),
-    shown = []
-  let stomp,
-    expo,
-    active = 'active',
-    immersive = false
+test('notification toasts are announced only in the foreground and outside the duel', () => {
+  const shown = []
+  let visible, announce
+  let active = true,
+    suspended = 0
   const runtime = load('src/features/notifications/components/notifications-runtime.tsx', {
-    'expo-notifications': {
-      addNotificationReceivedListener: (callback) => {
-        expo = callback
-        return { remove() {} }
+    '@joutio/client/account': {
+      useNotificationToasts: (isVisible, toast) => {
+        visible = isVisible
+        announce = toast
       },
     },
-    react: h.react,
-    'react-native': {
-      AppState: {
-        get currentState() {
-          return active
-        },
-      },
-    },
-    '@/design-system': { toast: { show: (notice) => shown.push(notice) }, useToastStore: { getState: () => ({ suspended: immersive ? 1 : 0 }) } },
-    '@joutio/client/core/realtime': {
-      useSubscription: (destination, parse, handler) => {
-        stomp = (notification) => {
-          const event = parse(JSON.stringify(notification))
-          if (destination && event) handler(event)
-        }
-      },
-    },
-    '@joutio/client/notifications': {
-      ...policy,
-      readPushedNotification: (body) => {
-        const notification = JSON.parse(body)
-        return notification.notificationId && notification.type ? notification : undefined
-      },
-    },
-    '@/features/auth': { useSessionUserId: () => 'u' },
-    '@/lib/auth': { getUserId: () => 'u' },
+    react: { useCallback: (callback) => callback },
+    '@/design-system': { toast: { show: (toast) => shown.push(toast) }, useToastStore: (select) => select({ suspended }) },
+    '@/lib/visibility': { useAppVisible: () => active },
     '../hooks/use-open-notification': { useOpenNotification: () => async () => {} },
-    '../lib/notification-presentation': load('src/features/notifications/lib/notification-presentation.ts'),
-    '../lib/push-target': targets,
+    '../lib/notification-presentation': { notificationTitle: (_notification, actor) => `title ${actor}` },
   })
-  h.mount(runtime.NotificationsRuntime)
-  expo({ request: { content: { data: notice } }, date: Date.now() })
-  stomp({ ...notice, actorId: 'p' })
+  runtime.NotificationsRuntime()
+  assert.equal(visible, true)
+  announce({ ...notice, actor: { pseudonym: 'Ada' } })
   assert.equal(shown.length, 1)
+  assert.equal(shown[0].id, 'notification:n')
+  assert.equal(shown[0].title, 'title Ada')
   assert.equal(typeof shown[0].onPress, 'function')
-  active = 'background'
-  stomp({ ...notice, notificationId: 'background' })
-  active = 'active'
-  immersive = true
-  stomp({ ...notice, notificationId: 'duel' })
-  immersive = false
-  stomp({ ...notice, notificationId: 'rematch', gameId: 'g' })
-  assert.equal(shown.length, 1)
+  suspended = 1
+  runtime.NotificationsRuntime()
+  assert.equal(visible, false) // duel : toasts suspendus
+  suspended = 0
+  active = false
+  runtime.NotificationsRuntime()
+  assert.equal(visible, false) // arrière-plan
 })
 
 test('admin claim changes propagate on restore, refresh persistence and logout', async () => {
@@ -549,15 +520,11 @@ test('admin claim changes propagate on restore, refresh persistence and logout',
   assert.deepEqual(changes.at(-1), [])
 })
 
-test('push click exits the admin catalog and waits for incomplete onboarding', async () => {
+test('push click exits the admin catalog, then opens once in the app', async () => {
   const r = pushRuntime()
   r.enter()
-  r.onboarding()
   r.catalog()
   r.emit(notice)
-  await r.flush()
-  assert.equal(r.opened.length, 0)
-  r.enter()
   await r.flush()
   assert.equal(r.opened.length, 1)
 })

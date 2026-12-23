@@ -38,7 +38,6 @@ const brokerSubscriptions = new Map<string, StompSubscription>()
 let active = false
 let suspended = AppState.currentState === 'background'
 let everConnected = false
-let retained = 0
 
 const wsUrl = () => `${config.apiUrl.replace(/^http/, 'ws')}/ws/websocket`
 
@@ -108,10 +107,10 @@ function activate() {
 }
 
 function deactivateIfIdle() {
-  if (destinations.size > 0 || retained > 0 || !active || idleTimer) return
+  if (destinations.size > 0 || !active || idleTimer) return
   idleTimer = setTimeout(() => {
     idleTimer = null
-    if (destinations.size > 0 || retained > 0) return
+    if (destinations.size > 0) return
     active = false
     everConnected = false
     setStatus('idle')
@@ -239,19 +238,6 @@ function subscribeStomp(destination: string, handler: MessageHandler, onConnect?
 /** Transport temps réel de `@joutio/client` (`JoutioClientProvider`) : les flux et la synchronisation passent par lui. */
 export const realtime: RealtimeTransport = {
   subscribe: subscribeStomp,
-}
-
-/** Garde la connexion ouverte sans abonnement (présence en ligne). Renvoie la fonction de libération. */
-export function retainStompConnection(): () => void {
-  retained += 1
-  activate()
-  let released = false
-  return () => {
-    if (released) return
-    released = true
-    retained = Math.max(0, retained - 1)
-    deactivateIfIdle()
-  }
 }
 
 export type { IMessage }

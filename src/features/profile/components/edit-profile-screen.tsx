@@ -1,6 +1,17 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { MAX_BIO, MAX_PSEUDONYM } from '@joutio/client/profile'
-import { profileSchema, useMe, useUpdateBanner, useUpdateBio, useUpdateCountry, useUpdatePseudonym } from '@joutio/client/me'
+import {
+  MAX_BIO,
+  MAX_PSEUDONYM,
+  profileSchema,
+  useClearBanner,
+  useClearBio,
+  useClearCountry,
+  useProfileEditScreen,
+  useUpdateBanner,
+  useUpdateBio,
+  useUpdateCountry,
+  useUpdatePseudonym,
+} from '@joutio/client/player'
 import { countryFlag, countryName } from '@joutio/client/core/geo'
 import type { ApiError } from '@joutio/client/core/types'
 import { useNavigation, usePreventRemove } from 'expo-router'
@@ -29,7 +40,6 @@ import { CountryPicker } from '@/features/settings/components/country-picker'
 import { pseudonymError, pseudonymHint } from '@/features/settings/lib/pseudonym-messages'
 import { profileSaveError, usePseudonymCheck } from '../hooks/use-profile'
 import { currentLanguage, useT } from '@/lib/i18n'
-import { useSessionUserId } from '@/features/auth'
 
 /** Ratio de la bannière du profil (lab : 320 de haut sur la largeur du téléphone). */
 const BANNER_ASPECT: [number, number] = [5, 4]
@@ -43,14 +53,15 @@ const schema = profileSchema.extend({ pseudonym: z.string().trim(), bannerUrl: z
 
 /**
  * Éditer le profil (`design/specs/screens/editer-profil.md`) : page ouverte par le bouton du Profil, Annuler /
- * Enregistrer. Bannière, avatar (éditeur existant), pseudonyme vérifié en direct, bio et pays ; une commande par champ
- * modifié, la page se ferme quand toutes ont réussi. Quitter avec des modifications demande confirmation. La date de naissance est dans
+ * Enregistrer. Bannière, avatar (éditeur existant), pseudonyme vérifié en direct, bio et pays, partis des valeurs
+ * de `ProfileEditScreen` ; une action par champ modifié (un champ vidé s'efface), la page se ferme quand toutes ont
+ * réussi. Quitter avec des modifications demande confirmation. La date de naissance est dans
  * Réglages › Compte.
  */
 export function EditProfileScreen() {
   const t = useT()
   const navigation = useNavigation()
-  const me = useMe(useSessionUserId()).data
+  const me = useProfileEditScreen().data
   const avatar = useMyAvatar()
   const initial = useMemo(
     () => ({ pseudonym: me?.pseudonym ?? '', bio: me?.bio ?? '', country: me?.country ?? null, bannerUrl: me?.bannerUrl ?? null }),
@@ -77,11 +88,13 @@ export function EditProfileScreen() {
   const [progress, setProgress] = useState<number | undefined>(undefined)
   const uploading = progress !== undefined
   const [saving, setSaving] = useState(false)
-  const userId = me?.userId ?? ''
-  const savePseudonym = useUpdatePseudonym(userId)
-  const saveBio = useUpdateBio(userId)
-  const saveCountry = useUpdateCountry(userId)
-  const saveBanner = useUpdateBanner(userId)
+  const savePseudonym = useUpdatePseudonym()
+  const saveBio = useUpdateBio()
+  const clearBio = useClearBio()
+  const saveCountry = useUpdateCountry()
+  const clearCountry = useClearCountry()
+  const saveBanner = useUpdateBanner()
+  const clearBanner = useClearBanner()
   const check = usePseudonymCheck(draft.pseudonym, me?.pseudonym)
   const changed = {
     pseudonym: draft.pseudonym.trim() !== initial.pseudonym,
@@ -134,13 +147,13 @@ export function EditProfileScreen() {
   const save = form.handleSubmit(async (values) => {
     setSaving(true)
     try {
-      // Une commande par champ changé (`update-pseudonym`, `update-bio`…), envoyées ensemble ; une chaîne vide efface
-      // un champ.
+      // Une action par champ changé, envoyées ensemble ; un champ vidé s'efface (`DELETE`).
       const commands: Promise<unknown>[] = []
-      if (changed.pseudonym) commands.push(savePseudonym.mutateAsync({ pseudonym: values.pseudonym }))
-      if (changed.bio) commands.push(saveBio.mutateAsync({ bio: values.bio }))
-      if (changed.country) commands.push(saveCountry.mutateAsync({ country: values.country ?? '' }))
-      if (changed.bannerUrl) commands.push(saveBanner.mutateAsync({ bannerUrl: values.bannerUrl ?? '' }))
+      if (changed.pseudonym) commands.push(savePseudonym.mutateAsync({ body: { pseudonym: values.pseudonym } }))
+      if (changed.bio) commands.push(values.bio ? saveBio.mutateAsync({ body: { bio: values.bio } }) : clearBio.mutateAsync(undefined))
+      if (changed.country) commands.push(values.country ? saveCountry.mutateAsync({ body: { country: values.country } }) : clearCountry.mutateAsync(undefined))
+      if (changed.bannerUrl)
+        commands.push(values.bannerUrl ? saveBanner.mutateAsync({ body: { bannerUrl: values.bannerUrl } }) : clearBanner.mutateAsync(undefined))
       await Promise.all(commands)
       toast.success(t('editProfile.saved'))
       router.back()

@@ -1,22 +1,13 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import {
-  MAX_REPORT_COMMENT,
-  questionReportSchema,
-  userReportSchema,
-  useReportQuestion,
-  useReportUser,
-  type QuestionReportReason,
-  type QuestionReport,
-  type UserReportReason,
-  type PlayerReport,
-} from '@joutio/client/authoring'
+import { playerReportSchema, useReportPlayer, type PlayerReportReason } from '@joutio/client/player'
+import { MAX_REPORT_COMMENT, questionReportSchema, useReportQuestion, type QuestionReportReason } from '@joutio/client/workshop'
 import { Controller, useForm } from 'react-hook-form'
 import { useEffect, useRef, useState } from 'react'
 import { View } from 'react-native'
 import { Button, Field, ListGroup, ListRow, MobileSheet, Text, toast, tokens } from '@/design-system'
 import { currentLanguage, t, useT } from '@/lib/i18n'
 
-const PLAYER_REASONS = (): { value: UserReportReason; label: string; sub: string }[] => [
+const PLAYER_REASONS = (): { value: PlayerReportReason; label: string; sub: string }[] => [
   { value: 'HARASSMENT', label: t('report.player.HARASSMENT'), sub: t('report.player.HARASSMENT.sub') },
   { value: 'HATE_SPEECH', label: t('report.player.HATE_SPEECH'), sub: t('report.player.HATE_SPEECH.sub') },
   { value: 'INAPPROPRIATE_CONTENT', label: t('report.player.INAPPROPRIATE_CONTENT'), sub: t('report.player.INAPPROPRIATE_CONTENT.sub') },
@@ -67,8 +58,8 @@ function useReset(open: boolean, reset: () => void) {
 }
 
 /**
- * Signaler un joueur depuis le résultat d'un duel ou sa fiche (`POST /api/profiles/{id}/reports`, motifs
- * `UserReportReason`, le duel en contexte). Après l'envoi : « Bloquer {pseudo} » ou « Fermer » (`resultat.md`
+ * Signaler un joueur depuis le résultat d'un duel ou sa fiche (`POST /api/players/{id}/reports`, motifs
+ * `PlayerReportReason`, le duel en contexte). Après l'envoi : « Bloquer {pseudo} » ou « Fermer » (`resultat.md`
  * § Signalements) ; seulement « Fermer » si le joueur est déjà bloqué.
  */
 export function ReportPlayerSheet({
@@ -91,7 +82,7 @@ export function ReportPlayerSheet({
   onBlock?: () => void
 }) {
   const t = useT()
-  const form = useForm({ resolver: zodResolver(userReportSchema), mode: 'onChange', defaultValues: { reasons: [] as UserReportReason[], comment: '' } })
+  const form = useForm({ resolver: zodResolver(playerReportSchema), mode: 'onChange', defaultValues: { reasons: [] as PlayerReportReason[], comment: '' } })
   // « Bloquer » : la confirmation (un `Modal`) s'ouvre une fois la feuille retirée, pas pendant sa fermeture.
   const blockAfterClose = useRef(false)
   const [sent, setSent] = useState(false)
@@ -99,13 +90,12 @@ export function ReportPlayerSheet({
     form.reset()
     setSent(false)
   })
-  const command = useReportUser()
+  const command = useReportPlayer()
   const report = {
     isPending: command.isPending,
-    mutate: ({ reasons, comment }: { reasons: UserReportReason[]; comment: string }) => {
-      const request: PlayerReport = { reasons, comment: comment || undefined, gameId: gameId || undefined }
+    mutate: ({ reasons, comment }: { reasons: PlayerReportReason[]; comment: string }) => {
       command.mutate(
-        { userId, report: request },
+        { path: { playerId: userId }, body: { reasons, comment: comment || null, gameId: gameId || null } },
         { onSuccess: () => setSent(true), onError: () => toast.error(t('report.error'), { description: t('home.errorText') }) },
       )
     },
@@ -224,14 +214,8 @@ export function ReportQuestionSheet({
   const report = {
     isPending: command.isPending,
     mutate: ({ question, reasons, comment }: { question: string; reasons: QuestionReportReason[]; comment: string }) => {
-      const request: QuestionReport = {
-        gameId,
-        reasons,
-        comment: comment || undefined,
-        language: currentLanguage(),
-      }
       command.mutate(
-        { questionId: question, report: request },
+        { path: { questionId: question }, body: { gameId, reasons, comment: comment || null, language: currentLanguage() } },
         {
           onSuccess: () => {
             setSent(true)

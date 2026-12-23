@@ -1,17 +1,14 @@
 import { tokens, type TierCode } from '@/design-system'
-import { formatNumber, MASTERY_TIERS, MASTERY_XP, tierLabel } from '@/features/topic/lib/format'
+import { formatNumber, tierLabel } from '@/features/topic/lib/format'
 import type { Language } from '@joutio/client/core/types'
-import type { MasteryTier, TitleView } from '@joutio/client/profile'
-import { titleLabel as topicTitleLabel } from '@joutio/client/topics'
+import { titleLabel as topicTitleLabel, type TopicItem } from '@joutio/client/topics'
 import { t } from '@/lib/i18n'
 
 export const RANKS = Object.keys(tokens.tier) as TierCode[]
 
-/** Palier de maîtrise atteint avec `xp`. */
-export const masteryOf = (xp: number): MasteryTier => MASTERY_TIERS.reduce<MasteryTier>((best, tier) => (xp >= MASTERY_XP[tier] ? tier : best), 'FER')
-
-/** Libellé d'un titre : titre saisi du sujet, sinon « Palier · Sujet » traduit (règle partagée avec le web). */
-export const titleLabel = (title: TitleView, language: Language) => topicTitleLabel(title.topic, title.tier, language)
+/** Libellé d'un titre du joueur (`TitleItem`, `EquippedTitleItem`) : « Palier · Sujet », le palier seul sans sujet. */
+export const titleLabel = (title: { tier: string; topic: TopicItem | null }, language: Language) =>
+  topicTitleLabel({ tier: title.tier, topicName: title.topic?.name }, language)
 
 /** Condition d'un rang : « Moins de 400 Elo », « Dès 600 Elo ». */
 export function rankRule(tier: TierCode) {

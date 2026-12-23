@@ -12,7 +12,7 @@ de plateforme ([`design/specs/platforms/README.md`](../../design/specs/platforms
 
 Expo SDK 58, React Native 0.88 (New Architecture), expo-router, Reanimated 4, Gesture Handler 3,
 TrueSheet, expo-image, Phosphor, Geist, Zustand, React Hook Form + Zod, expo-secure-store, expo-notifications,
-`@joutio/client` (pin exact, 0.7.0 : toutes les lectures, commandes et le temps réel ;
+`@joutio/client` (pin exact : écrans, actions et temps réel ;
 `@tanstack/react-query` n'y est qu'en dépendance pair). **Dev build** (`expo-dev-client`), jamais
 Expo Go, pas de cible web.
 
@@ -25,7 +25,7 @@ un nouveau dev build.
 
 ```
 src/
-  app/            routes expo-router (couche mince) : (auth), (onboarding), (app) [(tabs) + tâches ciblées], (dev), j|p|t/[id], join/[roomId]
+  app/            routes expo-router (couche mince) : (auth), (app) [(tabs) + tâches ciblées], (dev), j|p|t/[id], join/[roomId]
   design-system/  traduction native du lab (sans import de app/ ni dev/) : tokens.generated.*, theme/, primitives/,
                   mobile/ (Screen, MobileTopBar, JoTabBar, MobileSheet, ToastHost…), brand/, result/, duel/, vendor/ (Reacticx)
   features/<f>/   components/ hooks/ lib/ index.ts
@@ -39,11 +39,10 @@ modules/          modules Expo locaux (bottom-load)   patches/  patch-package (r
 - Tout s'importe depuis `@/design-system`.
 - Le layout racine pose `JoutioClientProvider` (`api`, `realtime`, `Date.now`, `createJoutioQueryClient()`) avec
   **un cache par session** (`JoutioRoot`, clé `userId` du store de session).
-- La navigation est protégée dans le layout racine : `Stack.Protected` bascule entre `(auth)`,
-  `(onboarding)` et `(app)` selon la session et `me.onboardingCompleted`. Aucun écran ne
-  redirige lui-même. `useMe` n'est appelé que sous session (`SignedInNavigation`, `JoinScreen`, `index` séparent leur
-  partie connectée).
-- L'étape « date de naissance » passe en premier si `MeView.birthDateRequired`.
+- La navigation est protégée dans le layout racine : `Stack.Protected` bascule entre `(auth)` et `(app)` selon la
+  session. Aucun écran ne redirige lui-même. Une connexion en attente rend `SignInActions` (date de naissance puis CGU,
+  demandées par identity avant tout jeton) ; connecté, le joueur arrive sur l'Accueil. `useSessionScreen` n'est lu
+  que sous session (`SignedInNavigation`).
 
 ## Règles
 
@@ -51,7 +50,7 @@ modules/          modules Expo locaux (bottom-load)   patches/  patch-package (r
   `@joutio/client/core/i18n`), appelés au moment de l'affichage (une liste de module devient une
   fonction).
   - Clés propres au mobile : `mobile.*` ; primitives : `ds.*`.
-  - Langue de l'appareil avant connexion, puis `MeView.language`. Nombres et dates :
+  - Langue de l'appareil avant connexion, puis celle de l'écran de session (`useSessionScreen().language`). Nombres et dates :
     `formatNumber`, `formatDate`.
   - Les tests node simulent `@/lib/i18n` (`tests/i18n-mock.cjs`).
 - **Design** : aucune valeur en dur (`useTheme()`, `tokens`). `mix()` et `alpha()` remplacent
@@ -126,38 +125,39 @@ modules/          modules Expo locaux (bottom-load)   patches/  patch-package (r
   - formulaires à plusieurs champs : `FieldToolbar` et `returnKeyType="next"` ;
   - le champ entier remonte au-dessus du clavier (`field-reveal`).
 - **Données** ([règle](../../docs/frontend/donnees-et-etat.md)) : l'app ne touche jamais au cache. Ni `useQueryClient`,
-  ni `useQuery`/`useMutation`, ni clé, ni service de lecture ou d'écriture local : uniquement les hooks de
-  `@joutio/client`, `userId` lu dans la session (`useSessionUserId`). ESLint interdit `@tanstack/react-query` hors
-  du layout racine (pont réseau `onlineManager` ← `useNetworkStore`).
-  - Toasts et navigation passent à `mutate(v, { onSuccess, onError })`, souvent dans un petit hook de feature qui
-    enveloppe la mutation de la lib (`use-authoring`, `use-topic`, `use-social`, `use-play`) ; une sortie d'écran
-    (annuler un salon, accepter un défi) se fait dès l'appel.
-  - Exceptions tenues ici : série relue une fois après un duel ; envoi d'images (`features/media`) ; rafale
-    `/api/clock` (`lib/realtime/server-clock`) ; connexion
-    identity (`useCommand`, hors BFF). La récompense du résultat, la fin de partie (parties en cours) et
-    la grâce d'un agrégat neuf sont tenues par la lib ; l'arène en retard appelle `resync()` de son flux.
-  - Les événements d'un autre joueur arrivent par les ressources du catalogue, rouvertes à la reconnexion. Les toasts
-    de notification lisent le flux personnel par `useSubscription` et `readPushedNotification` (`NotificationsRuntime`) ;
-    la pastille est `useUnreadCount(userId)`.
-  - Les écrans d'onglets restent montés : `useRefreshOnForeground` (`SignedInNavigation`) relit les lectures périmées
-    (`useRefreshStale` de la lib) au retour au premier plan, **jamais à un changement d'onglet** : relire à chaque
-    bascule relisait les pages de tous les onglets montés et les rendait tous de nouveau.
-  - `SignedInNavigation` monte `useLiveSession(userId)` : les listes du joueur (historique, abonnés, inbox, défis
-    reçus) sont relues quand ses ressources signalent un changement.
-- **Défis** : un défi est une salle `INVITED`. Onglet sur `useDefis` (Salons rangés par `origin`), chaque ligne
-  composant l'adversaire (`useProfile(opponentIdOf(room, me))`) et le sujet (`useTopic`) ; pastille `useDefisBadge` ; Accepter = `useAcceptInvitation` puis la salle (même `roomId`) ; Refuser, Tout refuser, Annuler =
-  `useDeclineInvitations`, `useCancelRooms` ; Relancer = `useRemindRoom`. Revanche : `useRematchRequest`
-  (`useCreateChallenge` + `useRoom`, échéance du serveur) ; reçue : `IncomingRematch` (`useIncomingRematch`).
-- **Salon** : canal de présence `RoomPresenceChannel` (clé `attempt`) ; refus d'entrée `useJoinRefusal` ; relance de
-  l'absent sur `reminderState(room, …)` et `useRemindRoom`. La bande « Partie en cours » lit `useActiveGames` ;
-  `ActiveGamesWatch` monte le flux de chaque partie en cours pour qu'une partie finie hors de son écran en sorte.
-- **Lien partagé** : `pendingJoin` garde `/join/{roomId}` pendant la connexion et l'onboarding, vidé à l'usage ou quand
-  le salon a disparu ; le premier thème ne crée pas son salon tant qu'un lien attend.
+  ni `useQuery`/`useMutation`, ni clé, ni service de lecture ou d'écriture local : uniquement les hooks d'écran et
+  d'action de `@joutio/client`, `userId` lu dans la session (`useSessionUserId`). ESLint interdit `@tanstack/react-query`
+  hors du layout racine (pont réseau `onlineManager` ← `useNetworkStore`) et de `lib/visibility` (pont de premier plan
+  `focusManager`, visibilité des écrans).
+  - Un hook par écran (`useHomeScreen`, `useWorkshopTopicScreen`…), relu à l'ouverture, au retour au premier plan et
+    sur un signal du fil tant qu'il est visible : `SignedInNavigation` monte `useFeed()`. Les écrans d'onglets restent
+    montés : seul l'onglet affiché se relit sur un signal, jamais à un changement d'onglet.
+  - Aucune action optimiste : le bouton attend la réponse. Toasts et navigation passent à `mutate(v, { onSuccess,
+    onError })`, souvent dans un petit hook de feature (`use-play`, `use-social`, `use-topic`). L'atelier enveloppe
+    ses commandes dans `useWorkshopCommand` (une ou plusieurs actions, feuille Premium sur un refus de plafond). Une
+    sortie d'écran (supprimer, annuler un salon, accepter un défi) se fait dès l'appel.
+  - Exceptions tenues ici : envoi d'images (`features/media`) ; rafale `/api/clock` (`lib/realtime/server-clock`) ;
+    inscription push (`features/notifications/lib/expo-push`, par `request` de la lib, hors React) ; connexion
+    identity (`useCommand` de la lib, hors BFF).
+  - La coque (`useShellScreen`) porte la pastille des notifications, celle des défis reçus, la revanche reçue et les
+    parties en cours. Les toasts de notification lisent `/user/queue/notifications` (`useNotificationToasts`,
+    `NotificationsRuntime`).
+- **Défis** : écran `useChallengesScreen` (onglets Reçus, Envoyés, Salons ; compteurs de l'écran). Accepter =
+  `useAcceptChallenge` puis le salon que la saga crée (`useAcceptedChallengeStore.follow`) ; Refuser, Annuler, Relancer
+  = `useDeclineChallenge`, `useCancelChallenge`, `useRemindChallenge` ; Tout refuser attend chaque refus. Revanche :
+  `useRematchRequest` (`useIssueChallenge`, puis `useSentChallenge` et `useAcceptedChallenge`, échéance du serveur) ;
+  reçue : `IncomingRematch` (`incomingRematch` de la coque).
+- **Salon** : `useRoomScreen(roomId)` (écran, puis canal du salon dont l'abonnement vaut présence) ; refus d'entrée
+  `useRoomRefusal`, « Réessayer » remonte le salon (clé `attempt`) pour rouvrir son canal ; relance de l'absent sur
+  `reminderState(room, …)` et `useRemindRoom` ; la route ne reçoit que `roomId` (et `fromPush`). La bande « Partie en
+  cours » lit `activeGames` de la coque ; une partie finie en sort sur le signal `GAMES`.
+- **Lien partagé** : `pendingJoin` garde `/join/{roomId}` pendant la connexion, vidé à l'usage ou quand le salon a
+  disparu.
 - **Temps réel** : STOMP unique (`lib/ws.ts`), coupé de force en arrière-plan. Pour le reste :
   [architecture](../../docs/frontend/architecture.md#temps-réel).
-- **Avatars** : DiceBear, avec les options **du joueur affiché** (`userAvatar(user)`,
-  `usePlayerAvatar(userId)`, `useMyAvatar()`). Badge Premium après chaque pseudonyme
-  (`PlayerName`).
+- **Avatars** : DiceBear, avec l'avatar **du joueur affiché**, servi par l'écran dans sa `PlayerCard`
+  (`playerAvatar(player)`) ; le mien vient de la session (`useMyAvatar()`). Badge Premium après chaque pseudonyme
+  (`PlayerName`, `player.premium`).
 - Réglages de l'appareil (vibrations, sons, détails du duel) : `useDeviceSettings`. Une seule
   feuille Premium : `usePremiumSheet().show()`.
 - Le catalogue des composants est accessible depuis Réglages › Dev, pour un **admin** connecté

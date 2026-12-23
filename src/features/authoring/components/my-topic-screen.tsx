@@ -1,15 +1,22 @@
 import {
-  descriptionsDraft,
-  topicDescription,
-  questionStatus,
-  workshopRole,
+  changedTitleLanguages,
   customizedTierCount,
-  MIN_QUESTIONS,
-  playableCount,
-  TITLE_LANGUAGES,
-  type TitleLanguage,
-} from '@joutio/client/authoring'
-import { MASTERY_TIERS } from '@joutio/client/topics'
+  tierTitlesOf,
+  useClearTopicBanner,
+  useClearTopicDescription,
+  useClearTopicPictogram,
+  useDeleteTopic,
+  usePublishTopic,
+  useUnpublishTopic,
+  useUpdateTopicBanner,
+  useUpdateTopicCategory,
+  useUpdateTopicDescription,
+  useUpdateTopicName,
+  useUpdateTopicPictogram,
+  useUpdateTopicTitles,
+  useWorkshopTopicScreen,
+  type Localized,
+} from '@joutio/client/workshop'
 import { useLocalSearchParams } from 'expo-router'
 import { router } from '@/shared/navigation/router'
 import { useState } from 'react'
@@ -46,29 +53,12 @@ import {
   toast,
 } from '@/design-system'
 import { pickImage, uploadImage } from '@/features/media/media-service'
-import { topicName } from '@/shared/utils/topic-name'
 import { TopicTitlesSheet } from './topic-titles-sheet'
-
-import {
-  useDeleteTopic,
-  useDraftTopic,
-  useTeam,
-  useCreationLimits,
-  useFrozen,
-  useMyTopic,
-  usePublishTopic,
-  useTopicQuestions,
-  useUpdateTopicCategory,
-  useUpdateTopicDescription,
-  useUpdateTopicImage,
-  useUpdateTopicPictogram,
-  useUpdateTopicTitles,
-  useUpdateTopicName,
-} from '../hooks/use-authoring'
+import { useCreationQuota, useWorkshopCommand } from '../hooks/use-authoring'
 import { FrozenNotice } from './frozen-notice'
 import { DescriptionSheet, LocalizedFieldSheet, UniverseSheet, universeLabel } from './topic-sheets'
 import { useRefreshActive } from '@/shared/hooks/use-refresh-active'
-import { useT } from '@/lib/i18n'
+import { useLanguage, useT } from '@/lib/i18n'
 
 /** Vignette d'un sujet : paysage, comme `TopicCard`. */
 const THUMBNAIL_ASPECT: [number, number] = [16, 9]
@@ -84,65 +74,84 @@ export interface MyTopicRouteParams {
 }
 
 /**
- * Mon sujet (`creation.md` § 1) : page commune au brouillon et au publié, en `ParallaxScreen` comme la Fiche sujet.
- * Section Sujet (nom, univers, vignette, chacun en feuille), section Contenu (questions, équipe, modération). Le
- * brouillon a l'avancement « n / 7 » puis « Publier » à 7 questions approuvées.
+ * Mon sujet (`creation.md` § 1, `WorkshopTopicScreen`) : page commune au brouillon et au publié, en `ParallaxScreen`
+ * comme la Fiche sujet. Section Sujet (nom, description, univers, vignette, pictogramme, titres, chacun en feuille),
+ * section Contenu (questions, équipe, modération). Le brouillon a l'avancement « n / 7 » puis « Publier ». Chaque
+ * bouton suit les `actions` que theme accorde au lecteur.
  */
 export function MyTopicScreen() {
   const t = useT()
+  const language = useLanguage()
   const base = '/workshop/[id]' as const
   const params = useLocalSearchParams<MyTopicRouteParams>()
   const topicId = params.id
-  const workshop = useMyTopic(topicId)
-  const { topic, permissions, titles, closedReason, isError, refetch } = workshop
-  const draftTopic = useDraftTopic(topicId)
-  const deleteTopic = useDeleteTopic(topicId)
-  const role = workshopRole(permissions)
-  const manager = permissions?.canManage === true
-  const team = useTeam(topicId)
-  const questions = useTopicQuestions(topicId)
-  const pageRefresh = useRefreshActive(workshop, team, questions)
-  const { premium, limits, askPremium } = useCreationLimits()
-  const { frozen, published, locks } = useFrozen()
-  const names = useUpdateTopicName(topicId)
-  const category = useUpdateTopicCategory(topicId)
-  const description = useUpdateTopicDescription(topicId)
-  const image = useUpdateTopicImage(topicId)
-  const pictogram = useUpdateTopicPictogram(topicId)
-  const updateTitles = useUpdateTopicTitles(topicId)
-  const publish = usePublishTopic(topicId)
+  const screen = useWorkshopTopicScreen(topicId)
+  const data = screen.data
+  const pageRefresh = useRefreshActive(screen)
+  const quota = useCreationQuota()
+  const updateName = useUpdateTopicName()
+  const updateDescription = useUpdateTopicDescription()
+  const clearDescription = useClearTopicDescription()
+  const updateCategory = useUpdateTopicCategory()
+  const updateBanner = useUpdateTopicBanner()
+  const clearBanner = useClearTopicBanner()
+  const updatePictogram = useUpdateTopicPictogram()
+  const clearPictogram = useClearTopicPictogram()
+  const updateTitles = useUpdateTopicTitles()
+  const publishTopic = usePublishTopic()
+  const unpublishTopic = useUnpublishTopic()
+  const deleteTopic = useDeleteTopic()
+  const rename = useWorkshopCommand({ error: 'workshop.nameError' })
+  const describe = useWorkshopCommand({ success: 'mobile.authoring.toast.descriptionSaved', error: 'mobile.authoring.toast.descriptionFailed' })
+  const categorize = useWorkshopCommand({ error: 'workshop.categoryError' })
+  const banner = useWorkshopCommand({ error: 'workshop.imageError' })
+  const pictogram = useWorkshopCommand({ error: 'workshop.pictogramError' })
+  const titlesCommand = useWorkshopCommand({ success: 'workshop.titlesSaved', error: 'workshop.titlesError' })
+  const publish = useWorkshopCommand({ success: 'workshop.published', error: 'workshop.publishError', description: 'workshop.publishErrorText' })
+  const unpublish = useWorkshopCommand({ error: 'workshop.draftError' })
+  const remove = useWorkshopCommand({ success: 'workshop.deleted', error: 'workshop.deleteError' })
   const [sheet, setSheet] = useState<TopicSheet>()
   // Avancement de l'envoi d'image (0 à 100) ; `undefined` hors envoi.
   const [progress, setProgress] = useState<number | undefined>(undefined)
   const uploading = progress !== undefined
   const close = () => setSheet(undefined)
+  const path = { topicId }
 
-  const name = topic ? topicName(topic.names) : (params.name ?? '')
-  const englishName = topic?.names.en ?? ''
-  const code: CategoryCode = toCategoryCode(topic?.category ?? params.category)
-  const imageUrl = topic ? (topic.imageUrl ?? undefined) : params.image || undefined
-  const pictogramUrl = topic?.pictogramUrl ?? undefined
-  const draft = (topic?.status ?? 'DRAFT') === 'DRAFT'
-  const list = questions.data ?? []
-  // Questions jouables (approuvées dans une même langue) : c'est ce que la publication exige.
-  const approved = questions.data ? playableCount(list) : (topic?.questionsCount ?? 0)
-  const pending = list.filter((question) => questionStatus(question) === 'pending').length
-  const reported = list.filter((question) => question.openReportCount > 0).length
-  const ready = approved >= MIN_QUESTIONS
-  const locked = locks(topic, role)
+  const names: Localized = { fr: data?.names.fr ?? params.name ?? '', en: data?.names.en ?? '' }
+  const name = (data?.names[language] || names.fr) ?? ''
+  const descriptions: Localized = { fr: data?.descriptions.fr ?? '', en: data?.descriptions.en ?? '' }
+  const description = data?.descriptions[language] || descriptions.fr
+  const code: CategoryCode = toCategoryCode(data?.category ?? params.category)
+  const imageUrl = data ? (data.bannerUrl ?? undefined) : params.image || undefined
+  const pictogramUrl = data?.pictogramUrl ?? undefined
+  const draft = (data?.status ?? 'DRAFT') === 'DRAFT'
+  const can = (action: NonNullable<typeof data>['actions'][number]) => data?.actions.includes(action) === true
+  const manager = data?.role === 'CREATOR' || data?.role === 'ADMIN'
+  // Gel (`creation.md` § 3) : les lignes du sujet restent visibles mais ne s'ouvrent plus.
+  const editable = can('EDIT')
+  const playable = data?.playable ?? { count: 0, minimum: 0 }
+  const ready = data !== undefined && playable.count >= playable.minimum
+
+  const uploadThen = async (asset: Parameters<typeof uploadImage>[0], onUploaded: (url: string) => void, failure: () => void) => {
+    setProgress(0)
+    try {
+      const media = await uploadImage(asset, setProgress)
+      onUploaded(media.url)
+    } catch {
+      failure()
+    } finally {
+      setProgress(undefined)
+    }
+  }
 
   const pickThumbnail = async () => {
     const asset = await pickImage(THUMBNAIL_ASPECT)
     if (!asset) return
-    setProgress(0)
-    try {
-      const media = await uploadImage(asset, setProgress)
-      image.mutate(media.url, { onSuccess: close })
-    } catch {
-      toast.error(t('mobile.authoring.thumbnailUploadFailed'), { description: t('mobile.authoring.imageFormat') })
-    } finally {
-      setProgress(undefined)
-    }
+    await uploadThen(
+      asset,
+      (url) => banner.run(() => updateBanner.mutateAsync({ path, body: { url } }), close),
+      () => toast.error(t('mobile.authoring.thumbnailUploadFailed'), { description: t('mobile.authoring.imageFormat') }),
+    )
   }
 
   // Pictogramme : PNG carré seulement (transparence conservée) ; les SVG sont réservés au seed.
@@ -153,27 +162,18 @@ export function MyTopicScreen() {
       toast.error(t('mobile.authoring.pictogramPng'), { description: t('mobile.authoring.pictogramSquare') })
       return
     }
-    setProgress(0)
-    try {
-      const media = await uploadImage(asset, setProgress)
-      pictogram.mutate(media.url, { onSuccess: close })
-    } catch {
-      toast.error(t('mobile.authoring.pictogramUploadFailed'), { description: t('mobile.authoring.pictogramFormat') })
-    } finally {
-      setProgress(undefined)
-    }
+    await uploadThen(
+      asset,
+      (url) => pictogram.run(() => updatePictogram.mutateAsync({ path, body: { url } }), close),
+      () => toast.error(t('mobile.authoring.pictogramUploadFailed'), { description: t('mobile.authoring.pictogramFormat') }),
+    )
   }
 
-  const onPublish = () => {
-    if (role === 'creator' && !premium && published >= limits.publishedTopics) return askPremium(frozen ? 'frozen' : 'topics')
-    publish.mutate()
-  }
-
-  if (isError)
+  if (screen.isError)
     return (
       <Screen header={<MobileTopBar variant="inline" title={t('pending.topic')} back={t('topic.back')} onBack={() => router.back()} />}>
         <Text>{t('mobile.authoring.topicUnavailableText')}</Text>
-        <Button onPress={() => void refetch()}>{t('callback.retry')}</Button>
+        <Button onPress={() => void screen.refetch()}>{t('callback.retry')}</Button>
       </Screen>
     )
   return (
@@ -188,7 +188,7 @@ export function MyTopicScreen() {
         intro={
           <View style={{ flexDirection: 'row', gap: tokens.space[2] }}>
             <Pill tone={draft ? 'neutral' : 'correct'}>{draft ? t('workshop.draft') : t('workshop.publishedStatus')}</Pill>
-            {permissions && role !== 'creator' && <Pill tone="neutral">{role === 'admin' ? t('workshop.roleAdmin') : t('workshop.roleWriter')}</Pill>}
+            {data?.role && data.role !== 'CREATOR' && <Pill tone="neutral">{data.role === 'ADMIN' ? t('workshop.roleAdmin') : t('workshop.roleWriter')}</Pill>}
           </View>
         }
         // Zone d'actions du sujet, selon le rôle : publier ou supprimer le brouillon, repasser le publié en brouillon.
@@ -198,35 +198,37 @@ export function MyTopicScreen() {
             <View style={{ gap: tokens.space[1] }}>
               {/* Tant que le minimum manque, l'avancement remplace un bouton Publier inactif (2026-11-12). */}
               {ready ? (
-                <Button full size="L" loading={publish.isPending} onPress={onPublish}>
+                <Button full size="L" loading={publish.pending} onPress={() => publish.run(() => publishTopic.mutateAsync({ path }))}>
                   {t('workshop.publish')}
                 </Button>
               ) : (
                 <ProgressBar
                   style={{ paddingVertical: tokens.space[2] }}
-                  label={t('workshop.minimum', { count: approved, min: MIN_QUESTIONS })}
-                  value={Math.min(100, (approved * 100) / MIN_QUESTIONS)}
+                  label={t('workshop.minimum', { count: playable.count, min: playable.minimum })}
+                  value={playable.minimum > 0 ? Math.min(100, (playable.count * 100) / playable.minimum) : 0}
                 />
               )}
-              {role === 'creator' && (
+              {can('DELETE') && (
                 <Button
                   full
                   variant="plain"
                   tone="destructive"
                   icon={TrashIcon}
-                  loading={deleteTopic.isPending}
+                  loading={remove.pending}
                   onPress={() =>
                     showDialog({
                       title: t('workshop.deleteTitle', { name }),
-                      message: list.length > 1 ? t('workshop.deleteTextMany', { count: list.length }) : t('workshop.deleteTextOne'),
+                      message:
+                        (data?.questions.count ?? 0) > 1 ? t('workshop.deleteTextMany', { count: data?.questions.count ?? 0 }) : t('workshop.deleteTextOne'),
                       tone: 'danger',
                       icon: TrashIcon,
                       actions: [
                         {
                           label: t('workshop.delete'),
                           tone: 'destructive',
+                          // Sortie d'écran dès l'appel : le sujet disparaît de Mes sujets à son signal.
                           onPress: () => {
-                            deleteTopic.mutate()
+                            remove.run(() => deleteTopic.mutateAsync({ path }))
                             router.back()
                           },
                         },
@@ -239,12 +241,12 @@ export function MyTopicScreen() {
                 </Button>
               )}
             </View>
-          ) : (
+          ) : !can('UNPUBLISH') ? undefined : (
             <Button
               full
               size="L"
               icon={FileDashedIcon}
-              loading={draftTopic.isPending}
+              loading={unpublish.pending}
               variant="gray"
               tone="neutral"
               onPress={() =>
@@ -253,7 +255,7 @@ export function MyTopicScreen() {
                   message: t('workshop.unpublishText'),
                   icon: FileDashedIcon,
                   actions: [
-                    { label: t('workshop.unpublish'), onPress: () => draftTopic.mutate() },
+                    { label: t('workshop.unpublish'), onPress: () => unpublish.run(() => unpublishTopic.mutateAsync({ path })) },
                     { label: t('topic.cancel'), variant: 'plain' },
                   ],
                 })
@@ -265,10 +267,8 @@ export function MyTopicScreen() {
         }
       >
         <View style={{ gap: tokens.space[6], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[2], paddingBottom: tokens.space[7] }}>
-          {locked && <FrozenNotice published={published} limit={limits.publishedTopics} />}
-          {closedReason !== null && (
-            <Notice tone="error" title={t('workshop.closedTitle')} message={t('workshop.closedText', { reason: closedReason || '—' })} />
-          )}
+          {data?.frozen && quota && <FrozenNotice quota={quota} />}
+          {data?.closed && <Notice tone="error" title={t('workshop.closedTitle')} message={t('workshop.closedText', { reason: data.closedReason || '—' })} />}
           {/* Nom, univers et vignette : réservés à ceux qui gèrent le sujet. */}
           {manager && (
             <View style={{ gap: tokens.space[3] }}>
@@ -277,53 +277,53 @@ export function MyTopicScreen() {
                 <ListRow
                   icon={PencilSimpleIcon}
                   label={t('workshop.name')}
-                  control={locked ? 'none' : 'chevron'}
-                  disabled={locked}
+                  control={editable ? 'chevron' : 'none'}
+                  disabled={!editable}
                   value={name}
-                  sub={englishName ? t('mobile.authoring.englishName', { name: englishName }) : t('workshop.englishOptional')}
-                  onPress={permissions?.canManage && !locked ? () => setSheet('name') : undefined}
+                  sub={names.en ? t('mobile.authoring.englishName', { name: names.en }) : t('workshop.englishOptional')}
+                  onPress={editable ? () => setSheet('name') : undefined}
                 />
                 <ListRow
                   icon={TextAlignLeftIcon}
                   label={t('workshop.description')}
-                  control={locked ? 'none' : 'chevron'}
-                  disabled={locked}
-                  value={topic && topicDescription(topic) ? t('settings.bannerEdit') : t('settings.bannerAdd')}
-                  sub={(topic && topicDescription(topic)) ?? t('mobile.authoring.descriptionSubShort')}
-                  onPress={permissions?.canManage && !locked ? () => setSheet('description') : undefined}
+                  control={editable ? 'chevron' : 'none'}
+                  disabled={!editable}
+                  value={description ? t('settings.bannerEdit') : t('settings.bannerAdd')}
+                  sub={description || t('mobile.authoring.descriptionSubShort')}
+                  onPress={editable ? () => setSheet('description') : undefined}
                 />
                 <ListRow
                   icon={SquaresFourIcon}
                   label={t('topics.universes')}
-                  control={locked ? 'none' : 'chevron'}
-                  disabled={locked}
+                  control={editable ? 'chevron' : 'none'}
+                  disabled={!editable}
                   value={universeLabel(code)}
-                  onPress={permissions?.canManage && !locked ? () => setSheet('universe') : undefined}
+                  onPress={editable ? () => setSheet('universe') : undefined}
                 />
                 <ListRow
                   icon={ImageIcon}
                   label={t('workshop.thumbnail')}
-                  control={locked ? 'none' : 'chevron'}
-                  disabled={locked}
+                  control={editable ? 'chevron' : 'none'}
+                  disabled={!editable}
                   value={imageUrl ? t('settings.bannerEdit') : t('settings.bannerAdd')}
-                  onPress={permissions?.canManage && !locked ? () => setSheet('image') : undefined}
+                  onPress={editable ? () => setSheet('image') : undefined}
                 />
                 <ListRow
                   icon={StickerIcon}
                   label={t('workshop.pictogram')}
-                  control={locked ? 'none' : 'chevron'}
-                  disabled={locked}
+                  control={editable ? 'chevron' : 'none'}
+                  disabled={!editable}
                   value={pictogramUrl ? t('settings.bannerEdit') : t('settings.bannerAdd')}
-                  onPress={permissions?.canManage && !locked ? () => setSheet('pictogram') : undefined}
+                  onPress={editable ? () => setSheet('pictogram') : undefined}
                 />
                 <ListRow
                   icon={CrownSimpleIcon}
                   label={t('workshop.titles')}
-                  control={locked ? 'none' : 'chevron'}
-                  disabled={locked}
-                  value={t('mobile.authoring.counter', { count: customizedTierCount(titles), max: MASTERY_TIERS.length })}
+                  control={editable ? 'chevron' : 'none'}
+                  disabled={!editable}
+                  value={t('mobile.authoring.counter', { count: data ? customizedTierCount(data.titles) : 0, max: data?.tiers.length ?? 0 })}
                   sub={t('workshop.titlesSub')}
-                  onPress={permissions?.canManage && !locked ? () => setSheet('titles') : undefined}
+                  onPress={editable ? () => setSheet('titles') : undefined}
                   last
                 />
               </ListGroup>
@@ -336,7 +336,7 @@ export function MyTopicScreen() {
                 icon={ListChecksIcon}
                 label={t('topic.questions')}
                 control="chevron"
-                value={draft ? t('mobile.authoring.counter', { count: approved, max: MIN_QUESTIONS }) : String(list.length || approved)}
+                value={draft ? t('mobile.authoring.counter', { count: playable.count, max: playable.minimum }) : String(data?.questions.count ?? 0)}
                 onPress={() => router.push({ pathname: `${base}/questions`, params: { id: topicId, name } })}
                 last={!manager}
               />
@@ -346,7 +346,7 @@ export function MyTopicScreen() {
                   icon={UsersThreeIcon}
                   label={t('workshop.team')}
                   control="chevron"
-                  value={String(team.data?.length ?? 1)}
+                  value={String(data?.members.length ?? 1)}
                   onPress={() => router.push({ pathname: `${base}/team`, params: { id: topicId, name } })}
                 />
               )}
@@ -355,7 +355,7 @@ export function MyTopicScreen() {
                   icon={ShieldCheckIcon}
                   label={t('workshop.moderation')}
                   control="chevron"
-                  badge={pending + reported}
+                  badge={data?.moderationTodo ?? 0}
                   onPress={() => router.push({ pathname: `${base}/moderation`, params: { id: topicId, name } })}
                   last
                 />
@@ -369,45 +369,53 @@ export function MyTopicScreen() {
         open={sheet === 'name'}
         title={t('workshop.name')}
         label={t('workshop.name')}
-        initial={{ fr: name, en: englishName }}
+        initial={names}
         placeholder={{ fr: t('workshop.namePlaceholder'), en: 'For example, Loire Valley castles' }}
-        busy={names.isPending}
+        busy={rename.pending}
         onClose={close}
-        onSave={({ fr, en }) => {
-          const changes: { language: TitleLanguage; name: string }[] = []
-          if (fr !== name) changes.push({ language: 'fr', name: fr })
-          if (en && en !== englishName) changes.push({ language: 'en', name: en })
-          if (changes.length === 0) return close()
-          // Une commande par langue modifiée ; la feuille se ferme quand la dernière est acceptée.
-          changes.forEach((change, index) => names.mutate(change, index === changes.length - 1 ? { onSuccess: close } : undefined))
+        onSave={(next) => {
+          // Une action par langue modifiée (l'anglais vide reste tel quel) ; la feuille se ferme quand toutes sont acceptées.
+          const changed = (['fr', 'en'] as const).filter((code) => next[code] !== '' && next[code] !== names[code])
+          if (changed.length === 0) return close()
+          rename.run(() => Promise.all(changed.map((code) => updateName.mutateAsync({ path: { topicId, language: code }, body: { name: next[code] } }))), close)
         }}
       />
       <DescriptionSheet
         open={sheet === 'description'}
-        initial={topic ? descriptionsDraft(topic) : { fr: '', en: '' }}
-        busy={description.isPending}
+        initial={descriptions}
+        busy={describe.pending}
         onClose={close}
         onSave={(changes) => {
           if (changes.length === 0) return close()
-          // Une commande par langue modifiée ; la feuille se ferme quand la dernière est acceptée.
-          changes.forEach((change, index) => description.mutate(change, index === changes.length - 1 ? { onSuccess: close } : undefined))
+          // Une action par langue modifiée (vide : la description de la langue est effacée).
+          describe.run(
+            () =>
+              Promise.all(
+                changes.map(({ language: code, description: text }) =>
+                  text === null
+                    ? clearDescription.mutateAsync({ path: { topicId, language: code } })
+                    : updateDescription.mutateAsync({ path: { topicId, language: code }, body: { description: text } }),
+                ),
+              ),
+            close,
+          )
         }}
       />
       <UniverseSheet
         open={sheet === 'universe'}
         value={code}
         onClose={close}
-        busy={category.isPending}
-        onChange={(next) => (next !== code ? category.mutate(next) : undefined)}
+        busy={categorize.pending}
+        onChange={(next) => (next !== code ? categorize.run(() => updateCategory.mutateAsync({ path, body: { category: next } })) : undefined)}
       />
       <MobileSheet open={sheet === 'image'} onClose={close} title={t('workshop.thumbnail')} subtitle={t('workshop.optional')}>
         <ImagePicker
           image={imageUrl}
           hint={uploading ? t('media.uploadingPercent', { percent: progress }) : t('settings.bannerHint')}
           progress={progress}
-          busy={image.isPending}
+          busy={banner.pending}
           onPick={() => void pickThumbnail()}
-          onRemove={() => image.mutate(null, { onSuccess: close })}
+          onRemove={() => banner.run(() => clearBanner.mutateAsync({ path }), close)}
         />
       </MobileSheet>
       <MobileSheet open={sheet === 'pictogram'} onClose={close} title={t('workshop.pictogram')} subtitle={t('workshop.pictogramSub')}>
@@ -415,27 +423,34 @@ export function MyTopicScreen() {
           image={pictogramUrl}
           hint={uploading ? t('media.uploadingPercent', { percent: progress }) : t('workshop.pictogramHint')}
           progress={progress}
-          busy={pictogram.isPending}
+          busy={pictogram.pending}
           onPick={() => void pickPictogram()}
-          onRemove={() => pictogram.mutate(null, { onSuccess: close })}
+          onRemove={() => pictogram.run(() => clearPictogram.mutateAsync({ path }), close)}
         />
       </MobileSheet>
-      <TopicTitlesSheet
-        open={sheet === 'titles'}
-        topicName={name}
-        titles={titles}
-        busy={updateTitles.isPending}
-        onClose={close}
-        onSave={(next) => {
-          // Une commande par langue modifiée (vide : les titres de la langue sont retirés) ; la feuille se ferme quand la
-          // dernière est acceptée.
-          const changes = TITLE_LANGUAGES.filter((language) => JSON.stringify(next?.[language] ?? {}) !== JSON.stringify(titles?.[language] ?? {})).map(
-            (language) => ({ language, titles: next?.[language] ?? {} }),
-          )
-          if (changes.length === 0) return close()
-          changes.forEach((change, index) => updateTitles.mutate(change, index === changes.length - 1 ? { onSuccess: close } : undefined))
-        }}
-      />
+      {data && (
+        <TopicTitlesSheet
+          open={sheet === 'titles'}
+          topicName={name}
+          titles={data.titles}
+          tiers={data.tiers}
+          busy={titlesCommand.pending}
+          onClose={close}
+          onSave={(next) =>
+            // Une action par langue modifiée (vide : les titres de la langue sont retirés) ; la feuille se ferme quand
+            // toutes sont acceptées.
+            titlesCommand.run(
+              () =>
+                Promise.all(
+                  changedTitleLanguages(data.titles, next).map((code) =>
+                    updateTitles.mutateAsync({ path: { topicId, language: code }, body: { titles: tierTitlesOf(next, code) } }),
+                  ),
+                ),
+              close,
+            )
+          }
+        />
+      )}
     </View>
   )
 }

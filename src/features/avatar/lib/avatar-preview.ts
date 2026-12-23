@@ -1,45 +1,35 @@
+import { useSessionScreen } from '@joutio/client/account'
+import type { AvatarStyle, PlayerAvatar } from '@joutio/client/player'
 import { useCallback } from 'react'
-import { useMe } from '@joutio/client/me'
-import { defaultOptionsFor } from '@/shared/avatar/styles'
-import { avatarSvg, parseAvatarConfig, type AvatarConfig } from '@/shared/utils/avatar'
-import type { AvatarStyleId } from './avatar-styles'
-import { useSessionUserId } from '@/features/auth'
+import { defaultOptionsFor, type AvatarStyleId } from '@/shared/avatar/styles'
+import { playerAvatar } from '@/shared/utils/avatar'
 
-/** Réglages par défaut d'un Micah neuf (lab, `DEFAULT_AVATAR`). */
-export const DEFAULT_MICAH: AvatarConfig = {
-  style: 'micah',
-  hair: 'fonze',
-  hairColor: '#18181b',
-  eyes: 'eyes',
-  mouth: 'laughing',
-  glasses: 'none',
-  backgroundColor: '#dbeafe',
-}
+/** L'avatar nu : les initiales, sans aucun réglage (2026-11-12). */
+export const BASE_AVATAR: PlayerAvatar = { style: 'BASE', traits: {} }
 
 /**
- * Options d'un style à partir d'une configuration. Le style courant garde ses options telles quelles (le tirage
- * DiceBear dépend des options passées) ; un autre style reprend seulement le fond, Micah ses réglages de référence.
+ * L'avatar dans un autre style. Le style courant garde ses attributs tels quels (le tirage DiceBear en dépend) ; un
+ * autre style part de ses réglages de référence (`defaults` du web), le fond conservé.
  */
-export function withStyle(config: AvatarConfig | null, style: AvatarStyleId): AvatarConfig {
-  const current = config?.style ?? (config ? 'micah' : 'base')
-  if (config && current === style) return config
-  const background = config?.backgroundColor ? { backgroundColor: config.backgroundColor } : {}
-  // L'avatar de base est celui du Profil : les initiales, sans aucun réglage (2026-11-12).
-  if (style === 'base') return { style: 'base' }
-  // Un autre style part de ses réglages de référence (`defaults` du web), fond conservé.
-  return { ...defaultOptionsFor(style), ...background }
+export function withStyle(avatar: PlayerAvatar | null, style: AvatarStyle): PlayerAvatar {
+  const current = avatar ?? BASE_AVATAR
+  if (current.style === style) return current
+  if (style === 'BASE') return BASE_AVATAR
+  const { style: _style, ...defaults } = defaultOptionsFor(style.toLowerCase() as AvatarStyleId)
+  const traits = Object.fromEntries(Object.entries(defaults).filter((entry): entry is [string, string] => entry[1] !== undefined))
+  const background = current.traits.backgroundColor
+  return { style, traits: background ? { ...traits, backgroundColor: background } : traits }
 }
 
-/** SVG de l'avatar du joueur connecté. */
+/** SVG de l'avatar du joueur connecté (`SessionScreen.player`) ; `undefined` : initiales. */
 export function useMyAvatar(): string | undefined {
-  const me = useMe(useSessionUserId()).data
-  return me ? (avatarSvg(me.avatarOptions, me.userId) ?? undefined) : undefined
+  return playerAvatar(useSessionScreen().data?.player)
 }
 
-/** Aperçu de chaque style avec les réglages actuels du joueur (cartes de récompense). */
-export function useAvatarPreview(config?: AvatarConfig | null) {
-  const me = useMe(useSessionUserId()).data
-  const base = config === undefined ? parseAvatarConfig(me?.avatarOptions) : config
-  const seed = me?.userId ?? 'joutio'
-  return useCallback((style: AvatarStyleId) => avatarSvg(JSON.stringify(withStyle(base, style)), seed) ?? undefined, [base, seed])
+/** Aperçu de chaque style à partir d'un avatar (par défaut celui du joueur connecté), pour les cartes de récompense. */
+export function useAvatarPreview(avatar?: PlayerAvatar | null) {
+  const player = useSessionScreen().data?.player
+  const base = avatar === undefined ? (player?.avatar ?? null) : avatar
+  const seed = player?.playerId ?? 'joutio'
+  return useCallback((style: AvatarStyle) => playerAvatar({ playerId: seed, avatar: withStyle(base, style) }), [base, seed])
 }

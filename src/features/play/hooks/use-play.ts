@@ -1,36 +1,24 @@
-import { useState } from 'react'
+import { quotaProblemOf, useSettingsScreen, useUpdateAutoTrain } from '@joutio/client/account'
+import { BOT_DIFFICULTIES, useCreateRoom, useIssueChallenge, useStartMatchmaking as useStartMatchmakingAction, type BotDifficulty } from '@joutio/client/game'
+import type { TopicItem } from '@joutio/client/topics'
 import { create } from 'zustand'
-import { useSubscription } from '@joutio/client/core/realtime'
-import type { BotDifficulty } from '@joutio/client/game'
-import { useMe, useUpdateAutoTrain } from '@joutio/client/me'
-import { quotaProblemOf } from '@joutio/client/premium'
-import { useCreateBotRoom, useCreateChallenge, useCreateRoom, useEnqueueMatchmaking, useJoinRefusal, type JoinRefusal } from '@joutio/client/rooms'
 import { toast } from '@/design-system'
 import { showQuotaDialog } from '@/features/challenges/lib/quota'
-import { ENDPOINTS } from '@/lib/endpoints'
+import { t } from '@/lib/i18n'
 import { getItem, setItem } from '@/lib/storage'
 import { router } from '@/shared/navigation/router'
-import { t } from '@/lib/i18n'
-import { useSessionUserId } from '@/features/auth'
 
-/** Contexte du sujet passé d'écran en écran : l'en-tête s'affiche sans attendre le serveur. */
-export interface PlayTopic {
-  topicId: string
-  name: string
-  category?: string
-}
+/** Le sujet d'un lancement : son identifiant, et son nom pour les feuilles et les toasts. */
+export type PlayTopic = Pick<TopicItem, 'topicId' | 'name'>
 
-/** Suite donnée par l'écran appelant (fermer une feuille) une fois la commande acceptée. */
+/** Suite donnée par l'écran appelant (fermer une feuille) une fois l'action acceptée. */
 interface Then {
   onSuccess?: () => void
 }
 
-const topicParams = (topic: PlayTopic) => ({ topicId: topic.topicId, topicName: topic.name, category: topic.category ?? '' })
-
 /* ───────────────────────── Difficulté du robot (mémoire locale à l'appareil) ───────────────────────── */
 
 const DIFFICULTY_KEY = 'joutio.botDifficulty'
-const DIFFICULTIES: BotDifficulty[] = ['EASY', 'NORMAL', 'HARD']
 
 interface DifficultyState {
   difficulty: BotDifficulty
@@ -46,19 +34,20 @@ export const useBotDifficulty = create<DifficultyState>((set) => ({
 }))
 
 void getItem(DIFFICULTY_KEY).then((stored) => {
-  if (stored && DIFFICULTIES.includes(stored as BotDifficulty)) useBotDifficulty.setState({ difficulty: stored as BotDifficulty })
+  const difficulty = BOT_DIFFICULTIES.find((value) => value === stored)
+  if (difficulty) useBotDifficulty.setState({ difficulty })
 })
 
-/* ───────────────────────── Préférence « entraînement si aucun adversaire » (profil) ───────────────────────── */
+/* ───────────────────────── Préférence « entraînement si aucun adversaire » (réglages) ───────────────────────── */
 
-/** `true` par défaut ; changement optimiste de `update-auto-train`, un refus s'affiche en toast. */
+/** Lue dans les réglages, vraie par défaut ; un refus s'affiche en toast, les réglages se relisent sur `SETTINGS`. */
 export function useAutoTrain() {
-  const me = useMe(useSessionUserId())
-  const command = useUpdateAutoTrain(me.data?.userId ?? '')
+  const settings = useSettingsScreen()
+  const command = useUpdateAutoTrain()
   return {
-    enabled: me.data?.autoTrainOnTimeout ?? true,
+    enabled: settings.data?.autoTrainOnTimeout ?? true,
     pending: command.isPending,
-    set: (next: boolean) => command.mutate({ autoTrainOnTimeout: next }, { onError: () => toast.error(t('play.settingError')) }),
+    set: (enabled: boolean) => command.mutate({ body: { enabled } }, { onError: () => toast.error(t('play.settingError')) }),
   }
 }
 
@@ -70,21 +59,21 @@ const launchError = (title: string) => toast.error(title, { description: t('home
 export const botRoomError = (error: unknown) =>
   quotaProblemOf(error) === 'rooms' ? toast.error(t('play.botQuotaError'), { description: t('play.botQuotaText') }) : launchError(t('play.trainingError'))
 
-/** Ouvre le salon d'un sujet (paramètres d'en-tête passés, l'écran s'affiche sans attendre le serveur). */
-export const openRoom = (roomId: string, topic: PlayTopic) => router.push({ pathname: '/room/[roomId]', params: { roomId, ...topicParams(topic) } })
+/** Ouvre un salon ; l'écran lit son sujet et ses joueurs. */
+export const openRoom = (roomId: string) => router.push({ pathname: '/room/[roomId]', params: { roomId } })
 
-/** Entraînement contre le robot : la salle bot se prépare, puis le duel s'ouvre. */
+/** Entraînement contre le robot : le salon bot se prépare, puis le duel s'ouvre. */
 export function useStartTraining() {
-  const create = useCreateBotRoom()
+  const create = useCreateRoom()
   return {
     isPending: create.isPending,
-    mutate: ({ topic, difficulty }: { topic: PlayTopic; difficulty: BotDifficulty }, then?: Then) =>
+    mutate: ({ topicId, difficulty }: { topicId: string; difficulty: BotDifficulty }, then?: Then) =>
       create.mutate(
-        { topicId: topic.topicId, difficulty },
+        { body: { topicId, type: 'BOT', difficulty } },
         {
-          onSuccess: ({ id }) => {
+          onSuccess: ({ roomId }) => {
             then?.onSuccess?.()
-            openRoom(id, topic)
+            openRoom(roomId)
           },
           onError: botRoomError,
         },
@@ -92,18 +81,18 @@ export function useStartTraining() {
   }
 }
 
-/** « Défier le monde » : ticket d'appariement, puis l'écran de recherche. */
+/** « Défier le monde » : la recherche démarre, puis son écran s'ouvre. */
 export function useStartMatchmaking() {
-  const enqueue = useEnqueueMatchmaking()
+  const start = useStartMatchmakingAction()
   return {
-    isPending: enqueue.isPending,
-    mutate: (topic: PlayTopic, then?: Then) =>
-      enqueue.mutate(
-        { topicId: topic.topicId },
+    isPending: start.isPending,
+    mutate: (topicId: string, then?: Then) =>
+      start.mutate(
+        { body: { topicId } },
         {
-          onSuccess: (ticket) => {
+          onSuccess: ({ matchmakingId }) => {
             then?.onSuccess?.()
-            router.push({ pathname: '/matchmaking/[ticketId]', params: { ticketId: ticket.id, ...topicParams(topic) } })
+            router.push({ pathname: '/matchmaking/[matchmakingId]', params: { matchmakingId } })
           },
           onError: () => launchError(t('play.matchmakingError')),
         },
@@ -111,82 +100,41 @@ export function useStartMatchmaking() {
   }
 }
 
-/** Salon privé à partager par lien : il s'ouvre dès que le serveur renvoie son `id`. */
+/** Salon partagé par lien : il s'ouvre dès que le serveur renvoie son identifiant. */
 export function useCreatePrivateRoom() {
-  const me = useMe(useSessionUserId())
   const create = useCreateRoom()
   return {
     isPending: create.isPending,
-    mutate: (topic: PlayTopic, then?: Then) =>
+    mutate: (topicId: string, then?: Then) =>
       create.mutate(
-        { topicId: topic.topicId },
+        { body: { topicId, type: 'SHARED', difficulty: null } },
         {
-          onSuccess: ({ id }) => {
+          onSuccess: ({ roomId }) => {
             then?.onSuccess?.()
-            openRoom(id, topic)
+            openRoom(roomId)
           },
-          onError: (error) => showQuotaDialog(error, me.data) || launchError(t('play.roomError')),
+          onError: (error) => showQuotaDialog(error) || launchError(t('play.roomError')),
         },
       ),
   }
 }
 
-/**
- * Défi nominatif : une salle `INVITED`, que l'invité accepte depuis ses Défis. Elle rejoint les défis envoyés par la
- * vue vivante `my-rooms`.
- */
+/** Défi nominatif : il rejoint les défis envoyés (écran Défis, signal `CHALLENGES`). */
 export function useChallengePlayer() {
-  const me = useMe(useSessionUserId())
-  const create = useCreateChallenge()
+  const issue = useIssueChallenge()
   return {
-    isPending: create.isPending,
-    opponentId: create.isPending ? create.variables?.opponentId : undefined,
-    mutate: ({ topic, opponent }: { topic: PlayTopic; opponent: { userId: string; pseudonym: string } }, then?: Then) =>
-      create.mutate(
-        { topicId: topic.topicId, opponentId: opponent.userId },
+    isPending: issue.isPending,
+    opponentId: issue.isPending ? issue.variables?.body.opponentId : undefined,
+    mutate: ({ topic, opponent }: { topic: PlayTopic; opponent: { playerId: string; pseudonym: string } }, then?: Then) =>
+      issue.mutate(
+        { body: { topicId: topic.topicId, opponentId: opponent.playerId, gameId: null } },
         {
           onSuccess: () => {
             then?.onSuccess?.()
             toast.success(t('play.challengeSent'), { description: t('common.dotPair', { a: opponent.pseudonym, b: topic.name }) })
           },
-          onError: (error) => showQuotaDialog(error, me.data) || launchError(t('play.challengeError')),
+          onError: (error) => showQuotaDialog(error) || launchError(t('play.challengeError')),
         },
       ),
   }
-}
-
-/* ───────────────────────── Temps réel ───────────────────────── */
-
-/** Abonnement sans message : seul le serveur en déduit quelque chose (canal de présence). */
-const silent = () => undefined
-
-/**
- * Présence dans le salon tant que l'écran est monté (comme joutio-web, 2026-11-11) : l'écran rend
- * `RoomPresenceChannel` (abonnement au canal de présence) et le serveur en déduit l'entrée, la sortie (écran quitté)
- * et la déconnexion (arrière-plan, réseau, après une grâce). Rien n'est déclaré par l'app. Un refus d'entrée arrive
- * sur la file personnelle (`useJoinRefusal`) ; `retry` remonte le canal (`attempt` sert de clé).
- */
-export function useRoomPresence(roomId: string) {
-  const [refusal, setRefusal] = useState<JoinRefusal | null>(null)
-  const [attempt, setAttempt] = useState(0)
-  useJoinRefusal(roomId, setRefusal)
-  return {
-    refusal,
-    attempt,
-    retry: () => {
-      setRefusal(null)
-      setAttempt((value) => value + 1)
-    },
-  }
-}
-
-/** Canal de présence d'un salon : abonné = dans le salon. À rendre avec `key={attempt}` (`useRoomPresence`). */
-export function RoomPresenceChannel({ roomId }: { roomId: string }) {
-  useSubscription(ENDPOINTS.rooms.presence(roomId), silent, silent)
-  return null
-}
-
-/** Recherche en cours tant que l'écran est monté : le quitter (ou perdre la connexion) l'annule côté serveur. */
-export function useTicketPresence(ticketId: string, enabled: boolean) {
-  useSubscription(enabled ? ENDPOINTS.matchmaking.presence(ticketId) : undefined, silent, silent)
 }

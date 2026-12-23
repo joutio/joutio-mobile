@@ -1,3 +1,4 @@
+import { pathOf, request } from '@joutio/client/core'
 import Constants from 'expo-constants'
 import * as Notifications from 'expo-notifications'
 import { Platform } from 'react-native'
@@ -7,9 +8,8 @@ import { getAccessToken, getUserId } from '@/lib/auth'
 import { config } from '@/lib/config'
 import { getItem, setItem } from '@/lib/storage'
 
-/** Commandes du catalogue du BFF : les appareils sont portés par les préférences de notification. */
-const REGISTER = '/api/commands/register-push-device'
-const UNREGISTER = '/api/commands/unregister-push-device'
+/** L'appareil du joueur, par son installation (`docs/api/compte.md`) : inscrit par `PUT`, retiré par `DELETE`. */
+const PUSH_DEVICE = '/api/me/push-devices/{installationId}'
 const INSTALLATION_KEY = 'joutio.push.installation'
 const projectId = Constants.expoConfig?.extra?.eas?.projectId as string | undefined
 export const pushConfigured = Boolean(projectId) && Platform.OS !== 'web'
@@ -84,7 +84,7 @@ export function syncExpoPush(): Promise<void> {
         const controller = new AbortController()
         const timeout = setTimeout(() => controller.abort(), 8000)
         try {
-          await api.post(UNREGISTER, { body: { installationId: installation }, signal: controller.signal })
+          await request(api, 'delete', PUSH_DEVICE, { path: { installationId: installation }, signal: controller.signal })
           registered = undefined
         } finally {
           clearTimeout(timeout)
@@ -112,8 +112,9 @@ export function syncExpoPush(): Promise<void> {
       const controller = new AbortController()
       const timeout = setTimeout(() => controller.abort(), 8000)
       try {
-        await api.post(REGISTER, {
-          body: { installationId: installation, token, platform: Platform.OS === 'ios' ? 'IOS' : 'ANDROID' },
+        await request(api, 'put', PUSH_DEVICE, {
+          path: { installationId: installation },
+          body: { token, platform: Platform.OS === 'ios' ? 'IOS' : 'ANDROID' },
           signal: controller.signal,
         })
       } finally {
@@ -154,10 +155,9 @@ export async function unregisterExpoPush(waitForWrites = true): Promise<void> {
       }
     }
     timeout = setTimeout(() => controller.abort(), 3000)
-    await fetch(`${config.apiUrl}${UNREGISTER}`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ installationId: installation }),
+    await fetch(`${config.apiUrl}${pathOf(PUSH_DEVICE, { installationId: installation })}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${accessToken}` },
       signal: controller.signal,
     })
   } catch {

@@ -1,12 +1,25 @@
 import { useEffect } from 'react'
-import { onSessionEnded } from '@/lib/auth'
+import { onSessionEnded, onSignInActionsRequired } from '@/lib/auth'
+import { resumeSignIn } from '../lib/auth-service'
 import { useSessionStore } from '../session-store'
+import { useAdmit } from './use-login'
 
 /**
- * Relie les fins de session des appels API (401, 403) à l'état de l'app. Une session terminée change de cache
- * (`JoutioRoot`, un cache par session) : un autre compte ne voit jamais les données du précédent.
+ * Relie les fins de session des appels API (401, 403) à l'état de l'app, et reprend la connexion quand identity
+ * demande des actions au rafraîchissement (`interaction_required`). Une session terminée change de cache
+ * (`JoutioRoot`) : un autre compte ne voit jamais les données du précédent.
  */
 export function useSessionLifecycle() {
   const endSession = useSessionStore((state) => state.endSession)
+  const admit = useAdmit()
   useEffect(() => onSessionEnded((reason, suspension) => endSession(reason, suspension)), [endSession])
+  useEffect(
+    () =>
+      onSignInActionsRequired((refreshToken) => {
+        resumeSignIn(refreshToken)
+          .then(admit)
+          .catch(() => endSession('expired'))
+      }),
+    [admit, endSession],
+  )
 }

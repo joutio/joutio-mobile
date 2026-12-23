@@ -1,48 +1,34 @@
+import type { PlayerAvatar, PlayerCard } from '@joutio/client/player'
 import { dicebearSvg } from '@/shared/avatar/render'
+import type { AvatarOptions, AvatarStyleId } from '@/shared/avatar/styles'
 import { BACKGROUND_COLORS } from '@/shared/avatar/styles/palettes'
 
-/** Rendu des avatars (options compactes partagées avec `joutio-web`, graine = `userId`). */
-
-export type AvatarConfig = { style?: string } & Record<string, string | undefined>
+/** Rendu des avatars (options partagées avec `joutio-web`, graine = `playerId`). */
 
 export { BACKGROUND_COLORS }
 
 const cache = new Map<string, string>()
 const CACHE_LIMIT = 600
 
-export function parseAvatarConfig(json: string | null | undefined): AvatarConfig | null {
-  if (!json) return null
-  try {
-    const parsed: unknown = JSON.parse(json)
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as AvatarConfig) : null
-  } catch {
-    return null
-  }
+/** Options DiceBear d'un avatar du domaine (`{ style, traits }`) ; `null` : le style nu `BASE`, en initiales. */
+export function avatarOptionsOf(avatar: PlayerAvatar | null | undefined): AvatarOptions | null {
+  if (!avatar || avatar.style === 'BASE') return null
+  return { ...avatar.traits, style: avatar.style.toLowerCase() as AvatarStyleId }
 }
 
-/**
- * SVG d'un avatar stylé ; `null` sans options ou avec le style `base` : l'avatar s'affiche en initiales, celles du
- * Profil, sans aucun réglage (`design/specs/components/primitives.md` § Identité d'un joueur, 2026-11-12).
- */
-export function avatarSvg(json: string | null | undefined, seed: string): string | null {
-  const config = parseAvatarConfig(json)
-  if (!config || config.style === 'base') return null
-  const key = `${seed}:${json}`
+/** SVG d'un avatar stylé ; `null` pour les initiales (`primitives.md` § Identité d'un joueur). */
+export function avatarSvg(options: AvatarOptions | null, seed: string): string | null {
+  if (!options) return null
+  const key = `${seed}:${JSON.stringify(options)}`
   const cached = cache.get(key)
   if (cached) return cached
-  const svg = dicebearSvg(config as never, seed)
+  const svg = dicebearSvg(options, seed)
   if (cache.size >= CACHE_LIMIT) cache.clear()
   cache.set(key, svg)
   return svg
 }
 
-/** Joueur porteur de ses options d'avatar (`UserRefView`, `LeaderboardEntryView`, `PlayerCardView`…). */
-export interface AvatarOwner {
-  userId: string
-  avatarOptions: string | null
-}
-
-/** Avatar d'un joueur à partir de **ses** options (graine = son `userId`) ; `undefined` : initiales. */
-export function userAvatar(user: AvatarOwner | null | undefined): string | undefined {
-  return user ? (avatarSvg(user.avatarOptions, user.userId) ?? undefined) : undefined
+/** Avatar d'un joueur, de **ses** options et de sa graine ; `undefined` : initiales. */
+export function playerAvatar(player: Pick<PlayerCard, 'playerId' | 'avatar'> | null | undefined): string | undefined {
+  return player ? (avatarSvg(avatarOptionsOf(player.avatar), player.playerId) ?? undefined) : undefined
 }

@@ -16,18 +16,18 @@ import {
   useTheme,
   type TabsScrollPage,
   TopBannerFrame,
+  toast,
   useScreenTopInset,
 } from '@/design-system'
-import { useMe, useUpdateAvatar } from '@joutio/client/me'
+import { useSessionScreen } from '@joutio/client/account'
+import { useAvatarScreen, useWearAvatar, type PlayerAvatar } from '@joutio/client/player'
 import { usePremiumSheet } from '@/features/premium/premium-store'
-import { profileSaveError, useMyBadges, useMyRewards } from '@/features/profile/hooks/use-profile'
 import { t as avatarT } from '@/shared/avatar/i18n'
-import { getAvatarStyle, humanizeVariant, NONE_LABEL_KEY, type AvatarStyleSection } from '@/shared/avatar/styles'
-import { avatarSvg, parseAvatarConfig, type AvatarConfig } from '@/shared/utils/avatar'
-import { withStyle } from '../lib/avatar-preview'
-import { avatarStylesFor, styleOf, type AvatarStyleId } from '../lib/avatar-styles'
+import { getAvatarStyle, humanizeVariant, NONE_LABEL_KEY, type AvatarStyleId, type AvatarStyleSection } from '@/shared/avatar/styles'
+import { playerAvatar } from '@/shared/utils/avatar'
+import { BASE_AVATAR, withStyle } from '../lib/avatar-preview'
+import { avatarStylesOf } from '../lib/avatar-styles'
 import { useT } from '@/lib/i18n'
-import { useSessionUserId } from '@/features/auth'
 
 const PAGE = { gap: tokens.space[6], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[2], paddingBottom: tokens.space[7] }
 /** Grille adaptative : largeur minimale de vignette, 3 colonnes sur un téléphone, davantage sur un écran déplié. */
@@ -63,6 +63,7 @@ function Section({ title, children }: { title?: string; children: ReactNode }) {
  * (yeux, sourcils, nez…, 2026-11-14), avec ses variantes (« Aucun » si l'élément est facultatif) et sa couleur. La barre
  * défile ; seuls l'onglet ouvert et ses voisins sont rendus (chaque vignette est un rendu DiceBear).
  * L'avatar de base est celui du Profil : les initiales, sans aucun réglage (seul l'onglet Style reste, 2026-11-12). Aperçu fixe de l'avatar seul, sans cadre de rang ; Enregistrer s'active au premier changement.
+ * Le casier (`AvatarScreen.locker`) dit l'avatar porté et les styles accessibles ; Enregistrer le porte.
  */
 export function AvatarEditorScreen() {
   const t = useT()
@@ -71,26 +72,22 @@ export function AvatarEditorScreen() {
   const screenTop = useScreenTopInset()
   const { width: screenWidth } = useWindowDimensions()
   const tile = { width: tileWidth(screenWidth) }
-  const me = useMe(useSessionUserId())
-  const data = me.data
-  const rewards = useMyRewards()
-  const badges = useMyBadges()
-  const save = useUpdateAvatar(me.data?.userId ?? '')
+  const pseudonym = useSessionScreen().data?.player?.pseudonym
+  const screen = useAvatarScreen().data
+  const save = useWearAvatar()
   const showPremium = usePremiumSheet((state) => state.show)
-  const initial = useMemo<AvatarConfig>(() => {
-    const parsed = parseAvatarConfig(data?.avatarOptions)
-    return parsed && parsed.style !== 'base' ? parsed : { style: 'base' }
-  }, [data?.avatarOptions])
-  const [choice, setChoice] = useState<AvatarConfig>(initial)
+  const worn = screen?.locker.avatar ?? BASE_AVATAR
+  // Le choix part de l'avatar porté ; tant que le casier n'est pas lu, il reste vide.
+  const [picked, setChoice] = useState<PlayerAvatar | null>(null)
+  const choice = picked ?? worn
   const [tab, setTab] = useState<string>('style')
-  const seed = data?.userId ?? 'joutio'
-  const style = styleOf(JSON.stringify(choice))
-  const dicebear = style !== 'base'
-  const definition = dicebear ? getAvatarStyle(style) : undefined
-  const changed = JSON.stringify(choice) !== JSON.stringify(initial)
-  const render = (config: AvatarConfig) => avatarSvg(JSON.stringify(config), seed) ?? undefined
-  const styles = avatarStylesFor(data, rewards.data, badges.data)
-  const set = (patch: AvatarConfig) => setChoice({ ...choice, ...patch })
+  const seed = screen?.locker.playerId ?? 'joutio'
+  const style = choice.style
+  const definition = style !== 'BASE' ? getAvatarStyle(style.toLowerCase() as AvatarStyleId) : undefined
+  const changed = picked !== null && JSON.stringify(picked) !== JSON.stringify(worn)
+  const render = (avatar: PlayerAvatar) => playerAvatar({ playerId: seed, avatar })
+  const styles = useMemo(() => (screen ? avatarStylesOf(screen.locker, screen.micah) : []), [screen])
+  const set = (patch: Record<string, string>) => setChoice({ ...choice, traits: { ...choice.traits, ...patch } })
 
   const section = (item: AvatarStyleSection) => (
     <View key={item.id} style={{ gap: tokens.space[6] }}>
@@ -98,12 +95,12 @@ export function AvatarEditorScreen() {
         <RadioGroup label={avatarT(item.labelKey)} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: TILE_GAP }}>
           {[...(item.allowsNone ? ['none'] : []), ...item.variants].map((variant) => {
             const field = item.variantField as string
-            const current = choice[field] ?? definition?.defaults[field]
+            const current = choice.traits[field] ?? definition?.defaults[field]
             return (
               <OptionTile
                 key={variant}
                 label={variant === 'none' ? avatarT(NONE_LABEL_KEY) : variantLabel(item, variant)}
-                image={render({ ...choice, [field]: variant }) ?? ''}
+                image={render({ ...choice, traits: { ...choice.traits, [field]: variant } }) ?? ''}
                 selected={current === variant}
                 onSelect={() => set({ [field]: variant })}
                 style={tile}
@@ -126,7 +123,7 @@ export function AvatarEditorScreen() {
                   key={color}
                   color={color}
                   label={t('avatar.colorN', { label: item.colorLabelKey ? avatarT(item.colorLabelKey) : avatarT('avatar.color'), n: index + 1 })}
-                  selected={(choice[field] ?? definition?.defaults[field]) === color}
+                  selected={(choice.traits[field] ?? definition?.defaults[field]) === color}
                   onSelect={() => set({ [field]: color })}
                 />
               )
@@ -144,18 +141,18 @@ export function AvatarEditorScreen() {
       <TabScrollView contentContainerStyle={{ ...PAGE, gap: tokens.space[4] }}>
         <RadioGroup label={t('mobile.avatar.styleLabel')} style={{ gap: tokens.space[4] }}>
           {styles.map((entry) => {
-            const active = entry.id === style
+            const active = entry.style === style
             return (
               <RewardCard
-                key={entry.id}
+                key={entry.style}
                 title={entry.title}
                 rule={entry.rule}
                 progress={entry.progress}
                 progressLabel={entry.progressLabel}
                 state={active ? 'active' : entry.usable ? 'unlocked' : entry.state}
-                image={render(withStyle(choice, entry.id as AvatarStyleId))}
-                avatarName={data?.pseudonym}
-                onSelect={entry.usable ? () => setChoice(withStyle(choice, entry.id)) : undefined}
+                image={render(withStyle(choice, entry.style))}
+                avatarName={pseudonym}
+                onSelect={entry.usable ? () => setChoice(withStyle(choice, entry.style)) : undefined}
                 cta={entry.state === 'premium' ? { label: t('profile.discoverPremium'), onPress: () => showPremium() } : undefined}
               />
             )
@@ -189,11 +186,14 @@ export function AvatarEditorScreen() {
           confirmDisabled={!changed || save.isPending}
           onCancel={() => router.back()}
           onConfirm={() => {
-            save.mutate({ avatarOptions: JSON.stringify(choice) }, { onSuccess: () => router.back(), onError: profileSaveError })
+            save.mutate(
+              { body: choice },
+              { onSuccess: () => router.back(), onError: () => toast.error(t('settings.saveError'), { description: t('home.errorText') }) },
+            )
           }}
         />
         <View style={{ alignItems: 'center', gap: tokens.space[3], paddingVertical: tokens.space[4] }}>
-          <Avatar name={data?.pseudonym ?? t('common.me')} src={render(choice)} size="preview" />
+          <Avatar name={pseudonym ?? t('common.me')} src={render(choice)} size="preview" />
         </View>
         <View style={{ flex: 1 }}>
           <TabsScrollView<string>

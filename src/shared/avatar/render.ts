@@ -1,5 +1,5 @@
 import { Avatar, Style, type StyleDefinition, type StyleOptions } from '@dicebear/core'
-import { getAvatarStyle, resolveAvatarStyleId, type AvatarOptions, type AvatarStyleDefinition, type AvatarStyleId } from './styles'
+import { getAvatarStyle, type AvatarOptions, type AvatarStyleDefinition, type AvatarStyleId } from './styles'
 
 /* Conversion et tirage repris de joutio-web (`shared/avatar/avatar.ts`) : mêmes options, même rendu. */
 
@@ -52,22 +52,4 @@ export function toDicebearOptions(options: AvatarOptions): StyleOptions {
 export function dicebearSvg(options: AvatarOptions, seed: string): string {
   const definition = getAvatarStyle(options.style)
   return new Avatar(dicebearStyle(definition), { seed, ...toDicebearOptions(options) }).toString()
-}
-
-const pick = <T>(list: readonly T[], random: () => number): T => list[Math.floor(random() * list.length)] as T
-
-/** Options aléatoires d'un style (bouton « Aléatoire »). */
-export function randomAvatarOptions(styleId: AvatarStyleId, random: () => number = Math.random): AvatarOptions {
-  const definition = getAvatarStyle(styleId)
-  const options: AvatarOptions = { style: resolveAvatarStyleId(styleId) }
-  for (const field of definition.variantFields) {
-    const variants = definition.variants[field]
-    if (!variants || variants.length === 0) continue
-    options[field] = definition.optionalFields.includes(field) ? (random() < 0.35 ? pick(variants, random) : 'none') : pick(variants, random)
-  }
-  for (const field of definition.colorFields) {
-    const palette = definition.palettes[field]
-    if (palette && palette.length > 0) options[field] = pick(palette, random)
-  }
-  return options
 }

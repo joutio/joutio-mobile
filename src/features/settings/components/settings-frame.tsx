@@ -2,7 +2,7 @@ import { useSegments } from 'expo-router'
 import { router } from '@/shared/navigation/router'
 import type { ReactNode } from 'react'
 import { View } from 'react-native'
-import { ListGroup, MobileTopBar, Screen, SectionHeader, Text, tokens } from '@/design-system'
+import { ListGroup, MobileTopBar, Screen, SectionHeader, Text, tokens, type LoadMoreOptions } from '@/design-system'
 import { useT } from '@/lib/i18n'
 
 /** Origine des Réglages : pile de l'onglet Profil ou de l'onglet Accueil (roue dentée des deux écrans). */
@@ -33,6 +33,7 @@ export function SettingsFrame({
   root = false,
   back: backLabel,
   overlay,
+  loadMore,
   children,
 }: {
   title: string
@@ -40,6 +41,8 @@ export function SettingsFrame({
   /** Libellé du retour d'une page poussée depuis une catégorie (« Confidentialité et sécurité »). */
   back?: string
   overlay?: ReactNode
+  /** Suite d'une liste paginée, chargée en bas de page (`DragToLoadMore`). */
+  loadMore?: LoadMoreOptions
   children: ReactNode
 }) {
   const t = useT()
@@ -50,6 +53,7 @@ export function SettingsFrame({
       inTabs
       header={<MobileTopBar variant="inline" back={back} onBack={() => router.back()} title={title} />}
       overlay={overlay}
+      loadMore={loadMore}
       contentStyle={{ gap: tokens.space[6], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[3], paddingBottom: tokens.space[7] }}
     >
       {children}

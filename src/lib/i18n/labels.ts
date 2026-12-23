@@ -1,10 +1,7 @@
-import type { QuestionReportReason, QuestionStatus, TranslationStatus } from '@joutio/client/authoring'
+import type { QuestionReportReason, QuestionStatus, TranslationStatus } from '@joutio/client/workshop'
 import type { MessageKey } from '@joutio/client/core/i18n'
 
-/**
- * Codes du domaine → clés de texte. Les libellés français de `@joutio/client/authoring` (`REPORT_REASON_LABEL`,
- * `QUESTION_STATUS_LABEL`…) restent pour les tests ; l'interface passe toujours par ces clés, comme le web.
- */
+/** Codes du contrat de l'atelier → clés de texte ; l'interface passe toujours par ces clés, comme le web. */
 export const REASON_LABEL: Record<QuestionReportReason, MessageKey> = {
   QUESTION: 'workshop.reasonQuestion',
   IMAGE: 'workshop.reasonImage',
@@ -13,11 +10,11 @@ export const REASON_LABEL: Record<QuestionReportReason, MessageKey> = {
 }
 
 export const STATUS_LABEL: Record<QuestionStatus, MessageKey> = {
-  approved: 'workshop.statusApproved',
-  pending: 'workshop.statusPending',
-  rejected: 'workshop.statusRejected',
-  suspended: 'workshop.statusSuspended',
-  archived: 'workshop.statusArchived',
+  APPROVED: 'workshop.statusApproved',
+  PENDING: 'workshop.statusPending',
+  REJECTED: 'workshop.statusRejected',
+  SUSPENDED: 'workshop.statusSuspended',
+  ARCHIVED: 'workshop.statusArchived',
 }
 
 /** Statut de la traduction anglaise, en minuscules dans la phrase « Anglais : … ». */

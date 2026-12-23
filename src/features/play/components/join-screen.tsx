@@ -1,10 +1,8 @@
-import { useEffect } from 'react'
-import { useMe, type MeView } from '@joutio/client/me'
-import { usePlayerProfile } from '@joutio/client/profile'
-import { initiatorOf, useRoom, countdownOf } from '@joutio/client/rooms'
-import { useTopic } from '@joutio/client/topics'
+import { useProfileScreen } from '@joutio/client/player'
+import type { TopicItem } from '@joutio/client/topics'
+import { countdownOf, useRoomPreview, type DuelPlayerCard } from '@joutio/client/game'
 import { useLocalSearchParams } from 'expo-router'
-import { router } from '@/shared/navigation/router'
+import { useEffect } from 'react'
 import { View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
@@ -28,20 +26,18 @@ import {
   TimerIcon,
   TopicCard,
   XIcon,
-  toCategoryCode,
   tokens,
   type Icon,
   type TierCode,
   useTheme,
 } from '@/design-system'
-import { useSessionStore, useSessionUserId } from '@/features/auth'
-import { useMyAvatar } from '@/features/avatar/lib/avatar-preview'
-import { usePendingJoin } from '@/shared/stores/pending-join-store'
-import { tierOf } from '@/shared/utils/tier'
-import { topicName } from '@/shared/utils/topic-name'
-import { userAvatar } from '@/shared/utils/avatar'
-import { useServerNow } from '../lib/countdown'
+import { useSessionStore } from '@/features/auth'
 import { currentLanguage, formatNumber, t, tierKey, useT } from '@/lib/i18n'
+import { router } from '@/shared/navigation/router'
+import { usePendingJoin } from '@/shared/stores/pending-join-store'
+import { playerAvatar } from '@/shared/utils/avatar'
+import { tierOf } from '@/shared/utils/tier'
+import { useServerNow } from '../lib/countdown'
 
 /** Conditions du duel, en `ListRow` informatives (`lancer-partie.md` § 2). */
 const RULES = (): readonly { icon: Icon; label: string }[] => [
@@ -103,53 +99,61 @@ function close() {
  * Rejoindre un salon (`lancer-partie.md` § 2, lab `rejoindre.tsx`, refonte face-à-face du 2026-11-14), ouvert par un
  * lien partagé (`joutio://join/{roomId}`), hors onglets : Fermer et échéance en haut, invitation, face-à-face de l'hôte
  * et du joueur (place à prendre sans compte), `TopicCard` du sujet (240 pt), conditions en `ListRow`, « Rejoindre le
- * duel » en bas. Sans compte, la connexion ramène ici.
+ * duel » en bas. L'aperçu se lit sans entrer dans le salon (`useRoomPreview`) ; on y entre en ouvrant le salon. Sans
+ * compte, la connexion ramène ici.
  */
 export function JoinScreen() {
   const authenticated = useSessionStore((state) => state.authenticated)
-  return authenticated ? <SignedInJoin /> : <JoinContent />
-}
-
-/** Session ouverte : le compte et la salle se lisent. */
-function SignedInJoin() {
-  const me = useMe(useSessionUserId())
-  const myAvatar = useMyAvatar()
-  return <JoinContent me={me.data} myAvatar={myAvatar} />
-}
-
-function JoinContent({ me, myAvatar }: { me?: MeView; myAvatar?: string }) {
-  const t = useT()
   const { roomId } = useLocalSearchParams<{ roomId: string }>()
+  return authenticated ? <SignedInJoin roomId={roomId} /> : <JoinContent roomId={roomId} />
+}
+
+/** Session ouverte : l'aperçu du salon et la carte du joueur (son profil porte son Elo). */
+function SignedInJoin({ roomId }: { roomId: string }) {
+  const preview = useRoomPreview(roomId)
+  const profile = useProfileScreen().data
+  const room = preview.data
+  const me = profile?.player ? { player: profile.player, rating: profile.rating, country: profile.country } : undefined
+  const unavailable = preview.isError || (room !== undefined && (room.state.status !== 'WAITING_PLAYERS' || room.state.gameId !== null))
+  return (
+    <JoinContent
+      roomId={roomId}
+      signedIn={{ loading: preview.isPending, unavailable, host: room?.players[0], me, topic: room?.topic, expiresAt: room?.state.expiresAt }}
+    />
+  )
+}
+
+interface SignedInView {
+  loading: boolean
+  unavailable: boolean
+  /** L'initiateur, premier des joueurs assis. */
+  host?: DuelPlayerCard
+  me?: DuelPlayerCard
+  topic?: TopicItem
+  expiresAt?: string
+}
+
+function JoinContent({ roomId, signedIn }: { roomId: string; signedIn?: SignedInView }) {
+  const t = useT()
   const { colors } = useTheme()
   const insets = useSafeAreaInsets()
-  const authenticated = useSessionStore((state) => state.authenticated)
   const now = useServerNow()
   const setPending = usePendingJoin((state) => state.set)
-  const room = useRoom(authenticated ? roomId : undefined)
-
-  const view = room.data
-  const unavailable = room.isError || (view && (view.status !== 'WAITING_PLAYERS' || view.gameId !== null))
+  const unavailable = signedIn?.unavailable ?? false
   // Salon disparu ou déjà pris : le lien en attente est oublié (`partage.md` § 3).
   useEffect(() => {
     if (unavailable) setPending(null)
   }, [unavailable, setPending])
-  // L'hôte est l'initiateur du salon ; sa fiche porte l'Elo et le Premium de son siège.
-  const host = usePlayerProfile(view ? initiatorOf(view)?.playerId : undefined, useSessionUserId()).data
-  const topic = useTopic(view?.topicId).data
-  const countdown = countdownOf(view?.expiresAt, now, t)
+  const countdown = countdownOf(signedIn?.expiresAt, now, t)
   const join = () => {
-    if (!authenticated) {
+    if (!signedIn) {
       setPending(roomId)
       router.push('/login')
       return
     }
     setPending(null)
-    router.replace({
-      pathname: '/room/[roomId]',
-      params: { roomId, topicId: view?.topicId ?? '', topicName: topicName(topic?.names), category: topic?.category ?? '' },
-    })
+    router.replace({ pathname: '/room/[roomId]', params: { roomId } })
   }
-
   const header = (
     <View
       style={{
@@ -193,8 +197,9 @@ function JoinContent({ me, myAvatar }: { me?: MeView; myAvatar?: string }) {
       </Screen>
     )
 
-  const loading = authenticated && room.isPending
-  const progression = me?.progression
+  const host = signedIn?.host
+  const me = signedIn?.me
+  const topic = signedIn?.topic
   return (
     <Screen
       header={header}
@@ -203,11 +208,11 @@ function JoinContent({ me, myAvatar }: { me?: MeView; myAvatar?: string }) {
         // 370 pt de bouton, centré : la colonne de la page.
         <View style={[COLUMN, { gap: tokens.space[3], paddingTop: tokens.space[3], paddingBottom: Math.max(0, tokens.space[3] - insets.bottom) }]}>
           <View style={{ paddingHorizontal: tokens.space[5] }}>
-            <Button full icon={LightningIcon} disabled={authenticated && (room.isPending || (me ? !me.onboardingCompleted : false))} onPress={join}>
-              {authenticated ? t('join.join') : t('join.signIn')}
+            <Button full icon={LightningIcon} disabled={signedIn?.loading} onPress={join}>
+              {signedIn ? t('join.join') : t('join.signIn')}
             </Button>
           </View>
-          {!authenticated && (
+          {!signedIn && (
             <Text variant="caption" color="muted" align="center">
               {t('join.noAccount')}
             </Text>
@@ -216,23 +221,23 @@ function JoinContent({ me, myAvatar }: { me?: MeView; myAvatar?: string }) {
       }
     >
       <Text variant="title1" align="center" accessibilityRole="header">
-        {host ? t('join.invitedBy', { name: host.pseudonym }) : t('join.invited')}
+        {host ? t('join.invitedBy', { name: host.player.pseudonym }) : t('join.invited')}
       </Text>
       <View style={[COLUMN, { flexDirection: 'row', alignItems: 'flex-start', gap: tokens.space[3] }]}>
-        {loading || !host ? (
+        {!host ? (
           <View style={{ flex: 1, alignItems: 'center' }}>
             <Skeleton shape="circle" width={SEAT} />
           </View>
         ) : (
-          <Seat name={host.pseudonym} src={userAvatar(host)} rating={host.progression?.rating} premium={host.premium} />
+          <Seat name={host.player.pseudonym} src={playerAvatar(host.player)} rating={host.rating} premium={host.player.premium} />
         )}
         <View
           style={{ marginTop: 30, width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent }}
         >
           <LightningIcon size={14} weight="fill" color={colors.onAccent} />
         </View>
-        {authenticated && me ? (
-          <Seat name={me.pseudonym} src={myAvatar} rating={progression?.rating} premium={me.premium} />
+        {me ? (
+          <Seat name={me.player.pseudonym} src={playerAvatar(me.player)} rating={me.rating} premium={me.player.premium} />
         ) : (
           <Seat name={t('join.guest')} guest={t('join.guestLogin')} />
         )}
@@ -241,13 +246,13 @@ function JoinContent({ me, myAvatar }: { me?: MeView; myAvatar?: string }) {
         // Même largeur que les cartes paysage des rails de l'Accueil (240 pt), centrée.
         <TopicCard
           official={topic.official}
-          title={topicName(topic.names)}
-          category={toCategoryCode(topic.category)}
-          image={topic.imageUrl ?? undefined}
+          title={topic.name}
+          category={topic.category}
+          image={topic.bannerUrl ?? undefined}
           style={{ width: '100%', maxWidth: 240, alignSelf: 'center' }}
         />
       )}
-      {/* Conditions du duel : lignes informatives, comme les autorisations de l'onboarding. */}
+      {/* Conditions du duel : lignes informatives. */}
       <ListGroup surface="surface" style={COLUMN}>
         {RULES().map(({ icon, label }, index) => (
           <ListRow key={label} icon={icon} label={label} control="none" last={index === RULES().length - 1} />

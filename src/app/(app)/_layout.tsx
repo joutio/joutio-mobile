@@ -4,6 +4,7 @@ import { Stack } from 'expo-router'
 import { useRef, useState } from 'react'
 import { View } from 'react-native'
 import { nativeHeaderOptions, TopBannerProvider, useTheme } from '@/design-system'
+import { AcceptedChallengeRuntime } from '@/features/challenges/accepted-challenge'
 import { NotificationsRuntime } from '@/features/notifications/components/notifications-runtime'
 import { PremiumHost } from '@/features/premium/premium-host'
 import { ConnectionBanner } from '@/shared/components/connection-banner'
@@ -42,7 +43,7 @@ export default function AppLayout() {
           <Stack.Screen name="delete-account" options={{ headerShown: false }} />
           {/* Salon : page classique avec retour. Matchmaking et duel gardent leur présentation immersive. */}
           <Stack.Screen name="room/[roomId]" options={{ headerShown: false, presentation: 'card' }} />
-          <Stack.Screen name="matchmaking/[ticketId]" options={{ headerShown: false, animation: 'fade', gestureEnabled: false }} />
+          <Stack.Screen name="matchmaking/[matchmakingId]" options={{ headerShown: false, animation: 'fade', gestureEnabled: false }} />
           <Stack.Screen name="duel/[gameId]" options={{ headerShown: false, animation: 'fade', gestureEnabled: false }} />
           {/* Résultat d'une partie passée, ouvert depuis l'historique : le retour ramène à la liste. */}
           <Stack.Screen name="result/[gameId]/index" options={{ headerShown: false, animation: 'fade' }} />
@@ -57,10 +58,12 @@ export default function AppLayout() {
         </Stack>
       </TopBannerProvider>
       <BannerGameWatch onChange={setBannerGame} />
-      {/* Toasts des notifications reçues ; la pastille suit la ressource `notification-inbox`. */}
+      {/* Toasts des notifications reçues ; la pastille suit l'écran de la coque. */}
       <NotificationsRuntime />
       {/* Revanche reçue, au-dessus de tout écran (sauf pendant un duel). */}
       <IncomingRematch />
+      {/* Défi accepté (Défis ou revanche) : son salon s'ouvre dès qu'il est prêt. */}
+      <AcceptedChallengeRuntime />
       {/* Feuille Premium, ouverte depuis Réglages, Maîtrise ou l'éditeur d'avatar. */}
       <PremiumHost />
     </View>

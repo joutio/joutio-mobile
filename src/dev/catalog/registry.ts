@@ -17,17 +17,7 @@ import {
   SwitchDemo,
 } from './row3'
 import { BannerDemo, DialogDemo, NoticeDemo, MenuDemo, MobileSheetDemo, MobileSheetInputDemo, SheetHeaderDemo, ToastDemo } from './row4'
-import {
-  CategoryTileDemo,
-  CodeInputDemo,
-  LogoDemo,
-  PageDotsDemo,
-  SocialButtonDemo,
-  SplashLogoDemo,
-  TopicCardDemo,
-  TopicRowDemo,
-  TopicTileDemo,
-} from './onboarding'
+import { CodeInputDemo, LogoDemo, PageDotsDemo, SocialButtonDemo, SplashLogoDemo, TopicCardDemo, TopicRowDemo, TopicTileDemo } from './entry'
 import { BadgeFamilyRowDemo, RankLadderDemo, RewardCardDemo, StreakCalendarDemo, StreakDemo, TopicsDonutDemo } from './profile'
 import { ChallengeListRowDemo, NotificationRowDemo } from './inbox'
 import { UnlockSequenceDemo } from './result'
@@ -87,7 +77,6 @@ export const CATALOG: CatalogEntry[] = [
   { id: 'splash-logo', title: 'SplashLogo', row: 6, spec: 'components/marque.md', Demo: SplashLogoDemo },
   { id: 'social-button', title: 'SocialButton', row: 6, spec: 'components/formulaires.md', Demo: SocialButtonDemo },
   { id: 'code-input', title: 'CodeInput', row: 6, spec: 'components/formulaires.md', Demo: CodeInputDemo },
-  { id: 'category-tile', title: 'CategoryTile', row: 6, spec: 'screens/onboarding.md', Demo: CategoryTileDemo },
   { id: 'page-dots', title: 'PageDots', row: 6, spec: 'components/feedback.md', Demo: PageDotsDemo },
   { id: 'topic-row', title: 'TopicRow', row: 6, spec: 'components/contenu.md', Demo: TopicRowDemo },
   { id: 'topic-card', title: 'TopicCard', row: 6, spec: 'components/contenu.md', Demo: TopicCardDemo },
@@ -112,7 +101,7 @@ export const ROW_TITLES: Record<CatalogEntry['row'], string> = {
   3: 'Saisie et listes',
   4: 'Feuilles et retours',
   5: 'Contenu',
-  6: 'Métier : onboarding',
+  6: 'Métier : entrée et sujets',
   7: 'Métier : résultat',
   8: 'Métier : profil',
   9: 'Métier : défis et notifications',

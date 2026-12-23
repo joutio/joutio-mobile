@@ -1,5 +1,5 @@
 import DateTimePicker from '@expo/ui/community/datetime-picker'
-import { birthDateIssue, isoDay, MIN_AGE } from '@joutio/client/profile'
+import { birthDateIssue, isoDay, MIN_AGE } from '@joutio/client/account'
 import { useState } from 'react'
 import { Platform, View } from 'react-native'
 import { CakeIcon, ListGroup, ListRow, Text, tokens, useTheme } from '@/design-system'

@@ -1,14 +1,14 @@
 import { useRef } from 'react'
 import { useChallengePlayer } from '@/features/play/hooks/use-play'
 import { TopicPickerSheet } from '@/features/topics/components/topic-picker-sheet'
-import type { PlayerCardView } from '@joutio/client/profile'
+import type { PlayerCard } from '@joutio/client/player'
 import { useT } from '@/lib/i18n'
 
 /**
  * « Défier <joueur> » (`fiche-joueur.md` § 2), partagée par Social et la Fiche joueur : le choix d'un sujet envoie le
  * défi ; le toast « Défi envoyé » vient de `useChallengePlayer`.
  */
-export function ChallengePlayerSheet({ player, onClose, onSent }: { player: PlayerCardView | null; onClose: () => void; onSent?: () => void }) {
+export function ChallengePlayerSheet({ player, onClose, onSent }: { player: PlayerCard | null; onClose: () => void; onSent?: () => void }) {
   const t = useT()
   // Le joueur reste affiché pendant la fermeture : le titre ne disparaît pas avant la feuille.
   const shown = useRef(player)
@@ -24,7 +24,7 @@ export function ChallengePlayerSheet({ player, onClose, onSent }: { player: Play
       onPick={(topic) => {
         if (!target || challenge.isPending) return
         challenge.mutate(
-          { topic, opponent: { userId: target.userId, pseudonym: target.pseudonym } },
+          { topic, opponent: target },
           {
             onSuccess: () => {
               onSent?.()

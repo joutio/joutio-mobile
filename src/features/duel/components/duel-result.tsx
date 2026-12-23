@@ -1,58 +1,55 @@
-import { useShare } from '@/features/share'
-import { router } from '@/shared/navigation/router'
-import { useMemo, useState } from 'react'
+import { nextStreakMilestone, type BadgeItem } from '@joutio/client/player'
+import { isBonusRound, ROUNDS, useResultScreen, type ResultScreen, type ReviewRound } from '@joutio/client/game'
+import { titleLabel, type MasteryTier } from '@joutio/client/topics'
+import { useState } from 'react'
 import { View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-
 import {
+  AppTheme,
   BadgeUnlock,
-  Notice,
   Button,
   ChatCircleIcon,
   EloSummary,
+  EmptyState,
   FlagIcon,
-  AppTheme,
   IconButton,
   LightningIcon,
   MasteryRing,
+  Notice,
   RankPromotion,
   ResultHeader,
-  SwipeHint,
+  SplashLogo,
   StreakUnlock,
+  SwipeHint,
   TitleUnlock,
+  TOP_BAR_HEIGHT,
   tokens,
+  TopBannerFrame,
   UnlockSequence,
+  useScreenTopInset,
   useTheme,
+  WarningCircleIcon,
   XIcon,
   type MatchOutcome,
   type RoundResult,
   type TierCode,
-  TOP_BAR_HEIGHT,
-  TopBannerFrame,
-  useScreenTopInset,
 } from '@/design-system'
-import { useMe } from '@joutio/client/me'
-import { useBotDifficulty, useStartMatchmaking, useStartTraining } from '@/features/play/hooks/use-play'
-import { useRematchRequest } from '../hooks/use-rematch-request'
-import { useMyTitles, useWearTitle } from '@/features/topic/hooks/use-topic'
-import { titleLabel } from '@joutio/client/topics'
-import { formatNumber, MASTERY_TIERS, MASTERY_XP, tierLabel } from '@/features/topic/lib/format'
-import { type BadgeView, type MasteryTier, nextStreakMilestone, usePlayerProfile } from '@joutio/client/profile'
+import { useOpenPlayer } from '@/features/me'
+import { useStartMatchmaking, useStartTraining, useBotDifficulty } from '@/features/play/hooks/use-play'
 import { badgeUnlockOf } from '@/features/profile/lib/badges'
-import { tierOf } from '@/shared/utils/tier'
-import { Arena, isBonusRound, ROUNDS, type GameState, type GameResultView } from '@joutio/client/game'
-import { useGameResult } from '@joutio/client/game'
-import { useStreakUnlock } from '../hooks/use-game'
-import { ResultPages } from './result-pages'
-import { DuelReview, reviewRoundsOf } from './duel-review'
-import { ReportPlayerSheet } from './report-sheets'
-import { useMyAvatar } from '@/features/avatar/lib/avatar-preview'
+import { useShare } from '@/features/share'
 import { BlockPlayerDialog } from '@/features/social/components/block-player-dialog'
-import { usePlayerAvatar, usePlayerPremium } from '@/features/social/hooks/use-player-avatar'
 import { useBlockPlayer } from '@/features/social/hooks/use-social'
-import { usePlayerIdentity } from '@/features/me'
+import { useWearTitle } from '@/features/topic/hooks/use-topic'
+import { formatNumber, tierLabel } from '@/features/topic/lib/format'
 import { t, useLanguage, useT } from '@/lib/i18n'
-import { useSessionUserId } from '@/features/auth'
+import { router } from '@/shared/navigation/router'
+import { playerAvatar } from '@/shared/utils/avatar'
+import { tierOf } from '@/shared/utils/tier'
+import { useRematchRequest } from '../hooks/use-rematch-request'
+import { DuelReview } from './duel-review'
+import { ReportPlayerSheet } from './report-sheets'
+import { ResultPages } from './result-pages'
 
 /** Hauteur des pages sous laquelle le résultat passe en compact (`resultat.md` § 4 bis) : l'iPhone Duo plié y passe. */
 const COMPACT_RESULT_HEIGHT = 640
@@ -61,100 +58,114 @@ const COMPACT_RESULT_HEIGHT = 640
 const RESULT_CHAT_ENABLED = false
 
 const ORDER = Object.keys(tokens.tier) as TierCode[]
-const masteryOf = (xp: number): MasteryTier => MASTERY_TIERS.reduce<MasteryTier>((best, tier) => (xp >= MASTERY_XP[tier] ? tier : best), 'FER')
 
 type Unlock =
   | { kind: 'streak'; days: number }
   | { kind: 'rank'; from: TierCode; tier: TierCode }
-  | { kind: 'title'; tier: MasteryTier }
-  | { kind: 'badge'; badge: BadgeView }
+  | { kind: 'title'; tier: MasteryTier; title: string | null }
+  | { kind: 'badge'; badge: BadgeItem }
 
 /**
- * Déblocages de la partie, dans l'ordre de la spec (série, rang, titres, puis badges). Série : première partie classée
- * du jour (2026-11-13). Rang : palier d'Elo avant / après. Titres : chaque palier de maîtrise franchi. Badges : ceux
- * que le BFF rattache à la partie (`GameResultView.badges`).
+ * Déblocages de la partie, dans l'ordre de la spec (série, rang, titres, puis badges), tous décidés par le serveur :
+ * le jour de série ouvert (`streakDay`), le palier d'Elo avant / après, les titres des paliers atteints
+ * (`mastery.reachedTitles`) et les badges du duel. Un entraînement contre le bot ne débloque rien.
  */
-function unlocksOf(result: GameResultView, streakDays: number | null): Unlock[] {
-  if (result.botGame) return []
-  const unlocks: Unlock[] = streakDays ? [{ kind: 'streak', days: streakDays }] : []
-  const delta = result.eloDelta ?? 0
-  if (result.rated && delta > 0) {
-    const from = tierOf(result.progression.rating - delta)
-    const tier = tierOf(result.progression.rating)
+function unlocksOf(result: ResultScreen): Unlock[] {
+  const unlocks: Unlock[] = result.streakDay ? [{ kind: 'streak', days: result.streakDay }] : []
+  const elo = result.elo
+  if (elo?.rated && elo.ratingChange > 0) {
+    const from = tierOf(elo.rating - elo.ratingChange)
+    const tier = tierOf(elo.rating)
     if (from !== tier) unlocks.push({ kind: 'rank', from, tier })
   }
-  const { xp, xpGained } = result.topicMastery
-  if (xpGained > 0) {
-    const before = xp - xpGained
-    const reachedBefore = before > 0 ? MASTERY_TIERS.indexOf(masteryOf(before)) : -1
-    const reachedNow = MASTERY_TIERS.indexOf(masteryOf(xp))
-    for (let index = reachedBefore + 1; index <= reachedNow; index += 1) {
-      const tier = MASTERY_TIERS[index]
-      if (tier) unlocks.push({ kind: 'title', tier })
-    }
-  }
-  for (const badge of result.badges ?? []) unlocks.push({ kind: 'badge', badge })
+  for (const reached of result.mastery?.reachedTitles ?? []) unlocks.push({ kind: 'title', tier: reached.tier, title: reached.title })
+  for (const badge of result.badges) unlocks.push({ kind: 'badge', badge })
   return unlocks
 }
 
-function streakOf(game: GameState, playerId: string | null): RoundResult[] {
-  const rounds = new Arena(game).sortedRounds()
+/** Pastilles des manches d'un joueur, d'après la revue (manches closes). */
+function streakOf(rounds: readonly ReviewRound[], side: 'myAnswer' | 'opponentAnswer'): RoundResult[] {
   return Array.from({ length: ROUNDS }, (_, index) => {
+    const round = rounds.find((item) => item.round === index + 1)
+    if (!round) return 'unplayed'
     const bonus = isBonusRound(index)
-    const answer = playerId ? rounds[index]?.playerAnswers[playerId] : undefined
-    if (!rounds[index] || rounds[index]?.phase !== 'CLOSED') return 'unplayed'
-    const correct = answer?.correct === true
+    const correct = round[side]?.correct === true
     return bonus ? (correct ? 'bonusCorrect' : 'bonusWrong') : correct ? 'correct' : 'wrong'
   })
 }
 
 const BOT_LEVEL = (): Record<string, string> => ({ EASY: t('result.botEasy'), NORMAL: t('result.botNormal'), HARD: t('result.botHard') })
 
-/**
- * Résultat d'un duel (`resultat.md`) : la séquence de déblocages d'abord (série, rang, titres, badges), puis le résultat classé
- * (issue, Elo, maîtrise, revanche, nouvel adversaire, détails) ou d'entraînement.
- */
 interface DuelResultProps {
   gameId: string
-  game: GameState
-  topic: string
-  topicId?: string
-  category?: string
   /** Faux pour une partie consultée depuis l'historique : les déblocages ont déjà été célébrés. */
   celebrate?: boolean
 }
 
 /**
- * Le résultat suit le thème du joueur (décision du 2026-11-13), y compris quand il s'affiche dans l'arène, toujours
- * sombre : `AppTheme` lui rend le thème de l'app. Seule la séquence de déblocages reste sombre (`UnlockSequence`).
+ * Résultat d'un duel (`resultat.md`) : la séquence de déblocages d'abord (série, rang, titres, badges), puis le résultat
+ * classé (issue, Elo, maîtrise, revanche, nouvel adversaire, détails) ou d'entraînement. L'écran vient du BFF
+ * (`useResultScreen`), relu à chaque part comptée de la récompense.
+ *
+ * <p>Le résultat suit le thème du joueur (décision du 2026-11-13), y compris quand il s'affiche dans l'arène, toujours
+ * sombre : `AppTheme` lui rend le thème de l'app. Seule la séquence de déblocages reste sombre (`UnlockSequence`).</p>
  */
 export function DuelResult(props: DuelResultProps) {
   return (
     <AppTheme>
-      <DuelResultContent {...props} />
+      <DuelResultLoader {...props} />
     </AppTheme>
   )
 }
 
-function DuelResultContent({ gameId, game, topic, topicId, category, celebrate = true }: DuelResultProps) {
+function DuelResultLoader({ gameId, celebrate = true }: DuelResultProps) {
+  const t = useT()
+  const { colors } = useTheme()
+  const result = useResultScreen(gameId)
+  // Une partie pas encore close côté lecture (`IN_PROGRESS`) se relit sur le signal de la partie.
+  if (result.data && result.data.outcome !== 'IN_PROGRESS') return <DuelResultContent gameId={gameId} data={result.data} celebrate={celebrate} />
+  if (result.isError)
+    return (
+      <View style={{ flex: 1, backgroundColor: colors.bg, padding: tokens.space[5], justifyContent: 'center' }}>
+        <EmptyState
+          icon={WarningCircleIcon}
+          title={t('result.loadError')}
+          description={t('home.errorText')}
+          action={
+            <View style={{ gap: tokens.space[3], alignSelf: 'stretch' }}>
+              <Button style={{ alignSelf: 'center' }} loading={result.isRefetching} onPress={() => void result.refetch()}>
+                {t('callback.retry')}
+              </Button>
+              <Button variant="plain" tone="neutral" onPress={() => router.back()}>
+                {t('play.close')}
+              </Button>
+            </View>
+          }
+        />
+      </View>
+    )
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg }}>
+      <SplashLogo variant="loading" />
+    </View>
+  )
+}
+
+function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: ResultScreen; celebrate: boolean }) {
   const t = useT()
   const { colors } = useTheme()
   const insets = useSafeAreaInsets()
   const screenTop = useScreenTopInset()
-  const me = useMe(useSessionUserId())
-  const userId = me.data?.userId ?? ''
   const language = useLanguage()
-  const myName = me.data?.pseudonym ?? t('common.me')
-  const cancelled = game.status === 'CANCELED'
-  const result = useGameResult(cancelled ? undefined : gameId, useSessionUserId())
-  const data = result.data
-  const titles = useMyTitles()
+  const openPlayer = useOpenPlayer()
   const wear = useWearTitle()
   const training = useStartTraining()
   const matchmaking = useStartMatchmaking()
   const difficulty = useBotDifficulty((state) => state.difficulty)
+  const shareLink = useShare()
   const [step, setStep] = useState(0)
   const [sequenceDone, setSequenceDone] = useState(!celebrate)
+  const [wornTier, setWornTier] = useState<MasteryTier | null>(null)
   const [reportOpen, setReportOpen] = useState(false)
   const [blockOpen, setBlockOpen] = useState(false)
   // Deux pages verticales fixes (résultat, Détails du duel), hauteur mesurée sous la barre.
@@ -162,46 +173,38 @@ function DuelResultContent({ gameId, game, topic, topicId, category, celebrate =
   // Zone des pages trop courte (iPhone Duo plié) : résultat compact (`resultat.md` § 4 bis).
   const compact = pageHeight > 0 && pageHeight < COMPACT_RESULT_HEIGHT
   const [page, setPage] = useState(0)
-  const hasReview = useMemo(() => !cancelled && reviewRoundsOf(game).length > 0, [cancelled, game])
 
-  const isPlayer1 = game.player1Id === userId
-  const opponentId = data?.opponentId ?? (isPlayer1 ? game.player2Id : game.player1Id)
-  const bot = data?.botGame ?? game.player2Type === 'BOT'
-  const opponentName = data?.opponent?.pseudonym ?? (isPlayer1 ? game.player2Name : game.player1Name) ?? (bot ? t('topic.bot') : t('topic.opponent'))
-  const myScore = data?.myScore ?? (isPlayer1 ? game.player1Score : game.player2Score)
-  const theirScore = data?.opponentScore ?? (isPlayer1 ? game.player2Score : game.player1Score)
-  const winner = data?.winnerId ?? game.winnerId
-  const outcome: MatchOutcome = game.forfeiterId === userId ? 'forfeit' : winner === null ? 'draw' : winner === userId ? 'win' : 'loss'
-  const resolvedTopicId = data?.topic.topicId ?? topicId ?? game.topicId ?? ''
-  const playTopic = { topicId: resolvedTopicId, name: topic, category }
-  const rematch = useRematchRequest({ opponentId, topic: playTopic, gameId })
-  const myAvatar = useMyAvatar()
-  const shareLink = useShare()
-  const opponentAvatar = usePlayerAvatar(opponentId, !bot)
-  const opponentPremium = usePlayerPremium(opponentId, !bot)
-  // Offre de blocage après un signalement (`resultat.md` § Signalements), sauf joueur déjà bloqué.
-  const opponentBlocked = usePlayerProfile(bot ? undefined : (opponentId ?? undefined), useSessionUserId()).data?.blocked === true
-  const block = useBlockPlayer({ userId: opponentId ?? '', pseudonym: opponentName })
-  const identity = usePlayerIdentity()
-  // Elo à l'instant de la partie (snapshot du bilan) : une partie consultée plus tard ne doit pas afficher l'Elo
-  // courant du profil. Le repli sur `/api/me` ne sert qu'avant l'arrivée du bilan.
-  const gameProgression = data?.progression
-  const rating = gameProgression?.rating ?? me.data?.progression?.rating ?? 0
-  const myTier = gameProgression ? tierOf(gameProgression.rating) : me.data?.progression ? tierOf(me.data.progression.rating) : undefined
-  const opponentTier = data && data.opponentRated && data.opponentRating != null ? tierOf(data.opponentRating) : undefined
-  // La série est lue avant d'ouvrir la séquence : son écran vient en premier et ne doit pas s'insérer en cours de route.
-  const streak = useStreakUnlock(userId, celebrate && !bot)
-  const streakPending = celebrate && !sequenceDone && !bot && !streak.isFetched
-  const unlocks = celebrate && data && !sequenceDone && !streakPending ? unlocksOf(data, streak.data ?? null) : []
+  const { topic, me, opponent } = data
+  const topicName = topic.name
+  const myId = me.player.playerId
+  const opponentId = opponent?.player.playerId ?? null
+  const bot = data.botDifficulty !== null
+  const cancelled = data.outcome === 'CANCELLED'
+  const hasReview = !cancelled && data.rounds.length > 0
+  const myName = me.player.pseudonym
+  const opponentName = bot ? t('topic.bot') : (opponent?.player.pseudonym ?? t('topic.opponent'))
+  const myScore = data.myScore
+  const theirScore = data.opponentScore
+  const outcome: MatchOutcome = data.forfeiterId === myId ? 'forfeit' : data.outcome === 'WIN' ? 'win' : data.outcome === 'LOSS' ? 'loss' : 'draw'
+  const rematch = useRematchRequest({ opponentId, topicId: topic.topicId, gameId })
+  const block = useBlockPlayer({ playerId: opponentId ?? '', pseudonym: opponentName })
+  const myAvatar = playerAvatar(me.player)
+  // Elo du bilan de la partie, à défaut l'Elo courant (le serveur choisit) ; le cadre de rang s'en déduit.
+  const rating = data.elo?.rating ?? me.rating ?? 0
+  const myTier = data.elo || me.rating !== null ? tierOf(rating) : undefined
+  const opponentRating = data.elo?.opponentRated ? data.elo.opponentRating : null
+  const opponentTier = opponentRating === null ? undefined : tierOf(opponentRating)
+  const unlocks = celebrate && !sequenceDone ? unlocksOf(data) : []
+  const mastery = data.mastery
 
   // ─── Séquence de déblocages : une page par déblocage, balayables ───
-  if (unlocks.length > 0 && data) {
+  if (unlocks.length > 0) {
     const current = unlocks[Math.min(step, unlocks.length - 1)]
     const share = () =>
       current &&
       shareLink({
         kind: 'topic',
-        id: resolvedTopicId,
+        id: topic.topicId,
         message:
           current.kind === 'streak'
             ? t('result.shareStreak', { days: current.days })
@@ -209,7 +212,7 @@ function DuelResultContent({ gameId, game, topic, topicId, category, celebrate =
               ? t('result.shareRank', { tier: tierLabel(current.tier) })
               : current.kind === 'badge'
                 ? t('result.shareBadge', { badge: badgeUnlockOf(current.badge, t).name })
-                : t('result.shareTitle', { topic }),
+                : t('result.shareTitle', { topic: topicName }),
       })
     const pages = unlocks.map((unlock) => {
       if (unlock.kind === 'streak')
@@ -242,21 +245,21 @@ function DuelResultContent({ gameId, game, topic, topicId, category, celebrate =
           />
         )
       }
-      const key = `${resolvedTopicId}:${unlock.tier}`
-      const nextTier = MASTERY_TIERS[MASTERY_TIERS.indexOf(unlock.tier) + 1]
-      const name = titleLabel(data.topic, unlock.tier, language)
+      // Le dernier palier atteint est celui de la maîtrise : son suivant et l'XP qui y mène viennent du serveur.
+      const current = mastery?.tier === unlock.tier
+      const nextTier = current ? (mastery?.nextTier ?? undefined) : undefined
       return (
         <TitleUnlock
           key={`title-${unlock.tier}`}
           tier={unlock.tier}
-          title={name}
-          topic={topic}
+          title={titleLabel({ tier: unlock.tier, topicName, custom: unlock.title }, language)}
+          topic={topicName}
           text={t('result.titleText')}
           next={nextTier}
-          nextRule={nextTier ? t('result.titleNext', { xp: formatNumber(MASTERY_XP[nextTier]) }) : undefined}
-          worn={titles.data?.equippedKey === key}
-          wearing={wear.isPending && wear.variables === key}
-          onWear={() => wear.mutate(key)}
+          nextRule={nextTier && mastery ? t('result.titleNext', { xp: formatNumber(mastery.xp + mastery.remainingXp) }) : undefined}
+          worn={wornTier === unlock.tier}
+          wearing={wear.wearing?.topicId === topic.topicId && wear.wearing.tier === unlock.tier}
+          onWear={() => wear.mutate({ topicId: topic.topicId, tier: unlock.tier }, { onSuccess: () => setWornTier(unlock.tier) })}
         />
       )
     })
@@ -269,7 +272,7 @@ function DuelResultContent({ gameId, game, topic, topicId, category, celebrate =
 
   // ─── Résultat ───
   const outcomeLabel = { win: t('result.win'), loss: t('mobile.result.loss'), draw: t('mobile.result.draw'), forfeit: t('result.forfeit') }[outcome]
-  const chatRecap = t('result.chatRecap', { topic, outcome: outcomeLabel, mine: myScore, theirs: theirScore })
+  const chatRecap = t('result.chatRecap', { topic: topicName, outcome: outcomeLabel, mine: myScore, theirs: theirScore })
   const nextTier = myTier ? ORDER[ORDER.indexOf(myTier) + 1] : undefined
   const nextElo = nextTier
     ? tokens.tier[nextTier].minElo > rating
@@ -280,13 +283,12 @@ function DuelResultContent({ gameId, game, topic, topicId, category, celebrate =
         })
       : t('result.nextElo', { tier: tierLabel(nextTier), elo: formatNumber(tokens.tier[nextTier].minElo) })
     : undefined
-  const mastery = data?.topicMastery
-  const pendingReward = !data || data.reward === null
+  const pendingReward = data.reward === null
   const eloSummary = (
     <EloSummary
       compact={compact}
       elo={rating}
-      delta={data?.rated ? (data.eloDelta ?? 0) : 0}
+      delta={data.elo?.rated ? data.elo.ratingChange : 0}
       // Écran court : sans le prochain rang, la place manque (2026-11-14).
       next={compact ? undefined : nextElo}
     />
@@ -296,7 +298,7 @@ function DuelResultContent({ gameId, game, topic, topicId, category, celebrate =
       tier={mastery ? tierLabel(mastery.tier as TierCode) : '—'}
       next={mastery?.nextTier ? tierLabel(mastery.nextTier as TierCode) : undefined}
       gained={mastery?.xpGained ?? 0}
-      remaining={mastery?.tierRemainingXp ?? 0}
+      remaining={mastery?.remainingXp ?? 0}
       size={compact ? 104 : 150}
       compact={compact}
       state={pendingReward ? 'pending' : 'done'}
@@ -326,9 +328,7 @@ function DuelResultContent({ gameId, game, topic, topicId, category, celebrate =
                       }
                     />
                   )}
-                  {opponentId && !data?.opponentDeleted && (
-                    <IconButton icon={FlagIcon} label={t('result.reportPlayer', { name: opponentName })} onPress={() => setReportOpen(true)} />
-                  )}
+                  {opponentId && <IconButton icon={FlagIcon} label={t('result.reportPlayer', { name: opponentName })} onPress={() => setReportOpen(true)} />}
                 </>
               )}
             </View>
@@ -342,26 +342,26 @@ function DuelResultContent({ gameId, game, topic, topicId, category, celebrate =
                   <View style={{ flex: 1, justifyContent: 'space-between', gap: tokens.space[5], paddingHorizontal: tokens.space[5] }}>
                     <ResultHeader
                       outcome={cancelled ? 'draw' : outcome}
-                      topic={topic}
+                      topic={topicName}
                       me={{
                         name: myName,
                         src: myAvatar,
                         tier: myTier,
                         score: myScore,
-                        streak: streakOf(game, userId),
-                        premium: identity.myPremium,
-                        onOpen: identity.open(userId),
+                        streak: streakOf(data.rounds, 'myAnswer'),
+                        premium: me.player.premium,
+                        onOpen: openPlayer(myId),
                       }}
                       opponent={{
                         name: opponentName,
-                        src: opponentAvatar,
+                        src: bot ? undefined : playerAvatar(opponent?.player),
                         tier: opponentTier,
                         score: theirScore,
-                        streak: streakOf(game, opponentId),
-                        meta: bot ? (BOT_LEVEL()[data?.botDifficulty ?? game.botDifficulty ?? ''] ?? t('topic.bot')) : undefined,
-                        premium: !bot && opponentPremium,
+                        streak: streakOf(data.rounds, 'opponentAnswer'),
+                        meta: bot ? (BOT_LEVEL()[data.botDifficulty ?? ''] ?? t('topic.bot')) : undefined,
+                        premium: !bot && (opponent?.player.premium ?? false),
                         // Le robot et un compte supprimé n'ont pas de fiche.
-                        onOpen: bot || data?.opponentDeleted ? undefined : identity.open(opponentId),
+                        onOpen: bot ? undefined : openPlayer(opponentId),
                       }}
                     />
                     {bot || cancelled ? (
@@ -391,15 +391,15 @@ function DuelResultContent({ gameId, game, topic, topicId, category, celebrate =
                             loading={training.isPending}
                             onPress={() => {
                               router.back()
-                              training.mutate({ topic: playTopic, difficulty })
+                              training.mutate({ topicId: topic.topicId, difficulty })
                             }}
                           >
                             {t('result.replay')}
                           </Button>
                         ) : (
                           <Button full icon={LightningIcon} loading={rematch.sending} disabled={rematch.state !== 'idle' || !opponentId} onPress={rematch.send}>
-                            {rematch.state === 'pending' && rematch.seconds > 0
-                              ? t('result.rematchWaiting', { seconds: rematch.seconds })
+                            {rematch.state === 'pending' && rematch.countdown
+                              ? t('result.rematchWaiting', { countdown: rematch.countdown })
                               : rematch.state === 'refused'
                                 ? t('result.rematchRefused')
                                 : t('result.rematch')}
@@ -414,7 +414,7 @@ function DuelResultContent({ gameId, game, topic, topicId, category, celebrate =
                           loading={matchmaking.isPending}
                           onPress={() => {
                             router.back()
-                            matchmaking.mutate(playTopic)
+                            matchmaking.mutate(topic.topicId)
                           }}
                         >
                           {t('result.newOpponent')}
@@ -437,7 +437,7 @@ function DuelResultContent({ gameId, game, topic, topicId, category, celebrate =
                 {/* Page 2 : Détails du duel. */}
                 {hasReview ? (
                   <View style={{ flex: 1, paddingBottom: insets.bottom + tokens.space[3] }}>
-                    <DuelReview game={game} me={userId} myName={myName} opponentName={opponentName} canReport compact={compact} />
+                    <DuelReview gameId={gameId} rounds={data.rounds} myName={myName} opponentName={opponentName} canReport compact={compact} />
                   </View>
                 ) : null}
               </ResultPages>
@@ -452,8 +452,8 @@ function DuelResultContent({ gameId, game, topic, topicId, category, celebrate =
           userId={opponentId}
           name={opponentName}
           gameId={gameId}
-          subtitle={t('result.reportContext', { topic })}
-          onBlock={opponentBlocked ? undefined : () => setBlockOpen(true)}
+          subtitle={t('result.reportContext', { topic: topicName })}
+          onBlock={() => setBlockOpen(true)}
         />
       )}
       <BlockPlayerDialog open={blockOpen} name={opponentName} onClose={() => setBlockOpen(false)} onConfirm={() => block.mutate(true)} />

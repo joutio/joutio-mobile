@@ -1,21 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { View } from 'react-native'
-import {
-  CategoryTile,
-  CodeInput,
-  ForceDark,
-  Logo,
-  PageDots,
-  RadioGroup,
-  SocialButton,
-  SplashLogo,
-  tokens,
-  TopicCard,
-  TopicTile,
-  TopicRow,
-  useTheme,
-  type CategoryCode,
-} from '@/design-system'
+import { CodeInput, ForceDark, Logo, PageDots, RadioGroup, SocialButton, SplashLogo, tokens, TopicCard, TopicTile, TopicRow, useTheme } from '@/design-system'
 import { SAMPLE_BANNER, SAMPLE_IMAGE, Specimen } from './kit'
 
 export function LogoDemo() {
@@ -82,34 +67,6 @@ export function CodeInputDemo() {
   )
 }
 
-const TILES: CategoryCode[] = ['HISTORY', 'SCIENCE', 'MOVIES', 'SPORTS', 'MUSIC', 'GAMES']
-
-export function CategoryTileDemo() {
-  const [selected, setSelected] = useState<CategoryCode[]>(['HISTORY'])
-  const full = selected.length === 3
-  return (
-    <Specimen label="1 à 3 choix ; au 3e, les autres se désactivent">
-      {[TILES.slice(0, 3), TILES.slice(3)].map((row, index) => (
-        <View key={index} style={{ flexDirection: 'row', gap: tokens.space[3] }}>
-          {row.map((category) => {
-            const on = selected.includes(category)
-            return (
-              <CategoryTile
-                key={category}
-                category={category}
-                selected={on}
-                disabled={full && !on}
-                onToggle={() => setSelected(on ? selected.filter((item) => item !== category) : [...selected, category])}
-                style={{ flex: 1 }}
-              />
-            )
-          })}
-        </View>
-      ))}
-    </Specimen>
-  )
-}
-
 export function PageDotsDemo() {
   return (
     <Specimen label="Étapes 1, 2, 3">
@@ -135,7 +92,8 @@ export function TopicRowDemo() {
         <View style={{ borderRadius: radius.lg, backgroundColor: colors.surface, overflow: 'hidden' }}>
           <RadioGroup label="Premier thème">
             {TOPICS.map((topic, index) => (
-              <TopicRow official
+              <TopicRow
+                official
                 key={topic.id}
                 {...topic}
                 control="radio"

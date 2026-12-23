@@ -1,4 +1,4 @@
-import { useMe } from '@joutio/client/me'
+import { createNotificationDeduplicator } from '@joutio/client/account'
 import * as Notifications from 'expo-notifications'
 import { useRootNavigationState, useSegments } from 'expo-router'
 import { router } from '@/shared/navigation/router'
@@ -8,9 +8,7 @@ import { useSessionStore } from '@/features/auth/session-store'
 import { getUserId, onBeforeSessionClear } from '@/lib/auth'
 import { useOpenNotification } from '../hooks/use-open-notification'
 import { devicePushTokenChanged, syncExpoPush, unregisterExpoPush } from '../lib/expo-push'
-import { createNotificationDeduplicator } from '@joutio/client/notifications'
 import { parsePushNotice, type PushNotice } from '../lib/push-target'
-import { useSessionUserId } from '@/features/auth'
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({ shouldShowBanner: false, shouldShowList: false, shouldPlaySound: false, shouldSetBadge: false }),
@@ -87,7 +85,6 @@ export function ExpoPushRuntime() {
  * au retour au premier plan, rouvre les ressources vivantes (défis, pastille) ; la boîte se relit à l'ouverture.
  */
 function PendingPush({ pending, onOpened }: { pending: PushNotice; onOpened: () => void }) {
-  const me = useMe(useSessionUserId())
   const navigation = useRootNavigationState()
   const segments = useSegments() as string[]
   const inApp = segments[0] === '(app)'
@@ -95,8 +92,7 @@ function PendingPush({ pending, onOpened }: { pending: PushNotice; onOpened: () 
   const open = useOpenNotification()
 
   useEffect(() => {
-    if (!navigation?.key || !me.data?.onboardingCompleted) return
-    if (me.data.userId !== getUserId()) return
+    if (!navigation?.key) return
     if (pending.userId === getUserId() && outsidePlayerFlow) {
       router.replace('/home')
       return
@@ -106,6 +102,6 @@ function PendingPush({ pending, onOpened }: { pending: PushNotice; onOpened: () 
     void Notifications.clearLastNotificationResponseAsync().catch(() => undefined)
     if (pending.userId !== getUserId()) return
     void open(pending, pending.userId)
-  }, [pending, navigation?.key, me.data?.userId, me.data?.onboardingCompleted, inApp, outsidePlayerFlow, open, onOpened])
+  }, [pending, navigation?.key, inApp, outsidePlayerFlow, open, onOpened])
   return null
 }

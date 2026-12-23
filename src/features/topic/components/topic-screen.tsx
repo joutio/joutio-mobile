@@ -1,4 +1,3 @@
-import { topicDescription } from '@joutio/client/authoring'
 import { useShare } from '@/features/share'
 import { useLocalSearchParams } from 'expo-router'
 import { router } from '@/shared/navigation/router'
@@ -23,7 +22,6 @@ import {
   ProgressBar,
   Stat,
   TabScrollView,
-  useTransitionDone,
   Pill,
   Text,
   useTheme,
@@ -31,9 +29,9 @@ import {
   tokens,
   WarningCircleIcon,
 } from '@/design-system'
-import { useMe } from '@joutio/client/me'
-import { topicName } from '@/shared/utils/topic-name'
-import { useFollowTopic, useTopicLeaderboard, useTopicOverview } from '../hooks/use-topic'
+import { useSessionScreen } from '@joutio/client/account'
+import { useTopicScreen, type TopicItem } from '@joutio/client/topics'
+import { useFollowTopic } from '../hooks/use-topic'
 import { formatNumber, tierLabel } from '../lib/format'
 import type { WallPostMock } from '../lib/wall-mocks'
 import { BOARD_TOP, BoardTab, MyBoardRow } from './board-tab'
@@ -43,7 +41,6 @@ import { GamesTab } from './games-tab'
 import { ProgressTab } from './progress-tab'
 import { CommentsSheet, PostSheet, useWall, WallTab } from './wall-tab'
 import { categoryKey, t, useT } from '@/lib/i18n'
-import { useSessionUserId } from '@/features/auth'
 
 // MVP : conserver le Mur et ses maquettes pour sa réactivation.
 const WALL_ENABLED: boolean = false
@@ -56,7 +53,7 @@ const _TABS = [
 ] as const
 type Tab = (typeof _TABS)[number]['value']
 
-/** Paramètres de navigation : l'en-tête s'affiche sans attendre l'overview. */
+/** Paramètres de navigation : l'en-tête s'affiche sans attendre l'écran. */
 export interface TopicRouteParams {
   id: string
   name?: string
@@ -72,13 +69,10 @@ const RANKINGS_PATH = { home: '/home/rankings', topics: '/topics/rankings', prof
 const HISTORY_PATH = { home: '/home/history', topics: '/topics/history', profile: '/profile/history', social: '/social/history' } as const
 
 /** Ouvre la Fiche sujet depuis un onglet (Accueil, Sujets, Profil ou Social), dans la pile de cet onglet. */
-export function openTopic(
-  tab: TopicStack,
-  topic: { topicId: string; names: Record<string, string>; bannerUrl: string | null; imageUrl: string | null; category: string | null },
-) {
+export function openTopic(tab: TopicStack, topic: TopicItem) {
   router.push({
     pathname: TOPIC_PATH[tab],
-    params: { id: topic.topicId, name: topicName(topic.names), image: topic.bannerUrl ?? topic.imageUrl ?? undefined, category: topic.category ?? undefined },
+    params: { id: topic.topicId, name: topic.name, image: topic.bannerUrl ?? undefined, category: topic.category },
   })
 }
 
@@ -94,19 +88,16 @@ function Loading() {
 
 /**
  * Fiche sujet (`design/specs/screens/fiche-sujet.md`) : image en parallaxe, actions et chiffres du sujet, onglets
- * Parties, Classement et Progression (Mur conservé, désactivé pour le MVP). Tirer recharge toute la page.
+ * Parties, Classement et Progression (Mur conservé, désactivé pour le MVP), tous lus sur `TopicScreen`. Tirer relit
+ * l'écran.
  */
 export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
   const t = useT()
   const params = useLocalSearchParams<TopicRouteParams>()
   const topicId = params.id
-  const me = useMe(useSessionUserId())
-  const pseudonym = me.data?.pseudonym ?? t('mobile.authoring.me')
-  const overview = useTopicOverview(topicId)
-  // L'écran s'ouvre tout de suite (titre et image viennent de la navigation) ; le contenu lourd attend la fin de la
-  // transition, des squelettes à sa place.
-  const ready = useTransitionDone()
-  const board = useTopicLeaderboard(topicId, ready)
+  const pseudonym = useSessionScreen().data?.player?.pseudonym ?? t('mobile.authoring.me')
+  // L'écran s'ouvre tout de suite (titre et image viennent de la navigation), des squelettes à la place du contenu.
+  const screen = useTopicScreen(topicId)
   const follow = useFollowTopic(topicId)
   const wall = useWall(pseudonym)
 
@@ -115,23 +106,22 @@ export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
   const [postOpen, setPostOpen] = useState(false)
   const [commented, setCommented] = useState<WallPostMock>()
 
-  const data = overview.data
-  const topic = data?.topic
-  // Description dans la langue du joueur, sinon la française (2026-11-13).
-  const description = topic ? topicDescription(topic, me.data?.language ?? 'fr') : null
-  const name = topic ? topicName(topic.names) : (params.name ?? '')
-  const category = toCategoryCode(topic?.category ?? params.category)
-  const image = topic?.bannerUrl ?? topic?.imageUrl ?? params.image ?? undefined
-  const followed = topic?.followed ?? false
+  const data = screen.data
+  // Nom et description dans la langue du joueur, repli français (BFF).
+  const description = data?.description ?? null
+  const name = data?.name ?? params.name ?? ''
+  const category = data?.category ?? toCategoryCode(params.category)
+  const image = data ? (data.bannerUrl ?? undefined) : params.image
+  const followed = data?.following ?? false
 
-  const myEntry = board.data?.me
+  const myEntry = data?.me
   // Ligne du joueur sous le classement, quand il est hors du top : l'onglet affiché est lu par `bottomBar`, l'écran ne
   // tient pas d'état d'onglet (changer d'onglet ne le rend pas de nouveau).
   const myRowBelow = myEntry !== undefined && myEntry !== null && myEntry.rank > BOARD_TOP
 
   const toggleFollow = () => {
     // Une requête en cours : on ignore les appuis répétés.
-    if (!topic || follow.isPending) return
+    if (!data || follow.isPending) return
     if (!followed) return follow.mutate(true)
     // Ne plus suivre se confirme : on évite les allers-retours en rafale (et les notifications d'abonnés qui vont avec).
     showDialog({
@@ -149,7 +139,7 @@ export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
   const shareLink = useShare()
   const share = () => shareLink({ kind: 'topic', id: topicId, message: t('share.topicText', { topic: name }), title: t('share.topicTitle') })
 
-  if (overview.isError) {
+  if (screen.isError) {
     return (
       <View style={{ flex: 1, justifyContent: 'center', padding: tokens.space[5] }}>
         <EmptyState
@@ -161,7 +151,7 @@ export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
               <Button variant="gray" tone="neutral" onPress={() => router.back()}>
                 {t('topic.back')}
               </Button>
-              <Button loading={overview.isRefetching} onPress={() => void overview.refetch()}>
+              <Button loading={screen.isRefetching} onPress={() => void screen.refetch()}>
                 {t('callback.retry')}
               </Button>
             </View>
@@ -172,9 +162,9 @@ export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
   }
 
   const stats = [
-    { label: t('topic.mastery'), value: data?.myProgress ? tierLabel(data.myProgress.tier) : '—' },
-    { label: t('topic.followers'), value: topic ? formatNumber(topic.followersCount) : '—' },
-    { label: t('topic.questions'), value: topic ? formatNumber(topic.questionsCount) : '—' },
+    { label: t('topic.mastery'), value: data ? tierLabel(data.mastery.tier) : '—' },
+    { label: t('topic.followers'), value: data ? formatNumber(data.followers) : '—' },
+    { label: t('topic.questions'), value: data ? formatNumber(data.questions) : '—' },
   ]
 
   return (
@@ -182,13 +172,13 @@ export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
       <CollapsibleTabsScreen<Tab>
         image={image}
         title={name}
-        official={topic?.official ?? false}
+        official={data?.official ?? false}
         eyebrow={<Pill category={category}>{t(categoryKey(category))}</Pill>}
         onBack={() => router.back()}
         barTitleStart
         right={
           <>
-            {overview.data?.permissions?.canContribute && (
+            {data?.role && (
               <ParallaxIconButton
                 icon={PencilSimpleIcon}
                 label={t('mobile.topic.edit')}
@@ -196,7 +186,7 @@ export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
               />
             )}
             <ParallaxIconButton icon={ShareNetworkIcon} label={t('profile.share')} onPress={share} />
-            {topic && (
+            {data && (
               <Menu items={[{ label: t('topicReport.action'), icon: FlagIcon, onPress: () => setReportOpen(true) }]}>
                 {(open) => <ParallaxIconButton icon={DotsThreeVerticalIcon} label={t('player.more')} onPress={open} />}
               </Menu>
@@ -209,7 +199,7 @@ export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
             {!!description && <Text color="muted">{description}</Text>}
             <View style={{ flexDirection: 'row', gap: tokens.space[3] }}>
               {/* 65 / 35 : le duel est l'action principale. */}
-              <Button full icon={LightningIcon} style={{ flex: 65 }} disabled={topic?.status !== 'PUBLISHED'} onPress={() => setDuelOpen(true)}>
+              <Button full icon={LightningIcon} style={{ flex: 65 }} disabled={!data || data.closed} onPress={() => setDuelOpen(true)}>
                 {t('topic.duel')}
               </Button>
               <Button
@@ -217,7 +207,7 @@ export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
                 icon={followed ? CheckIcon : undefined}
                 variant={followed ? 'gray' : 'tinted'}
                 tone={followed ? 'neutral' : 'accent'}
-                disabled={!topic}
+                disabled={!data}
                 accessibilityState={{ selected: followed }}
                 loading={follow.isPending}
                 style={{ flex: 35 }}
@@ -226,7 +216,6 @@ export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
                 {followed ? t('topic.followed') : t('topic.follow')}
               </Button>
             </View>
-            {topic?.status === 'DRAFT' && <Text color="muted">{t('topic.draft')}</Text>}
             <View style={{ flexDirection: 'row', gap: tokens.space[3] }}>
               {data
                 ? stats.map((stat) => <Stat key={stat.label} {...stat} compact />)
@@ -234,13 +223,7 @@ export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
             </View>
             {/* Questions déjà jouées sur le total du sujet, en carte comme les sections Bilan, sans titre (`fiche-sujet.md`
                 § 1, 2026-11-07) : « Progression » seul ne disait pas ce qui progressait. */}
-            {data && (
-              <PlayedQuestions
-                done={data.myProgress?.completedQuestions ?? 0}
-                total={data.myProgress?.totalQuestions ?? data.topic.questionsCount}
-                percent={data.myProgress?.completionPercent ?? 0}
-              />
-            )}
+            {data && <PlayedQuestions done={data.playedQuestions} total={data.questions} />}
           </View>
         }
         tabsLabel={t('topic.tabs')}
@@ -249,15 +232,28 @@ export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
           {
             value: 'games',
             label: t('topic.tabGames'),
-            content: <GamesTab topicId={topicId} topicName={name} historyPath={HISTORY_PATH[stack]} />,
+            content: <GamesTab topicId={topicId} topicName={name} games={data?.recentGames} historyPath={HISTORY_PATH[stack]} />,
           },
           {
             value: 'board',
             label: t('topic.tabBoard'),
-            content: <BoardTab topicId={topicId} topicName={name} rankingsPath={RANKINGS_PATH[stack]} bottomInset={myRowBelow ? 64 : 0} />,
+            content: (
+              <BoardTab
+                topicId={topicId}
+                topicName={name}
+                rows={data?.leaderboard}
+                me={myEntry ?? null}
+                rankingsPath={RANKINGS_PATH[stack]}
+                bottomInset={myRowBelow ? 64 : 0}
+              />
+            ),
           },
           ...(WALL_ENABLED ? [{ value: 'wall' as const, label: t('mobile.topic.wall'), content: <WallTab wall={wall} onComment={setCommented} /> }] : []),
-          { value: 'progress', label: t('topic.tabProgress'), content: data ? <ProgressTab overview={data} /> : <Loading /> },
+          {
+            value: 'progress',
+            label: t('topic.tabProgress'),
+            content: data ? <ProgressTab topicId={topicId} topicName={name} mastery={data.mastery} titles={data.titles} /> : <Loading />,
+          },
         ]}
         floating={(active) =>
           WALL_ENABLED && active === 'wall' ? (
@@ -272,9 +268,9 @@ export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
           ) : undefined
         }
         bottomBar={(active) => (active === 'board' && myRowBelow ? <MyBoardRow entry={myEntry} /> : undefined)}
-        onRefresh={() => Promise.all([overview.refetch(), board.refetch()])}
+        onRefresh={() => screen.refetch()}
       />
-      <DuelSheet open={duelOpen} onClose={() => setDuelOpen(false)} topic={{ topicId, name, category }} />
+      <DuelSheet open={duelOpen} onClose={() => setDuelOpen(false)} topic={{ topicId, name }} />
       <ReportTopicSheet open={reportOpen} onClose={() => setReportOpen(false)} topicId={topicId} name={name} />
       <PostSheet open={postOpen} onClose={() => setPostOpen(false)} topic={name} onPublish={wall.publish} />
       <CommentsSheet post={commented} me={pseudonym} onClose={() => setCommented(undefined)} />
@@ -285,10 +281,11 @@ export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
 const questionsLabel = (count: number) => t(count > 1 ? 'topic.questionsMany' : 'topic.questionsOne', { count: formatNumber(count) })
 
 /** Questions jouées : la part du sujet déjà vue en duel, et ce qui reste à découvrir. */
-function PlayedQuestions({ done, total, percent }: { done: number; total: number; percent: number }) {
+function PlayedQuestions({ done, total }: { done: number; total: number }) {
   const t = useT()
   const { colors, radius } = useTheme()
   const left = Math.max(0, total - done)
+  const percent = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0
   return (
     <View style={{ gap: tokens.space[2], borderRadius: radius.lg, backgroundColor: colors.surface, padding: tokens.space[5] }}>
       <ProgressBar label={t('topic.played', { done: formatNumber(done), total: questionsLabel(total) })} value={percent} showValue />

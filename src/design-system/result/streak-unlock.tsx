@@ -1,4 +1,4 @@
-import { nextStreakMilestone } from '@joutio/client/profile'
+import { nextStreakMilestone } from '@joutio/client/player'
 import { View } from 'react-native'
 import { FireIcon } from '../icons'
 import { Text } from '../primitives/text'
@@ -58,7 +58,9 @@ export function StreakUnlock({ days, nextRule }: StreakUnlockProps) {
               label: daysLabel(next),
               rule: nextRule ?? t('ds.stillDays', { count: daysLabel(next - days) }),
               preview: (
-                <View style={{ width: 48, height: 48, borderRadius: radius.full, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' }}>
+                <View
+                  style={{ width: 48, height: 48, borderRadius: radius.full, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' }}
+                >
                   <FireIcon size={28} weight="fill" color={colors.muted} />
                 </View>
               ),

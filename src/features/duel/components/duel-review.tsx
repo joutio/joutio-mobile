@@ -16,50 +16,42 @@ import {
   type ReviewAnswer,
   type ReviewRoundTab,
 } from '@/design-system'
-import { Arena, localizedQuestion, type GameRoundState, type GameState } from '@joutio/client/game'
+import type { AnswerView, QuestionChoice, ReviewRound } from '@joutio/client/game'
 import { ReportQuestionSheet } from './report-sheets'
-import { currentLanguage, useT } from '@/lib/i18n'
+import { useT } from '@/lib/i18n'
 
 const GUTTER = tokens.space[5]
 
-/** Manches jouées à revoir : sans aucune, le résultat n'a pas de page « Détails du duel ». */
-export const reviewRoundsOf = (game: GameState): GameRoundState[] => new Arena(game).sortedRounds().filter((round) => round.phase === 'CLOSED')
-
-const answerOf = (round: GameRoundState, playerId: string | null): ReviewAnswer => {
-  const answer = playerId ? round.playerAnswers[playerId] : undefined
-  if (!answer) return 'none'
+const answerOf = (answer: AnswerView | null): ReviewAnswer => {
+  if (!answer?.choice) return 'none'
   return answer.correct ? 'correct' : 'wrong'
 }
 
 interface ReviewPageProps {
-  round: GameRoundState
-  me: string
-  opponent: string | null
+  round: ReviewRound
   myName: string
   opponentName: string
 }
 
 /** Une manche rejouée. Mémoïsée : changer de question ou de detent ne la re-rend pas. */
-const ReviewPage = memo(function ReviewPage({ round, me, opponent, myName, opponentName }: ReviewPageProps) {
+const ReviewPage = memo(function ReviewPage({ round, myName, opponentName }: ReviewPageProps) {
   const { colors } = useTheme()
-  const { questionText, answers, imageAlt } = localizedQuestion(round, currentLanguage())
-  const mine = round.playerAnswers[me]
-  const theirs = opponent ? round.playerAnswers[opponent] : undefined
+  const { text, answers, imageUrl, imageAlt } = round.question
+  const mine = round.myAnswer?.choice ? round.myAnswer : undefined
+  const theirs = round.opponentAnswer?.choice ? round.opponentAnswer : undefined
   const first = mine && (!theirs || mine.timeMs <= theirs.timeMs) ? 'me' : theirs ? 'opponent' : undefined
   const cards = useMemo<(AnswerCardProps & { key: string })[]>(
     () =>
-      Object.keys(answers)
-        .sort()
-        .map((choice) => {
-          const isMine = mine?.choice === choice
-          const isTheirs = theirs?.choice === choice
-          return {
-            key: choice,
-            label: answers[choice] ?? '',
-            state: choice === round.correctAnswer ? 'correct' : isMine || isTheirs ? 'wrong' : 'unchosen',
-            notch: isMine && isTheirs ? 'both' : isMine ? 'me' : isTheirs ? 'opp' : 'none',
-          }
-        }),
+      (Object.keys(answers) as QuestionChoice[]).sort().map((choice) => {
+        const isMine = mine?.choice === choice
+        const isTheirs = theirs?.choice === choice
+        return {
+          key: choice,
+          label: answers[choice] ?? '',
+          state: choice === round.correctAnswer ? 'correct' : isMine || isTheirs ? 'wrong' : 'unchosen',
+          notch: isMine && isTheirs ? 'both' : isMine ? 'me' : isTheirs ? 'opp' : 'none',
+        }
+      }),
     [answers, mine?.choice, theirs?.choice, round.correctAnswer],
   )
   return (
@@ -70,7 +62,7 @@ const ReviewPage = memo(function ReviewPage({ round, me, opponent, myName, oppon
         opponent={{ name: opponentName, seconds: theirs ? theirs.timeMs / 1000 : undefined, points: theirs?.points ?? 0 }}
       />
       <View style={{ flex: 1, minHeight: 0 }}>
-        <QuestionBlock text={questionText} image={round.imageUrl ?? undefined} imageAlt={imageAlt} layout="2x2" answers={cards} notchColor={colors.bg} />
+        <QuestionBlock text={text} image={imageUrl ?? undefined} imageAlt={imageAlt ?? undefined} layout="2x2" answers={cards} notchColor={colors.bg} />
       </View>
     </View>
   )
@@ -87,15 +79,16 @@ const ReviewPage = memo(function ReviewPage({ round, me, opponent, myName, oppon
  * images sont préchargées dès l'ouverture du résultat.</p>
  */
 export const DuelReview = memo(function DuelReview({
-  game,
-  me,
+  gameId,
+  rounds,
   myName,
   opponentName,
   canReport,
   compact = false,
 }: {
-  game: GameState
-  me: string
+  gameId: string
+  /** Les manches closes, dans l'ordre (`ResultScreen.rounds`). */
+  rounds: readonly ReviewRound[]
   myName: string
   opponentName: string
   canReport: boolean
@@ -103,9 +96,7 @@ export const DuelReview = memo(function DuelReview({
   compact?: boolean
 }) {
   const t = useT()
-  const rounds = useMemo(() => reviewRoundsOf(game), [game])
-  const images = useMemo(() => [...new Set(rounds.map((round) => round.imageUrl).filter((url): url is string => Boolean(url)))], [rounds])
-  const opponent = game.player1Id === me ? game.player2Id : game.player1Id
+  const images = useMemo(() => [...new Set(rounds.map((round) => round.question.imageUrl).filter((url): url is string => Boolean(url)))], [rounds])
   const [index, setIndex] = useState(0)
   // Manche affichée, suivie pendant le glissé (onglets et points à jour avant l'arrêt du pager) ; un rendu par changement.
   const shown = useRef(0)
@@ -124,18 +115,18 @@ export const DuelReview = memo(function DuelReview({
   }, [images])
 
   const tabs = useMemo<ReviewRoundTab[]>(
-    () => rounds.map((item) => ({ me: answerOf(item, me), opponent: answerOf(item, opponent), points: item.playerAnswers[me]?.points ?? 0 })),
-    [rounds, me, opponent],
+    () => rounds.map((item) => ({ me: answerOf(item.myAnswer), opponent: answerOf(item.opponentAnswer), points: item.myAnswer?.points ?? 0 })),
+    [rounds],
   )
   // Pages stables : le pager reçoit les mêmes enfants tant que la partie ne change pas.
   const pages = useMemo(
     () =>
       rounds.map((item) => (
         <View key={String(item.round)} style={{ flex: 1 }}>
-          <ReviewPage round={item} me={me} opponent={opponent} myName={myName} opponentName={opponentName} />
+          <ReviewPage round={item} myName={myName} opponentName={opponentName} />
         </View>
       )),
-    [rounds, me, opponent, myName, opponentName],
+    [rounds, myName, opponentName],
   )
 
   const count = rounds.length
@@ -182,9 +173,9 @@ export const DuelReview = memo(function DuelReview({
       <ReportQuestionSheet
         open={reportOpen}
         onClose={() => setReportOpen(false)}
-        questionId={round?.questionId ?? null}
-        gameId={game.gameId}
-        hasImage={Boolean(round?.imageUrl)}
+        questionId={round?.question.questionId ?? null}
+        gameId={gameId}
+        hasImage={Boolean(round?.question.imageUrl)}
         subtitle={t('result.questionOf', { index: index + 1, total: count })}
         onSent={() => setReported([...reported, index])}
       />

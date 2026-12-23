@@ -15,21 +15,38 @@ import {
   useDeviceSettings,
   UserCircleIcon,
   useTheme,
+  type Icon,
 } from '@/design-system'
-import { limitReason, planLimits, PREMIUM_LIMITS as P } from '@joutio/client/premium'
-import { useMe } from '@joutio/client/me'
-import { usePremiumSheet } from './premium-store'
-import { t, useT } from '@/lib/i18n'
-import { useSessionUserId } from '@/features/auth'
+import { t, useT, type MessageKey } from '@/lib/i18n'
+import { usePremiumSheet, type PremiumContext } from './premium-store'
 
-/** Chiffres tirés des limites Premium par défaut, jamais figés dans les textes (`premium.md` § 2). */
-const PERKS = () => [
-  { icon: ProhibitIcon, label: t('premium.perkAds') },
-  { icon: LightningIcon, label: t('premium.perkLimits', { challenges: P.pendingChallenges, rooms: P.openRooms }) },
-  { icon: ChartLineUpIcon, label: t('premium.perkStats') },
-  { icon: UserCircleIcon, label: t('premium.perkAvatars') },
-  { icon: PencilSimpleIcon, label: t('premium.perkCreation', { topics: P.publishedTopics, questions: P.questionsPerTopic }) },
+/** Avantages sans chiffres (`premium.md` § 1) : seule l'accroche est chiffrée, par le refus qui l'ouvre. */
+const PERKS: { icon: Icon; label: MessageKey }[] = [
+  { icon: ProhibitIcon, label: 'premium.perkAds' },
+  { icon: LightningIcon, label: 'premium.perkLimits' },
+  { icon: ChartLineUpIcon, label: 'premium.perkStats' },
+  { icon: UserCircleIcon, label: 'premium.perkAvatars' },
+  { icon: PencilSimpleIcon, label: 'premium.perkCreation' },
 ]
+
+/** L'accroche : l'offre, ou le plafond atteint chiffré par le refus (le plafond du joueur, celui de Premium). */
+function pitchOf(context: PremiumContext): string {
+  if (context === 'offer') return t('premium.soonPitch')
+  if (context === 'team') return t('premium.limitTeam')
+  const { limit, premiumLimit: premium } = context
+  switch (context.reason) {
+    case 'quota':
+      return t('premium.quotaReason', { limit, premium })
+    case 'topics':
+      return t('premium.limitTopics', { premium })
+    case 'questions':
+      return t('premium.limitQuestions', { limit, premium })
+    case 'frozen':
+      return t('premium.limitFrozen', { premium })
+    case 'team':
+      return t('premium.limitTeam')
+  }
+}
 
 /**
  * Feuille Premium (`premium.md`), état **Bientôt** : l'offre n'est pas ouverte (achat StoreKit / Play Billing à venir),
@@ -43,8 +60,6 @@ export function PremiumHost() {
   const hide = usePremiumSheet((state) => state.hide)
   const joined = useDeviceSettings((state) => state.premiumWaitlist)
   const set = useDeviceSettings((state) => state.set)
-  const limits = planLimits(useMe(useSessionUserId()).data)
-  const pitch = context === 'offer' ? t('premium.soonPitch') : limitReason(context, limits)
   return (
     <MobileSheet
       open={open}
@@ -88,12 +103,12 @@ export function PremiumHost() {
             {t('premium.headline')}
           </Text>
           <Text variant="callout" color="muted" align="center">
-            {pitch}
+            {pitchOf(context)}
           </Text>
         </View>
         <ListGroup>
-          {PERKS().map((perk, index) => (
-            <ListRow key={perk.label} icon={perk.icon} label={perk.label} control="none" last={index === PERKS().length - 1} />
+          {PERKS.map((perk, index) => (
+            <ListRow key={perk.label} icon={perk.icon} label={t(perk.label)} control="none" last={index === PERKS.length - 1} />
           ))}
         </ListGroup>
       </View>

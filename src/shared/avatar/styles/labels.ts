@@ -4,9 +4,6 @@ import type { TranslationKey } from './types'
 /** Clé de la tuile « aucun » (attribut retiré). */
 export const NONE_LABEL_KEY: TranslationKey = 'avatar.none'
 
-/** Onglet « Style » (sélecteur de style, géré par la page). */
-export const STYLE_GROUP_ID = 'style'
-
 /** Variantes numérotées (`numberedVariants("variant", 3)` → variant01…variant03). */
 export function numberedVariants(prefix: string, count: number): readonly string[] {
   return Array.from({ length: count }, (_, index) => `${prefix}${String(index + 1).padStart(2, '0')}`)

@@ -1,5 +1,3 @@
-import { useSessionUserId } from '@/features/auth'
-import { useUnreadCount } from '@joutio/client/notifications'
 import { NotificationButton } from '@/features/notifications/components/notification-button'
 import { SettingsButton } from '@/features/settings/components/settings-button'
 import { useScrollToTop } from 'expo-router'
@@ -35,19 +33,15 @@ import {
   TOPIC_TILE_VISUAL,
   TopicTile,
   tokens,
-  toCategoryCode,
   useTheme,
   WarningCircleIcon,
-  type CategoryCode,
   tabBarScrollInsets,
   useTabBarInset,
 } from '@/design-system'
 import { openTopic } from '@/features/topic'
-import { DEFAULT_TOPIC_SORT, type TopicScope, type TopicCardView, type TopicSort } from '@joutio/client/topics'
+import { useTopicsScreen, type TopicCategory, type TopicItem, type TopicScope, type TopicSort } from '@joutio/client/topics'
 import { pageSizeFor } from '../lib/catalogue'
 import { useDebounced } from '@/shared/hooks/use-debounced'
-import { topicName } from '@/shared/utils/topic-name'
-import { useTopicFacets, useTopics } from '../hooks/use-topics'
 import { useOnline } from '@/shared/hooks/use-online'
 import { feedFooterProps, pagedQuery } from '@/shared/utils/paging'
 import { categoryKey, t, useT } from '@/lib/i18n'
@@ -59,13 +53,12 @@ const GAP_Y = tokens.space[5]
 /** Largeur minimale d'une colonne : 3 colonnes sur téléphone, 5 sur l'iPhone Duo ouvert. */
 const MIN_COLUMN = 96
 const columnsFor = (width: number) => Math.max(1, Math.floor((width - GUTTER * 2 + GAP_X) / (MIN_COLUMN + GAP_X)))
-const UNIVERSES = Object.keys(tokens.category) as CategoryCode[]
 const SORTS = (): { value: TopicSort; label: string }[] => [
   { value: 'POPULAR', label: t('topics.sortPopular') },
   { value: 'MOST_PLAYED', label: t('topics.sortPlayed') },
   { value: 'RECENT', label: t('topics.sortRecent') },
 ]
-const DEFAULT_SORT: TopicSort = DEFAULT_TOPIC_SORT
+const DEFAULT_SORT: TopicSort = 'POPULAR'
 /** « Mes thèmes » (`sujets.md` § 2, 2026-11-13, remplace « Masquer les sujets suivis »). */
 const SCOPES = (): { value: TopicScope; label: string; icon: NonNullable<ListRowProps['icon']> }[] => [
   { value: 'ALL', label: t('topics.scopeAll'), icon: SquaresFourIcon },
@@ -74,7 +67,7 @@ const SCOPES = (): { value: TopicScope; label: string; icon: NonNullable<ListRow
 ]
 
 const countLabel = (count: number) => `${count} ${count > 1 ? 'sujets' : 'sujet'}`
-const toggle = (list: readonly CategoryCode[], category: CategoryCode) =>
+const toggle = (list: readonly TopicCategory[], category: TopicCategory) =>
   list.includes(category) ? list.filter((item) => item !== category) : [...list, category]
 
 /** Neuf pictogrammes et titres en squelette, sur la grille des tuiles. */
@@ -108,18 +101,17 @@ export function TopicsScreen() {
   const t = useT()
   // Fin de liste au-dessus de la tab bar native iOS (`useTabBarInset`).
   const tabInset = useTabBarInset()
-  const unread = useUnreadCount(useSessionUserId())
   const { colors } = useTheme()
   const { width } = useWindowDimensions()
   // Autant de colonnes que la largeur en permet (pliable ouvert compris) ; la place restante va aux colonnes.
   const columns = columnsFor(width)
   const tile = (width - GUTTER * 2 - GAP_X * (columns - 1)) / columns
   const cell = width / columns
-  const list = useRef<FlashListRef<TopicCardView>>(null)
+  const list = useRef<FlashListRef<TopicItem>>(null)
   useScrollToTop(list)
 
   const [query, setQuery] = useState('')
-  const [categories, setCategories] = useState<CategoryCode[]>([])
+  const [categories, setCategories] = useState<TopicCategory[]>([])
   const [sort, setSort] = useState<TopicSort>(DEFAULT_SORT)
   const [scope, setScope] = useState<TopicScope>('ALL')
   const [sheetOpen, setSheetOpen] = useState(false)
@@ -127,13 +119,9 @@ export function TopicsScreen() {
 
   const search = useDebounced(query.trim())
   const size = pageSizeFor(columns)
-  const filters = useMemo(
-    () => ({ query: search, categories, sort, hideFollowed: false, followed: scope === 'FOLLOWED', mine: scope === 'MINE', size }),
-    [search, categories, sort, scope, size],
-  )
-  const topics = useTopics(filters)
+  const filters = useMemo(() => ({ q: search || undefined, categories, sort, scope, size }), [search, categories, sort, scope, size])
+  const topics = useTopicsScreen(filters)
   const online = useOnline()
-  const facets = useTopicFacets(search, scope)
 
   // Un changement de recherche, de filtre ou de tri ramène au seuil de collage (ici, le haut de la grille) : tout de
   // suite, puis à l'arrivée des nouveaux résultats (l'ancienne page reste affichée en attendant, `keepPreviousData`).
@@ -153,27 +141,23 @@ export function TopicsScreen() {
   // seul l'échec de la page suivante garde la liste, avec son pied « Réessayer ».
   const failed = topics.isError && !topics.isFetchNextPageError
   const items = useMemo(
-    () => (failed ? [] : [...new Map((topics.data?.pages.flatMap((page) => page.topics) ?? []).map((topic) => [topic.topicId, topic])).values()]),
+    () => (failed ? [] : [...new Map((topics.data?.pages.flatMap((page) => page.topics.content) ?? []).map((topic) => [topic.topicId, topic])).values()]),
     [topics.data, failed],
   )
-  // Compteur : effectifs des facettes, dans la portée « Mes thèmes ».
-  const count = facets.data
-    ? categories.length === 0
-      ? facets.data.total
-      : facets.data.categories.filter((facet) => categories.includes(toCategoryCode(facet.category))).reduce((sum, facet) => sum + facet.count, 0)
-    : items.length
-  // Les codes inconnus des tokens retombent tous sur `GENERAL` : une puce par univers.
-  const quick = facets.data ? [...new Set(facets.data.categories.filter((facet) => facet.count > 0).map((facet) => toCategoryCode(facet.category)))] : []
+  // Compteur et univers : portés par l'écran, dans la portée « Mes thèmes » (les univers sans le filtre d'univers).
+  const first = topics.data?.pages[0]
+  const count = first?.topics.totalElements ?? 0
+  const universes = first?.universes ?? []
+  const quick = universes.filter((universe) => universe.count > 0).map((universe) => universe.category)
   const reset = () => {
     setCategories([])
     setSort(DEFAULT_SORT)
     setScope('ALL')
   }
-  // Tiré vers le bas en haut de la grille : catalogue, univers et cloche se rechargent.
-  const { refreshing, refresh } = useGuardedRefresh(() => Promise.all([topics.refetch(), facets.refetch(), unread.refetch()]))
+  // Tiré vers le bas en haut de la grille : l'écran (catalogue et univers) se relit.
+  const { refreshing, refresh } = useGuardedRefresh(() => topics.refetch())
 
-  // Ce qui reste à charger : connu par les facettes de la même portée.
-  const remaining = facets.data ? count - items.length : 0
+  const remaining = first ? count - items.length : 0
   const remainingLabel = remaining > 0 ? `${remaining} ${remaining > 1 ? 'autres sujets' : 'autre sujet'}` : undefined
   const sortLabel = SORTS().find((option) => option.value === sort)?.label ?? ''
 
@@ -280,7 +264,7 @@ export function TopicsScreen() {
             <View style={{ gap: tokens.space[4] }}>
               <SectionHeader title={t('topics.universes')} />
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tokens.space[3] }}>
-                {UNIVERSES.map((category) => (
+                {universes.map(({ category }) => (
                   <Chip key={category} selected={categories.includes(category)} onPress={() => setCategories(toggle(categories, category))}>
                     {t(categoryKey(category))}
                   </Chip>
@@ -369,11 +353,11 @@ export function TopicsScreen() {
                 <View style={{ paddingLeft: left, paddingBottom: GAP_Y }}>
                   <TopicTile
                     style={{ width: tile }}
-                    official={item.official ?? false}
-                    title={topicName(item.names)}
-                    category={toCategoryCode(item.category)}
+                    official={item.official}
+                    title={item.name}
+                    category={item.category}
                     pictogram={item.pictogramUrl ?? undefined}
-                    image={item.imageUrl ?? item.bannerUrl ?? undefined}
+                    image={item.bannerUrl ?? undefined}
                     onPress={() => openTopic('topics', item)}
                   />
                 </View>

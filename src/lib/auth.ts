@@ -71,6 +71,28 @@ export class SessionRefreshError extends Error {
   }
 }
 
+/**
+ * Rafraîchissement refusé en `interaction_required` : identity demande des actions avant de délivrer un jeton (CGU
+ * changées en cours de session). La session locale est déjà fermée ; l'app reprend la connexion (`resume`) avec ce
+ * refresh token, qui ne sert qu'à cela.
+ */
+export class SignInActionsRequiredError extends SessionRefreshError {
+  constructor() {
+    super('Actions requises avant un nouveau jeton', true)
+    this.name = 'SignInActionsRequiredError'
+  }
+}
+
+const actionsRequiredListeners = new Set<(refreshToken: string) => void>()
+
+/** Abonnement aux rafraîchissements refusés en `interaction_required` (voir {@link SignInActionsRequiredError}). */
+export function onSignInActionsRequired(listener: (refreshToken: string) => void): () => void {
+  actionsRequiredListeners.add(listener)
+  return () => {
+    actionsRequiredListeners.delete(listener)
+  }
+}
+
 /** Abonnement aux fins de session déclenchées par les appels API (401/403). */
 export function onSessionEnded(listener: SessionEndedListener): () => void {
   sessionEndedListeners.add(listener)
@@ -87,10 +109,6 @@ function emitSessionEnded(reason: SessionEndReason, suspension?: SuspensionInfo)
 
 export function getAccessToken(): string | null {
   return accessToken
-}
-
-export function getRefreshToken(): string | null {
-  return refreshToken
 }
 
 export function getUserId(): string | null {
@@ -219,6 +237,9 @@ interface StandardTokenProblem {
   error_description?: string
 }
 
+/** Erreur OIDC d'identity : des actions de connexion restent à faire (`SignInTokenGenerator`). */
+const INTERACTION_REQUIRED = 'interaction_required'
+
 function isDefinitiveRefreshStatus(status: number): boolean {
   return status === 400 || status === 401 || status === 403
 }
@@ -245,6 +266,11 @@ async function performRefresh(): Promise<void> {
   if (!response.ok) {
     const problem = (await response.json().catch(() => null)) as StandardTokenProblem | null
     const description = problem?.error_description ?? problem?.error ?? 'Renouvellement de session impossible'
+    if (problem?.error === INTERACTION_REQUIRED) {
+      await clearSession()
+      for (const listener of [...actionsRequiredListeners]) listener(startedWith)
+      throw new SignInActionsRequiredError()
+    }
     const definitive = isDefinitiveRefreshStatus(response.status)
     const suspended = /account_suspended/i.test(`${problem?.error ?? ''} ${problem?.error_description ?? ''}`)
 
@@ -318,6 +344,8 @@ async function doRestoreSession(): Promise<SessionRestoreResult> {
     try {
       await refreshAccessToken()
     } catch (error) {
+      // Actions requises : la session est déjà rendue à la reprise de connexion.
+      if (error instanceof SignInActionsRequiredError) return { authenticated: false }
       if (error instanceof SessionRefreshError && !error.definitive) {
         // Incident réseau/5xx : on conserve les tokens et on laisse le prochain appel
         // API retenter le refresh plutôt que de déconnecter le joueur.

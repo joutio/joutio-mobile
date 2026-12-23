@@ -1,9 +1,13 @@
 import { View } from 'react-native'
 import { Button, ListGroup, ListRow, MobileSheet, RadioGroup, SectionHeader, tokens } from '@/design-system'
-import type { LeaderboardPeriod, LeaderboardScope, RankingFilters } from '@joutio/client/topics'
+import type { LeaderboardPeriod, LeaderboardScope } from '@joutio/client/topics'
 import { t, useT } from '@/lib/i18n'
 
-type RankingFilterState = Pick<RankingFilters, 'period' | 'scope'>
+/** Les filtres de la feuille : période et portée. */
+export interface RankingFilterState {
+  period: LeaderboardPeriod
+  scope: LeaderboardScope
+}
 
 const PERIODS = (): { value: LeaderboardPeriod; label: string }[] => [
   { value: 'ALL_TIME', label: t('board.allTime') },

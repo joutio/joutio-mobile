@@ -1,22 +1,34 @@
+import { titleLabel, type MasteryItem, type TopicTitleItem } from '@joutio/client/topics'
 import { ListGroup, TabScrollView, TitleRow, tokens } from '@/design-system'
-import type { TopicOverviewView } from '@joutio/client/topics'
-import { titleLabel } from '@joutio/client/topics'
-import { useMyTitles, useWearTitle } from '../hooks/use-topic'
-import { formatNumber, MASTERY_TIERS, MASTERY_XP } from '../lib/format'
 import { useLanguage, useT } from '@/lib/i18n'
+import { useWearTitle } from '../hooks/use-topic'
+import { formatNumber } from '../lib/format'
 
-/** Onglet Progression : tous les titres du sujet et leurs conditions. Un seul porté. */
-export function ProgressTab({ overview }: { overview: TopicOverviewView }) {
+/** Onglet Progression : les sept titres du sujet (`TopicScreen.titles`) et leurs conditions. Un seul porté. */
+export function ProgressTab({
+  topicId,
+  topicName,
+  mastery,
+  titles,
+}: {
+  topicId: string
+  topicName: string
+  mastery: MasteryItem
+  titles: readonly TopicTitleItem[]
+}) {
   const t = useT()
   const language = useLanguage()
-  const titles = useMyTitles()
   const wear = useWearTitle()
-  const { topic, myProgress: progress } = overview
-  const reached = progress ? MASTERY_TIERS.indexOf(progress.tier) : -1
-  // Le premier titre demande au moins une partie humaine terminée (`ProfileUpdateService.updateEquippedTitle`).
-  const played = (progress?.games ?? 0) > 0
-  const label = (tier: (typeof MASTERY_TIERS)[number]) =>
-    titleLabel({ names: topic.names, titles: overview.titles }, tier, language)
+
+  // Un titre verrouillé dit ce qui manque : le premier une partie humaine terminée, les suivants l'XP de leur seuil.
+  const progressOf = (title: TopicTitleItem, index: number) => {
+    if (title.unlockedAt !== null) return undefined
+    if (index === 0) return { value: 0, label: t('topic.oneGameLeft') }
+    return {
+      value: Math.min(100, (mastery.xp / title.xpThreshold) * 100),
+      label: t('topic.xpLeft', { xp: formatNumber(Math.max(0, title.xpThreshold - mastery.xp)) }),
+    }
+  }
 
   return (
     <TabScrollView
@@ -24,33 +36,20 @@ export function ProgressTab({ overview }: { overview: TopicOverviewView }) {
       contentContainerStyle={{ gap: tokens.space[5], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[2], paddingBottom: tokens.space[7] }}
     >
       <ListGroup surface="surface">
-        {MASTERY_TIERS.map((tier, index) => {
-          const earned = played && index <= reached
-          const key = `${topic.topicId}:${tier}`
-          return (
-            <TitleRow
-              key={tier}
-              tier={tier}
-              title={label(tier)}
-              progress={
-                !earned && index === 0
-                  ? { value: 0, label: t('topic.oneGameLeft') }
-                  : !earned && progress && index > 0
-                    ? {
-                        value: Math.min(100, (progress.xp / MASTERY_XP[tier]) * 100),
-                        label: t('topic.xpLeft', { xp: formatNumber(Math.max(0, MASTERY_XP[tier] - progress.xp)) }),
-                      }
-                    : undefined
-              }
-              locked={!earned}
-              worn={titles.data?.equippedKey === key}
-              wearing={wear.isPending && wear.variables === key}
-              disabled={wear.isPending}
-              onWear={() => wear.mutate(titles.data?.equippedKey === key ? null : key)}
-              last={index === MASTERY_TIERS.length - 1}
-            />
-          )
-        })}
+        {titles.map((title, index) => (
+          <TitleRow
+            key={title.tier}
+            tier={title.tier}
+            title={titleLabel({ tier: title.tier, topicName, custom: title.title }, language)}
+            progress={progressOf(title, index)}
+            locked={title.unlockedAt === null}
+            worn={title.worn}
+            wearing={wear.wearing?.topicId === topicId && wear.wearing.tier === title.tier}
+            disabled={wear.isPending}
+            onWear={() => wear.mutate(title.worn ? null : { topicId, tier: title.tier })}
+            last={index === titles.length - 1}
+          />
+        ))}
       </ListGroup>
     </TabScrollView>
   )

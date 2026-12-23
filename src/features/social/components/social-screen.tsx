@@ -21,47 +21,37 @@ import {
   UsersThreeIcon,
   WarningCircleIcon,
 } from '@/design-system'
-import { usePlayerIdentity } from '@/features/me'
-import { useContactCard, useContacts } from '@joutio/client/social'
-import { useSessionUserId } from '@/features/auth'
+import { contentOfPages } from '@joutio/client/core'
+import { useSocialScreen, type PlayerCard, type PlayerRowItem, type SocialTab } from '@joutio/client/player'
 import { formatNumber } from '@/features/topic/lib/format'
-import type { PlayerCardView } from '@joutio/client/profile'
-import { tierOf } from '@/shared/utils/tier'
-import { useMyProfile } from '../hooks/use-social'
 import { presenceOf, presenceSub } from '../lib/presence'
 import { ChallengePlayerSheet } from './challenge-player-sheet'
-import { userAvatar } from '@/shared/utils/avatar'
+import { playerAvatar } from '@/shared/utils/avatar'
 import { feedFooterProps, pagedQuery } from '@/shared/utils/paging'
 import { useT } from '@/lib/i18n'
 
 const GUTTER = tokens.space[5]
 
-type Direction = 'following' | 'followers'
-
-/** Ligne de contact, composée des ressources du joueur : la ligne ouvre la fiche, l'épée ouvre le choix du sujet. */
+/** Ligne de contact (`PlayerRowItem`) : la ligne ouvre la fiche, l'épée ouvre le choix du sujet. */
 function ContactRow({
-  userId,
+  row: { player, presence },
   last,
   onOpen,
   onChallenge,
 }: {
-  userId: string
+  row: PlayerRowItem
   last: boolean
-  onOpen: (player: PlayerCardView) => void
-  onChallenge: (player: PlayerCardView) => void
+  onOpen: (player: PlayerCard) => void
+  onChallenge: (player: PlayerCard) => void
 }) {
   const t = useT()
-  const identity = usePlayerIdentity()
-  const player = useContactCard(userId, useSessionUserId()).data
-  if (!player) return <Skeleton shape="row" style={{ height: 64 }} />
   return (
     <PlayerRow
       name={player.pseudonym}
-      premium={identity.premium(player)}
-      src={userAvatar(player)}
-      tier={tierOf(player.rating)}
-      presence={presenceOf(player.presence)}
-      sub={presenceSub(player.presence)}
+      premium={player.premium}
+      src={playerAvatar(player)}
+      presence={presenceOf(presence)}
+      sub={presenceSub(presence)}
       last={last}
       ctaIcon={{ icon: SwordIcon, label: t('player.challenge'), onPress: () => onChallenge(player) }}
       onPress={() => onOpen(player)}
@@ -76,20 +66,22 @@ function PeopleList({
   onOpen,
   onChallenge,
 }: {
-  list: ReturnType<typeof useContacts>
-  direction: Direction
-  onOpen: (player: PlayerCardView) => void
-  onChallenge: (player: PlayerCardView) => void
+  list: ReturnType<typeof useSocialScreen>
+  direction: SocialTab
+  onOpen: (player: PlayerCard) => void
+  onChallenge: (player: PlayerCard) => void
 }) {
   const t = useT()
   // Une référence par lecture : `extraData` fait rendre de nouveau les lignes visibles quand la liste change (coins et
   // filet de la dernière ligne après une page de plus), et seulement alors.
-  const players = useMemo(() => (list.data?.pages ?? []).flatMap((page) => page.content), [list.data])
-  const emptyTitle = direction === 'following' ? t('social.followingEmptyTitle') : t('social.followersEmptyTitle')
-  const emptyDescription = direction === 'following' ? t('social.followingEmptyText') : t('social.followersEmptyText')
-  const total = (list.data?.pages ?? [])[0]?.totalElements ?? 0
+  const players = useMemo(() => contentOfPages(list.data?.pages, (page) => page.players), [list.data])
+  const following = direction === 'FOLLOWING'
+  const emptyTitle = following ? t('social.followingEmptyTitle') : t('social.followersEmptyTitle')
+  const emptyDescription = following ? t('social.followingEmptyText') : t('social.followersEmptyText')
+  const first = list.data?.pages[0]
+  const total = (following ? first?.following : first?.followers) ?? 0
   const many = total > 1
-  const countKey = direction === 'following' ? (many ? 'social.followingMany' : 'social.followingOne') : many ? 'social.followerMany' : 'social.followerOne'
+  const countKey = following ? (many ? 'social.followingMany' : 'social.followingOne') : many ? 'social.followerMany' : 'social.followerOne'
 
   const header = (
     <>
@@ -113,7 +105,7 @@ function PeopleList({
             <Skeleton key={index} shape="row" style={{ height: 64 }} />
           ))}
         </View>
-      ) : list.isError ? (
+      ) : list.isError && !list.isFetchNextPageError ? (
         <View style={{ paddingHorizontal: GUTTER }}>
           <EmptyState
             icon={WarningCircleIcon}
@@ -137,8 +129,8 @@ function PeopleList({
   return (
     <DragToLoadMore enabled={Boolean(list.hasNextPage) && !list.isFetchNextPageError} loading={list.isFetchingNextPage} onLoadMore={() => list.fetchNextPage()}>
       <TabFlashList
-        data={list.isPending || list.isError ? [] : players}
-        keyExtractor={(playerId) => playerId}
+        data={list.isPending || (list.isError && !list.isFetchNextPageError) ? [] : players}
+        keyExtractor={(row) => row.player.playerId}
         extraData={players}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
@@ -147,7 +139,7 @@ function PeopleList({
         ListHeaderComponent={header}
         renderItem={({ item, index }) => (
           <ListGroupCell surface="surface" first={index === 0} last={index === players.length - 1} style={{ marginHorizontal: GUTTER }}>
-            <ContactRow userId={item} last={index === players.length - 1} onOpen={onOpen} onChallenge={onChallenge} />
+            <ContactRow row={item} last={index === players.length - 1} onOpen={onOpen} onChallenge={onChallenge} />
           </ListGroupCell>
         )}
         ListFooterComponent={
@@ -171,15 +163,12 @@ function PeopleList({
  */
 export function SocialScreen() {
   const t = useT()
-  const myProfile = useMyProfile(true)
-  const [challenged, setChallenged] = useState<PlayerCardView | null>(null)
+  const [challenged, setChallenged] = useState<PlayerCard | null>(null)
+  const following = useSocialScreen('FOLLOWING')
+  const followers = useSocialScreen('FOLLOWERS')
 
-  const userId = useSessionUserId()
-  const following = useContacts({ userId, direction: 'following' })
-  const followers = useContacts({ userId, direction: 'followers' })
-
-  const openPlayer = (player: PlayerCardView) => {
-    router.push({ pathname: '/social/player/[id]', params: { id: player.userId } })
+  const openPlayer = (player: PlayerCard) => {
+    router.push({ pathname: '/social/player/[id]', params: { id: player.playerId } })
   }
 
   return (
@@ -201,17 +190,17 @@ export function SocialScreen() {
       <TabsScrollView
         label={t('play.contacts')}
         initialValue="following"
-        onRefresh={() => Promise.all([following.refetch(), followers.refetch(), myProfile.refetch()])}
+        onRefresh={() => Promise.all([following.refetch(), followers.refetch()])}
         pages={[
           {
             value: 'following',
             label: t('profile.following'),
-            content: <PeopleList list={following} direction="following" onOpen={openPlayer} onChallenge={setChallenged} />,
+            content: <PeopleList list={following} direction="FOLLOWING" onOpen={openPlayer} onChallenge={setChallenged} />,
           },
           {
             value: 'followers',
             label: t('topic.followers'),
-            content: <PeopleList list={followers} direction="followers" onOpen={openPlayer} onChallenge={setChallenged} />,
+            content: <PeopleList list={followers} direction="FOLLOWERS" onOpen={openPlayer} onChallenge={setChallenged} />,
           },
         ]}
       />

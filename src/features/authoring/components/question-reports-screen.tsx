@@ -1,7 +1,7 @@
 import PagerView, { type PagerViewRef } from '@expo/ui/community/pager-view'
 import { useLocalSearchParams } from 'expo-router'
 import { router } from '@/shared/navigation/router'
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useMemo, useRef, useState } from 'react'
 import { View } from 'react-native'
 import {
   Button,
@@ -26,20 +26,16 @@ import {
   type AnswerCardProps,
   type Detent,
 } from '@/design-system'
-import { topicName } from '@/shared/utils/topic-name'
+import { QUESTION_CHOICES, type QuestionChoice } from '@joutio/client/game'
 import {
-  contentFor,
-  contentsOf,
-  QUESTION_CHOICES,
-  reasonCounts,
-  snapshotDiffers,
-  type OwnerQuestionReport,
-  type QuestionEditorView,
-  type ReportedQuestion,
-  type ReportSnapshot,
-} from '@joutio/client/authoring'
-import { useDismissReports, useMyTopic, useReportQueue, useTopicQuestions } from '../hooks/use-authoring'
-import { openQuestionEditor, questionNumber } from './questions-screen'
+  useCloseQuestionReports,
+  useQuestionReportsScreen,
+  type OpenReportItem,
+  type QuestionReportsScreen as QuestionReportsData,
+  type WorkshopQuestionView,
+} from '@joutio/client/workshop'
+import { useWorkshopCommand } from '../hooks/use-authoring'
+import { openQuestionEditor } from './questions-screen'
 import { LANGUAGE_NAME, REASON_LABEL, currentLanguage, formatDate, t, useT } from '@/lib/i18n'
 
 type Version = 'current' | 'reported'
@@ -55,91 +51,51 @@ export interface QuestionReportsRouteParams {
   [key: string]: string | undefined
 }
 
+/** Pages lues de part et d'autre de la question affichée ; les autres attendent leur tour (squelette). */
+const NEIGHBOURS = 1
+
 /** « 28 oct. » dans la langue courante. */
 const shortDate = (value: string) => formatDate(new Date(value), currentLanguage(), { day: 'numeric', month: 'short' })
 
-/** Contenu signalé et langue de la partie où il a été signalé. */
-interface ReportedVersion {
-  snapshot: ReportSnapshot
-  language: OwnerQuestionReport['language']
-}
-
-/** Le signalement montre un contenu qui diffère de la question actuelle, comparé dans la langue de sa partie. */
-const differs = (question: QuestionEditorView, report: OwnerQuestionReport) =>
-  Boolean(report.snapshot) && snapshotDiffers(question, report.snapshot, report.language ?? undefined)
-
-/** Contenu signalé à comparer : celui du signalement ciblé, sinon du plus récent qui diffère de la question actuelle. */
-function reportedVersion(item: ReportedQuestion, highlight?: string): ReportedVersion | undefined {
-  const targeted = item.reports.find((report) => report.reportId === highlight)
-  const report = targeted && differs(item.question, targeted) ? targeted : item.reports.find((candidate) => differs(item.question, candidate))
-  if (!report?.snapshot) return undefined
-  return { snapshot: report.snapshot, language: report.language }
-}
-
 /** Réponses dans l'ordre A–D, la bonne marquée, sans interaction (`QuestionBlock` du duel). */
-function cardsOf(answers: readonly { choice: string; text: string }[], correct: string | null): (AnswerCardProps & { key: string })[] {
-  return QUESTION_CHOICES.map((choice) => ({
-    key: choice,
-    label: answers.find((answer) => answer.choice === choice)?.text ?? '',
-    state: choice === correct ? 'correct' : 'rest',
-  }))
+function cardsOf(question: WorkshopQuestionView, correct: QuestionChoice): (AnswerCardProps & { key: string })[] {
+  return QUESTION_CHOICES.map((choice) => ({ key: choice, label: question.answers[choice] ?? '', state: choice === correct ? 'correct' : 'rest' }))
 }
 
 /** Historique en une ligne, à la place d'une liste de signalements clos (« Déjà signalée 2 fois · corrigée le 28 oct. »). */
-function historyLine(item: ReportedQuestion, open: boolean): string | undefined {
-  const history = item.history
+function historyLine(history: QuestionReportsData['history'], open: boolean): string | undefined {
   if (!history) return undefined
-  const resolved = history.lastStatus === 'RESOLVED'
-  const outcome = history.lastReviewedAt
-    ? t(resolved ? 'workshop.historyResolved' : 'workshop.historyDismissed', { date: shortDate(history.lastReviewedAt) })
-    : t(resolved ? 'workshop.historyResolvedNoDate' : 'workshop.historyDismissedNoDate')
+  const resolved = history.lastOutcome === 'RESOLVED'
+  const outcome = t(resolved ? 'workshop.historyResolved' : 'workshop.historyDismissed', { date: shortDate(history.lastReviewedAt) })
   if (!open) return `${outcome.charAt(0).toUpperCase()}${outcome.slice(1)}`
   return t('workshop.historyCount', { count: history.closedCount, last: outcome })
 }
 
-const QuestionPage = memo(function QuestionPage({
-  question,
-  number,
-  reported,
-  peek,
-}: {
-  question: QuestionEditorView
-  number: number
-  reported: ReportedVersion | undefined
-  peek: number
-}) {
+/** La question telle que les joueurs la voient : actuelle, ou telle que signalée (`reported`). */
+const QuestionPage = memo(function QuestionPage({ screen, version, peek }: { screen: QuestionReportsData; version: Version; peek: number }) {
   const t = useT()
   const { colors } = useTheme()
-  const content = contentFor(question, 'fr') ?? question.contents[0]
-  const snapshot = reported?.snapshot
-  const reportedContents = snapshot ? contentsOf(snapshot.contents) : []
-  const reportedContent = reportedContents.find((entry) => entry.language === reported?.language) ?? reportedContents[0]
-  const text = reportedContent?.text ?? content?.text ?? ''
-  const cards = useMemo(
-    () => (snapshot ? cardsOf(reportedContent?.answers ?? [], snapshot.correctAnswer) : cardsOf(content?.answers ?? [], question.correctAnswer)),
-    [snapshot, reportedContent, content, question.correctAnswer],
-  )
+  const shown = version === 'reported' && screen.reported ? screen.reported : { question: screen.question, correctAnswer: screen.correctAnswer }
+  const cards = useMemo(() => cardsOf(shown.question, shown.correctAnswer), [shown.question, shown.correctAnswer])
   return (
     <View style={{ flex: 1, gap: tokens.space[3], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[2], paddingBottom: peek + tokens.space[3] }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: tokens.space[2] }}>
-        <Text variant="headline">{number > 0 ? t('workshop.questionNumber', { number }) : t('workshop.question')}</Text>
-        {question.status === 'SUSPENDED' ? (
+        <Text variant="headline">{t('workshop.question')}</Text>
+        {screen.suspended ? (
           <Pill tone="suspended" icon={ProhibitIcon}>
             {t('workshop.suspended')}
           </Pill>
-        ) : question.status === 'APPROVED' ? (
+        ) : (
           <Pill tone="correct" icon={CheckCircleIcon}>
             {t('workshop.inPlay')}
           </Pill>
-        ) : (
-          <Pill tone="pending">{t('mobile.authoring.outOfPlay')}</Pill>
         )}
       </View>
       <View style={{ flex: 1, minHeight: 0 }}>
         <QuestionBlock
-          text={text}
-          image={(snapshot ? snapshot.imageUrl : question.imageUrl) ?? undefined}
-          imageAlt={content?.imageAlt ?? ''}
+          text={shown.question.text}
+          image={shown.question.imageUrl ?? undefined}
+          imageAlt={shown.question.imageAlt ?? ''}
           layout="2x2"
           answers={cards}
           notchColor={colors.bg}
@@ -149,7 +105,29 @@ const QuestionPage = memo(function QuestionPage({
   )
 })
 
-function ReportCard({ report, highlighted }: { report: OwnerQuestionReport; highlighted: boolean }) {
+/** Une page de la file : l'écran de sa question, lu quand elle est proche de la page affichée. */
+function QueuePage({ topicId, questionId, near, version, peek }: { topicId: string; questionId: string; near: boolean; version: Version; peek: number }) {
+  if (!near) return <PageSkeleton />
+  return <LoadedQueuePage topicId={topicId} questionId={questionId} version={version} peek={peek} />
+}
+
+function LoadedQueuePage({ topicId, questionId, version, peek }: { topicId: string; questionId: string; version: Version; peek: number }) {
+  const screen = useQuestionReportsScreen(topicId, questionId).data
+  if (!screen) return <PageSkeleton />
+  return <QuestionPage screen={screen} version={version} peek={peek} />
+}
+
+function PageSkeleton() {
+  return (
+    <View style={{ gap: tokens.space[3], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[2] }}>
+      <Skeleton shape="card" />
+      <Skeleton shape="row" />
+      <Skeleton shape="row" />
+    </View>
+  )
+}
+
+function ReportCard({ report, highlighted }: { report: OpenReportItem; highlighted: boolean }) {
   const t = useT()
   const { colors, radius } = useTheme()
   return (
@@ -178,95 +156,73 @@ function ReportCard({ report, highlighted }: { report: OwnerQuestionReport; high
       </View>
       {report.comment ? <Text>{`« ${report.comment} »`}</Text> : <Text color="muted">{t('workshop.noComment')}</Text>}
       <Text variant="caption" color="muted">
-        {`${report.language ? `${LANGUAGE_NAME[report.language] ?? report.language} · ` : ''}${shortDate(report.createdAt)}`}
+        {`${LANGUAGE_NAME[report.language]} · ${shortDate(report.createdAt)}`}
       </Text>
     </View>
   )
 }
 
 /**
- * Signalements d'un sujet, en file de tri (`creation.md`, Signalements d'une question) : la question en plein écran,
- * telle que les joueurs la voient (Actuelle / Signalée), et ses signalements anonymes dans une `PersistentSheet` (feuille native à crans). On
- * balaie entre les questions ; après « Clore », la suivante arrive. Écran de tâche, hors onglets ; le retour revient
- * à l'écran d'origine (Modération ou Notifications).
+ * Signalements d'un sujet, en file de tri (`creation.md`, Signalements d'une question ; `QuestionReportsScreen`) : la
+ * question en plein écran, telle que les joueurs la voient (Actuelle / Signalée), et ses signalements anonymes dans une
+ * `PersistentSheet` (feuille native à crans). On balaie entre les questions de la file (`queue`) ; après « Clore », la
+ * suivante arrive. Écran de tâche, hors onglets ; le retour revient à l'écran d'origine (Modération ou Notifications).
  */
 export function QuestionReportsScreen() {
   const t = useT()
   const params = useLocalSearchParams<QuestionReportsRouteParams>()
   const { colors } = useTheme()
   const topicId = params.id
-  const workshop = useMyTopic(topicId)
-  const queue = useReportQueue(topicId)
-  const questions = useTopicQuestions(topicId)
-  const dismiss = useDismissReports(topicId)
-  const pager = useRef<PagerViewRef>(null)
   const [current, setCurrent] = useState(params.questionId)
+  const screen = useQuestionReportsScreen(topicId, current)
+  const closeReports = useCloseQuestionReports()
+  const close = useWorkshopCommand({ success: 'workshop.reportsClosed', error: 'workshop.reportsCloseError' })
+  const pager = useRef<PagerViewRef>(null)
   const [detent, setDetent] = useState<Detent>(params.highlight ? 'half' : 'peek')
   const [version, setVersion] = useState<Version>('current')
   const [peek, setPeek] = useState(200)
-  // Dernière position connue : une question traitée sort de la file, la suivante prend sa place.
-  const lastIndex = useRef(0)
+  // Toute la file a été traitée ici : plus rien à trier.
+  const [allDone, setAllDone] = useState(false)
+  // Pendant la lecture d'une autre question, l'écran précédent reste affiché (et sa file avec lui).
+  const data = screen.data
+  const queue = data?.queue ?? []
 
-  const items = useMemo(() => queue.data ?? [], [queue.data])
-  const found = items.findIndex((item) => item.question.questionId === current)
-  const index = found >= 0 ? found : Math.min(lastIndex.current, Math.max(0, items.length - 1))
-  if (found >= 0) lastIndex.current = found
-  const item = items[index]
-  const name = workshop.topic ? topicName(workshop.topic.names) : (params.name ?? '')
+  const index = Math.max(0, queue.indexOf(current))
+  const name = data?.topic.name ?? params.name ?? ''
   const back = params.from === 'notifications' ? t('home.notifications') : t('workshop.moderation')
-  const position = items.length > 1 ? ` · ${t('common.countOf', { index: index + 1, total: items.length })}` : ''
-
-  // La question affichée suit la file : après une clôture, elle reprend la suivante.
-  useEffect(() => {
-    if (item && item.question.questionId !== current) setCurrent(item.question.questionId)
-  }, [item, current])
+  const position = queue.length > 1 ? ` · ${t('common.countOf', { index: index + 1, total: queue.length })}` : ''
 
   const select = (next: number) => {
-    const target = items[next]
-    if (!target || target.question.questionId === current) return
-    setCurrent(target.question.questionId)
+    const target = queue[next]
+    if (!target || target === current) return
+    setCurrent(target)
     setVersion('current')
     setDetent('peek')
   }
 
+  /** « Clore sans modifier » : les signalements ouverts sont écartés, la question suivante de la file arrive. */
+  const dismiss = () => {
+    const next = queue[index + 1] ?? queue[index - 1]
+    close.run(
+      () => closeReports.mutateAsync({ path: { questionId: current }, body: { outcome: 'DISMISSED', note: null } }),
+      () => {
+        if (!next) return setAllDone(true)
+        setCurrent(next)
+        setVersion('current')
+        setDetent('peek')
+      },
+    )
+  }
+
   const header = <MobileTopBar variant="inline" back={back} onBack={() => router.back()} title={t('workshop.reports')} subtitle={`${name}${position}`} />
 
-  if (queue.isPending || workshop.isPending)
-    return (
-      <Screen header={header} contentStyle={{ gap: tokens.space[3], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[2] }}>
-        <Skeleton shape="card" />
-        <Skeleton shape="row" />
-        <Skeleton shape="row" />
-      </Screen>
-    )
-  if (queue.isError || workshop.isError || !workshop.permissions?.canManage)
-    return (
-      <Screen header={header}>
-        <EmptyState
-          icon={WarningCircleIcon}
-          title={t('mobile.authoring.reportsUnavailable')}
-          description={t('mobile.authoring.reportsUnavailableText')}
-          action={
-            <Button
-              style={{ alignSelf: 'center' }}
-              onPress={() => {
-                void queue.refetch()
-                void workshop.refetch()
-              }}
-            >
-              {t('callback.retry')}
-            </Button>
-          }
-        />
-      </Screen>
-    )
-  if (!item)
+  if (allDone)
     return (
       <Screen header={header}>
         <EmptyState
           icon={CheckCircleIcon}
           title={t('workshop.allDone')}
-          description={t('mobile.authoring.allHandledText')}
+          description={t('workshop.allDoneText')}
           action={
             <Button style={{ alignSelf: 'center' }} onPress={() => router.back()}>
               {t('topic.back')}
@@ -275,12 +231,34 @@ export function QuestionReportsScreen() {
         />
       </Screen>
     )
+  if (!data && screen.isError)
+    return (
+      <Screen header={header}>
+        <EmptyState
+          icon={WarningCircleIcon}
+          title={t('workshop.reportsUnavailable')}
+          description={t('workshop.reportsUnavailableText')}
+          action={
+            <Button style={{ alignSelf: 'center' }} onPress={() => void screen.refetch()}>
+              {t('callback.retry')}
+            </Button>
+          }
+        />
+      </Screen>
+    )
+  if (!data)
+    return (
+      <Screen header={header} contentStyle={{ gap: tokens.space[3], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[2] }}>
+        <Skeleton shape="card" />
+        <Skeleton shape="row" />
+        <Skeleton shape="row" />
+      </Screen>
+    )
 
-  const open = item.reports
-  const counts = reasonCounts(open)
-  const history = historyLine(item, open.length > 0)
-  const reported = reportedVersion(item, params.highlight)
-  const number = questions.data ? questionNumber(questions.data, item.question.questionId) : 0
+  const open = data.open
+  const history = historyLine(data.history, open.length > 0)
+  // La question peut ne plus être dans la file (rien d'ouvert) : elle s'affiche seule.
+  const pages = queue.includes(current) ? queue : [current]
 
   return (
     <Screen
@@ -288,7 +266,7 @@ export function QuestionReportsScreen() {
       header={
         <>
           {header}
-          {reported && (
+          {data.reported && (
             <View style={{ paddingHorizontal: tokens.space[5], paddingTop: tokens.space[1], paddingBottom: tokens.space[2] }}>
               <Segmented<Version>
                 label={t('workshop.version')}
@@ -308,18 +286,19 @@ export function QuestionReportsScreen() {
       <View style={{ flex: 1 }}>
         <PagerView
           // La file change (question traitée) : le pager repart sur la question courante.
-          key={items.map((entry) => entry.question.questionId).join('|')}
+          key={pages.join('|')}
           ref={pager}
           style={{ flex: 1 }}
-          initialPage={index}
+          initialPage={pages.indexOf(current)}
           onPageSelected={(event) => select(event.nativeEvent.position)}
         >
-          {items.map((entry) => (
-            <View key={entry.question.questionId} style={{ flex: 1 }}>
-              <QuestionPage
-                question={entry.question}
-                number={questions.data ? questionNumber(questions.data, entry.question.questionId) : 0}
-                reported={entry === item && version === 'reported' ? reported : undefined}
+          {pages.map((questionId, page) => (
+            <View key={questionId} style={{ flex: 1 }}>
+              <QueuePage
+                topicId={topicId}
+                questionId={questionId}
+                near={Math.abs(page - pages.indexOf(current)) <= NEIGHBOURS}
+                version={questionId === current ? version : 'current'}
                 peek={peek}
               />
             </View>
@@ -344,9 +323,9 @@ export function QuestionReportsScreen() {
                   </Text>
                 </View>
               )}
-              {counts.length > 0 && (
+              {data.reasons.length > 0 && (
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tokens.space[1] }}>
-                  {counts.map(([reason, count]) => (
+                  {data.reasons.map(({ reason, count }) => (
                     <Pill key={reason} tone="wrong">
                       {t('common.labelCount', { label: t(REASON_LABEL[reason]), count })}
                     </Pill>
@@ -369,7 +348,7 @@ export function QuestionReportsScreen() {
                       message: t('workshop.closeText'),
                       icon: CheckCircleIcon,
                       actions: [
-                        { label: t('workshop.closeConfirm'), onPress: () => dismiss.mutate(item.question.questionId) },
+                        { label: t('workshop.closeConfirm'), onPress: dismiss },
                         { label: t('topic.cancel'), variant: 'plain' },
                       ],
                     })
@@ -377,7 +356,7 @@ export function QuestionReportsScreen() {
                 >
                   {t('workshop.close')}
                 </Button>
-                <Button style={{ flex: 1 }} full icon={PencilSimpleIcon} onPress={() => openQuestionEditor(topicId, number, item.question.questionId, true)}>
+                <Button style={{ flex: 1 }} full icon={PencilSimpleIcon} onPress={() => openQuestionEditor(topicId, current, true)}>
                   {t('settings.bannerEdit')}
                 </Button>
               </View>

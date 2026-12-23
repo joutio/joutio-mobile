@@ -4,16 +4,16 @@ import {
   type ContentNoticeCategory,
   contentNoticeSchema,
   MAX_NOTICE_DESCRIPTION,
+  useSessionScreen,
+  useSettingsScreen,
   useSubmitContentNotice,
-} from '@joutio/client/authoring'
+} from '@joutio/client/account'
 import { buildShareUrl } from '@joutio/client/core/share'
 import { useEffect, useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { View } from 'react-native'
 import { Button, Field, ListGroup, ListRow, MobileSheet, Text, toast, tokens } from '@/design-system'
-import { useMe } from '@joutio/client/me'
 import { useT, type MessageKey } from '@/lib/i18n'
-import { useSessionUserId } from '@/features/auth'
 
 /**
  * Signaler un sujet depuis sa fiche (2026-11-15) : notification de contenu illicite (LCEN/DSA), traitée par la
@@ -22,7 +22,9 @@ import { useSessionUserId } from '@/features/auth'
  */
 export function ReportTopicSheet({ open, onClose, topicId, name }: { open: boolean; onClose: () => void; topicId: string; name: string }) {
   const t = useT()
-  const me = useMe(useSessionUserId())
+  const pseudonym = useSessionScreen().data?.player?.pseudonym ?? ''
+  // L'e-mail du compte n'est lu qu'à l'ouverture de la feuille.
+  const email = useSettingsScreen({ enabled: open }).data?.email ?? ''
   const form = useForm({ resolver: zodResolver(contentNoticeSchema), mode: 'onChange', defaultValues: { description: '', goodFaith: false } })
   const [sent, setSent] = useState(false)
   const { reset } = form
@@ -37,18 +39,22 @@ export function ReportTopicSheet({ open, onClose, topicId, name }: { open: boole
     mutate: ({ category, description, goodFaith }: { category: ContentNoticeCategory; description: string; goodFaith: boolean }) =>
       notice.mutate(
         {
-          name: me.data?.pseudonym ?? '',
-          email: me.data?.email ?? '',
-          quality: category === 'COPYRIGHT' || category === 'IMAGE_RIGHTS' ? 'RIGHTS_HOLDER' : 'THIRD_PARTY',
-          contentUrl: buildShareUrl({ kind: 'topic', id: topicId }),
-          category,
-          description,
-          goodFaith,
+          body: {
+            name: pseudonym,
+            email,
+            quality: category === 'COPYRIGHT' || category === 'IMAGE_RIGHTS' ? 'RIGHTS_HOLDER' : 'THIRD_PARTY',
+            contentUrl: buildShareUrl({ kind: 'topic', id: topicId }),
+            category,
+            description,
+            goodFaith,
+            rightsEvidence: null,
+            website: null,
+          },
         },
         { onSuccess: () => setSent(true), onError: () => toast.error(t('report.error'), { description: t('home.errorText') }) },
       ),
   }
-  const ready = form.formState.isValid && Boolean(me.data?.email)
+  const ready = form.formState.isValid && email !== ''
   return (
     <MobileSheet
       open={open}

@@ -1,8 +1,8 @@
-import type { NotificationResponse } from '@joutio/client/notifications'
+import type { NotificationItem } from '@joutio/client/account'
 import { t } from '@/lib/i18n'
 
 /** Libellés de `joutio-web` (`notifications.row`). */
-export function notificationTitle(notification: Pick<NotificationResponse, 'type' | 'gameId'>, name: string) {
+export function notificationTitle(notification: Pick<NotificationItem, 'type' | 'gameId'>, name: string) {
   switch (notification.type) {
     case 'FOLLOW':
       return t('mobile.notifications.followed', { name })
@@ -10,7 +10,7 @@ export function notificationTitle(notification: Pick<NotificationResponse, 'type
       return notification.gameId ? t('notifications.rematch', { name }) : t('notifications.challenge', { name })
     case 'CHALLENGE_DECLINED':
       return t('notifications.declined', { name })
-    case 'ROOM_ACCEPTED':
+    case 'CHALLENGE_ACCEPTED':
       return t('notifications.accepted', { name })
     case 'WIZZ':
       return t('notifications.wizz', { name })
@@ -21,7 +21,5 @@ export function notificationTitle(notification: Pick<NotificationResponse, 'type
       return t('notifications.drafted')
     case 'ACCOUNT_SUSPENDED':
       return t('notifications.suspended')
-    default:
-      return t('mobile.notifications.generic')
   }
 }

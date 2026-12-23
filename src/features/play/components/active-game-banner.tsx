@@ -1,15 +1,13 @@
 import { useEffect, useRef } from 'react'
 import { usePathname } from 'expo-router'
-import { useActiveGames } from '@joutio/client/game'
+import { useShellScreen } from '@joutio/client/home'
 import { Banner } from '@/design-system'
-import { useSessionUserId } from '@/features/auth'
 import { router } from '@/shared/navigation/router'
-import { topicName } from '@/shared/utils/topic-name'
 import { useT } from '@/lib/i18n'
 
-/** Partie en cours à proposer, hors de son propre écran de duel. */
+/** Partie en cours à proposer (`ShellScreen.activeGames`, la plus ancienne d'abord), hors de son propre écran de duel. */
 export function useBannerGame() {
-  const games = useActiveGames(useSessionUserId()).data
+  const games = useShellScreen().data?.activeGames
   const pathname = usePathname()
   return [...(games ?? [])].sort((a, b) => a.createdAt.localeCompare(b.createdAt)).find((game) => pathname !== `/duel/${game.gameId}`)
 }
@@ -38,20 +36,15 @@ export function ActiveGameBanner({ safeTop }: { safeTop: number }) {
   if (current) last.current = current
   const game = current ?? last.current
   if (!game) return null
-  const name = topicName(game.topic.names)
   return (
     <Banner
       safeTop={safeTop}
       tone="live"
       title={t('ongoing.title')}
-      message={name}
+      message={game.topic.name}
       action={{
         label: t('ongoing.join'),
-        onPress: () =>
-          router.push({
-            pathname: '/duel/[gameId]',
-            params: { gameId: game.gameId, topicId: game.topic.topicId, topicName: name, category: game.topic.category ?? '' },
-          }),
+        onPress: () => router.push({ pathname: '/duel/[gameId]', params: { gameId: game.gameId } }),
       }}
     />
   )

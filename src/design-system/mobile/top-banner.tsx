@@ -90,7 +90,7 @@ export function TopBannerProvider<K extends string>({
 
 /**
  * Safe area haute de l'écran : 0 quand la bande la porte, sinon celle de l'appareil. Tout écran qui l'utilise rend
- * `TopBannerFrame`. Hors du layout connecté (auth, onboarding), toujours celle de l'appareil.
+ * `TopBannerFrame`. Hors du layout connecté (connexion), toujours celle de l'appareil.
  */
 export function useScreenTopInset() {
   const banner = useContext(TopBannerContext)

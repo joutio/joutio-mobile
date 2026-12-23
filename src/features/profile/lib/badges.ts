@@ -1,11 +1,11 @@
 import {
   badgeFamiliesOf,
   badgeUnlockTextOf,
-  type BadgeCollectionView,
+  type BadgeCollection,
   type BadgeFamily,
   type BadgeFamilySummary as FamilySummary,
-  type BadgeView,
-} from '@joutio/client/profile'
+  type BadgeItem,
+} from '@joutio/client/player'
 import type { Translator } from '@joutio/client/core/i18n'
 import {
   CalendarCheckIcon,
@@ -24,7 +24,7 @@ import {
   type Icon,
 } from '@/design-system'
 
-export { badgesSummary } from '@joutio/client/profile'
+export { badgesSummary } from '@joutio/client/player'
 
 /** Emblème de chaque famille ; nom et définition dans les textes (`badges.family.*`). */
 const ICONS: Record<BadgeFamily, Icon> = {
@@ -48,8 +48,8 @@ export type BadgeFamilySummary = FamilySummary & { icon: Icon }
 
 const iconOf = (family: BadgeFamily) => ICONS[family] ?? SparkleIcon
 
-export const familiesOf = (collection: BadgeCollectionView, t: Translator, language: string): BadgeFamilySummary[] =>
+export const familiesOf = (collection: BadgeCollection, t: Translator, language: string): BadgeFamilySummary[] =>
   badgeFamiliesOf(collection, t, language).map((family) => ({ ...family, icon: iconOf(family.family) }))
 
 /** Écran de déblocage d'un badge (`BadgeUnlock`, `resultat.md` § 3). */
-export const badgeUnlockOf = (badge: BadgeView, t: Translator) => ({ ...badgeUnlockTextOf(badge, t), icon: iconOf(badge.family) })
+export const badgeUnlockOf = (badge: BadgeItem, t: Translator) => ({ ...badgeUnlockTextOf(badge, t), icon: iconOf(badge.family) })

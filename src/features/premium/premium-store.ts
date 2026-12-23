@@ -1,9 +1,11 @@
+import type { PremiumOffer } from '@joutio/client/account'
 import { create } from 'zustand'
 
-import type { PremiumReason } from '@joutio/client/premium'
-
-/** `quota` : défis ; `topics`, `questions`, `team` : plafonds de création ; `frozen` : sujets gelés (`creation.md` § 3). */
-export type PremiumContext = 'offer' | PremiumReason
+/**
+ * Ce qui ouvre la feuille : `offer` (Réglages, Maîtrise, avatar…), `team` (inviter une équipe) ou l'offre d'un refus
+ * de plafond, qui chiffre l'accroche (`premiumOfferOf`).
+ */
+export type PremiumContext = 'offer' | 'team' | PremiumOffer
 
 interface PremiumState {
   open: boolean
@@ -12,7 +14,7 @@ interface PremiumState {
   hide: () => void
 }
 
-/** Feuille Premium unique (`premium.md`), ouverte depuis Réglages, Maîtrise, l'éditeur d'avatar ou un quota. */
+/** Feuille Premium unique (`premium.md`), ouverte depuis Réglages, Maîtrise, l'éditeur d'avatar ou un plafond. */
 export const usePremiumSheet = create<PremiumState>((set) => ({
   open: false,
   context: 'offer',

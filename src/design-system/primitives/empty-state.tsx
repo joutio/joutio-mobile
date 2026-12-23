@@ -12,7 +12,7 @@ export interface EmptyStateProps {
   action?: ReactNode
   /**
    * Prend toute la hauteur restante de son parent et s'y centre. Seulement quand ce parent a une hauteur bornée
-   * (écran sans défilement, étape d'onboarding) ; dans une liste ou un onglet, l'état vide se place en haut.
+   * (écran sans défilement du parcours d'entrée) ; dans une liste ou un onglet, l'état vide se place en haut.
    */
   fill?: boolean
   style?: StyleProp<ViewStyle>

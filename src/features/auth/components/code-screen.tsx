@@ -1,10 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { OTP_LENGTH, OTP_RESEND_SECONDS, otpSchema } from '@joutio/client/me'
+import { OTP_LENGTH, OTP_RESEND_SECONDS, otpSchema } from '@joutio/client/account'
 import { useEffect, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { View } from 'react-native'
 import { Button, CodeInput, haptic, Screen, Text, tokens } from '@/design-system'
-import { useOnboardingStore } from '@/features/onboarding/onboarding-store'
+import { useLoginEmailStore } from '../login-email-store'
 import { useLoginWithCode, useRequestLoginCode } from '../hooks/use-login'
 import { useSessionStore } from '../session-store'
 import { SessionEndedScreen } from './session-ended-screen'
@@ -15,7 +15,7 @@ const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds
 /** Saisie du code : validé seul au 6e chiffre. */
 export function CodeScreen() {
   const t = useT()
-  const email = useOnboardingStore((state) => state.email)
+  const email = useLoginEmailStore((state) => state.email)
   const form = useForm({ resolver: zodResolver(otpSchema), defaultValues: { code: '' } })
   const code = useWatch({ control: form.control, name: 'code' })
   const [wait, setWait] = useState(OTP_RESEND_SECONDS)

@@ -4,10 +4,10 @@ import { Controller, useForm } from 'react-hook-form'
 import { View } from 'react-native'
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { loginSchema } from '@joutio/client/me'
+import { loginSchema } from '@joutio/client/account'
 import type { z } from 'zod'
 import { Button, Field, HAIRLINE, Logo, SocialButton, Text, tokens, useTheme } from '@/design-system'
-import { useOnboardingStore } from '@/features/onboarding/onboarding-store'
+import { useLoginEmailStore } from '../login-email-store'
 import { useLoginWithFacebook, useLoginWithGoogle, useRequestLoginCode } from '../hooks/use-login'
 import { isFacebookSignInAvailable } from '../lib/facebook'
 import { isGoogleSignInAvailable } from '../lib/google'
@@ -21,8 +21,8 @@ export function LoginScreen() {
   const t = useT()
   const { colors } = useTheme()
   const insets = useSafeAreaInsets()
-  const email = useOnboardingStore((state) => state.email)
-  const setEmail = useOnboardingStore((state) => state.setEmail)
+  const email = useLoginEmailStore((state) => state.email)
+  const setEmail = useLoginEmailStore((state) => state.setEmail)
   const requestCode = useRequestLoginCode()
   const google = useLoginWithGoogle()
   const facebook = useLoginWithFacebook()
@@ -104,7 +104,7 @@ export function LoginScreen() {
           render={({ field: { value, onChange, onBlur }, fieldState }) => (
             <Field
               accessibilityLabel={t('onboarding.login.email')}
-              placeholder="toi@exemple.fr"
+              placeholder={t('onboarding.login.emailPlaceholder')}
               keyboardType="email-address"
               inputMode="email"
               autoComplete="email"
