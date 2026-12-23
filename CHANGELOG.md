@@ -1,3 +1,13 @@
+## [0.11.0](https://github.com/joutio/joutio-mobile/compare/v0.10.0...v0.11.0) (2026-12-23)
+
+### ⚠ BREAKING CHANGES
+
+* requires the BFF 0.14.0 API (screens, feed, actions).
+
+### Features
+
+* rewrite the mobile app on BFF screens, actions and the personal feed ([794c9fd](https://github.com/joutio/joutio-mobile/commit/794c9fd80c4faa7819bc7ea1e3da1ea6725db6a7))
+
 ## [0.10.0](https://github.com/joutio/joutio-mobile/compare/v0.9.3...v0.10.0) (2026-12-15)
 
 ### Features
