@@ -1,3 +1,9 @@
+## [0.11.1](https://github.com/joutio/joutio-mobile/compare/v0.11.0...v0.11.1) (2026-12-23)
+
+### Bug Fixes
+
+* **release:** rebuild the release APK ([fdeff46](https://github.com/joutio/joutio-mobile/commit/fdeff4696b1b41576ffd55b3fa62a6cafdbf9605))
+
 ## [0.11.0](https://github.com/joutio/joutio-mobile/compare/v0.10.0...v0.11.0) (2026-12-23)
 
 ### ⚠ BREAKING CHANGES
