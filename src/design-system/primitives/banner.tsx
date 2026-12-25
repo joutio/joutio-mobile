@@ -97,7 +97,7 @@ export function Banner(props: BannerProps) {
           flexDirection: 'row',
           alignItems: 'center',
           gap: tokens.space[4],
-          minHeight: 56 + (props.safeTop ?? 0),
+          minHeight: tokens.size.topBar + (props.safeTop ?? 0),
           paddingTop: (props.safeTop ?? 0) + tokens.space[3],
           paddingBottom: tokens.space[3],
           paddingLeft: tokens.space[5],

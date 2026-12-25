@@ -67,7 +67,7 @@ export function BirthDateScreen({ signInId }: { signInId: string }) {
         {tooYoung && <Notice tone="error" icon={ProhibitIcon} title={t('tooYoung.title')} message={t('tooYoung.message')} />}
       </ScrollView>
       <View style={{ paddingHorizontal: tokens.space[5], paddingTop: tokens.space[3], paddingBottom: insets.bottom + tokens.space[5] }}>
-        <Button full disabled={!form.formState.isValid} loading={save.isPending} onPress={() => void submit()}>
+        <Button full disabled={!form.formState.isValid} loading={save.isPending || Boolean(save.data)} onPress={() => void submit()}>
           {t('common.continue')}
         </Button>
       </View>

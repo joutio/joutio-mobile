@@ -1,9 +1,9 @@
-import { useGuardedRefresh } from '@/design-system/mobile/guarded-refresh'
 import { useDeleteAllNotifications, useNotificationsScreen, useReadAllNotifications } from '@joutio/client/account'
 import { contentOfPages } from '@joutio/client/core'
 import { router } from '@/shared/navigation/router'
-import { RefreshControl, View } from 'react-native'
+import { View } from 'react-native'
 import {
+  PullToRefresh,
   BellIcon,
   Button,
   ChecksIcon,
@@ -20,10 +20,7 @@ import {
   Skeleton,
   tokens,
   TrashIcon,
-  useTheme,
   WarningCircleIcon,
-  tabBarScrollInsets,
-  useTabBarInset,
   toast,
 } from '@/design-system'
 import { readServerNow } from '@/lib/realtime/server-clock'
@@ -42,19 +39,15 @@ const DAYS: NotificationDay[] = ['today', 'week', 'older']
  */
 export function NotificationsScreen() {
   const t = useT()
-  // Fin de liste au-dessus de la tab bar native iOS (`useTabBarInset`).
-  const tabInset = useTabBarInset()
-  const { colors } = useTheme()
   const list = useNotificationsScreen()
   // Le spinner suit ce geste et non la requête : une notification reçue en temps réel relit la boîte sans le faire
   // apparaître seul.
-  const { refreshing, refresh } = useGuardedRefresh(() => list.refetch())
   const readAll = useReadAllNotifications()
   const removeAll = useDeleteAllNotifications()
   const clearAll = () =>
-    removeAll.mutate(undefined, {
-      onError: () => toast.error(t('notifications.deleteAllError'), { description: t('home.errorText') }),
-    })
+    void removeAll
+      .mutateAsync(undefined)
+      .then(undefined, () => void toast.error(t('notifications.deleteAllError'), { description: t('home.errorText') }))
   // Pagination par numéro de page : une notification peut figurer à la fin d'une page et au début de la suivante.
   const seen = new Set<string>()
   const items = contentOfPages(list.data?.pages, (page) => page.notifications).filter((item) => !seen.has(item.notificationId) && seen.add(item.notificationId))
@@ -72,7 +65,6 @@ export function NotificationsScreen() {
       message: t('notifications.clearText'),
       icon: TrashIcon,
       tone: 'danger',
-      sheet: true,
       actions: [
         { label: t('notifications.clear'), variant: 'filled', tone: 'destructive', onPress: clearAll },
         { label: t('topic.cancel'), variant: 'plain', tone: 'neutral' },
@@ -81,7 +73,6 @@ export function NotificationsScreen() {
 
   return (
     <Screen
-      inTabs
       scroll={false}
       header={
         <MobileTopBar
@@ -96,7 +87,8 @@ export function NotificationsScreen() {
                 label={t('notifications.readAll')}
                 variant="plain"
                 tone="accent"
-                disabled={!anyUnread}
+                disabled={!anyUnread || removeAll.isPending}
+                loading={readAll.isPending}
                 onPress={() => readAll.mutate(undefined, { onError: () => toast.error(t('notifications.readAllError'), { description: t('home.errorText') }) })}
               />
               <IconButton
@@ -104,7 +96,8 @@ export function NotificationsScreen() {
                 label={t('notifications.clear')}
                 variant="plain"
                 tone="destructive"
-                disabled={items.length === 0}
+                disabled={items.length === 0 || readAll.isPending}
+                loading={removeAll.isPending}
                 onPress={confirmClear}
               />
             </>
@@ -112,56 +105,59 @@ export function NotificationsScreen() {
         />
       }
     >
-      <DragToLoadMore
-        enabled={Boolean(list.hasNextPage) && !list.isFetchNextPageError}
-        loading={list.isFetchingNextPage}
-        onLoadMore={() => list.fetchNextPage()}
-      >
-        <LoadMoreScrollView
-          {...tabBarScrollInsets(tabInset)}
-          contentContainerStyle={{ flexGrow: 1, paddingBottom: tokens.space[7] }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.muted} />}
-        >
-          {list.isPending ? (
-            <View accessibilityLabel={t('home.loading')} style={{ gap: tokens.space[3], paddingHorizontal: GUTTER, paddingTop: tokens.space[2] }}>
-              {[0, 1, 2, 3, 4].map((index) => (
-                <Skeleton key={index} shape="row" style={{ height: 64 }} />
-              ))}
-            </View>
-          ) : list.isError && !list.isFetchNextPageError ? (
-            <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: GUTTER }}>
-              <EmptyState
-                icon={WarningCircleIcon}
-                title={t('notifications.errorTitle')}
-                description={t('home.errorText')}
-                action={
-                  <Button style={{ alignSelf: 'center' }} loading={list.isRefetching} onPress={() => void list.refetch()}>
-                    {t('callback.retry')}
-                  </Button>
-                }
-              />
-            </View>
-          ) : items.length === 0 ? (
-            <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: GUTTER }}>
-              <EmptyState icon={BellIcon} title={t('notifications.emptyTitle')} description={t('notifications.emptyText')} />
-            </View>
-          ) : (
-            <View style={{ gap: tokens.space[6], paddingHorizontal: GUTTER, paddingTop: tokens.space[2] }}>
-              {groups.map((group) => (
-                <View key={group.day} style={{ gap: tokens.space[4] }}>
-                  <SectionHeader title={dayGroupLabel(group.day)} />
-                  <ListGroup surface="surface">
-                    {group.items.map((item, index) => (
-                      <NotificationItem key={item.notificationId} notification={item} last={index === group.items.length - 1} />
-                    ))}
-                  </ListGroup>
+      <PullToRefresh onRefresh={() => list.refetch()}>
+        {(pull) => (
+          <DragToLoadMore
+            enabled={Boolean(list.hasNextPage) && !list.isFetchNextPageError}
+            loading={list.isFetchingNextPage}
+            onLoadMore={() => list.fetchNextPage()}
+          >
+            <LoadMoreScrollView
+              contentContainerStyle={{ flexGrow: 1, paddingBottom: tokens.space[7] }}
+              {...pull}
+            >
+              {list.isPending ? (
+                <View accessibilityLabel={t('home.loading')} style={{ gap: tokens.space[3], paddingHorizontal: GUTTER, paddingTop: tokens.space[2] }}>
+                  {[0, 1, 2, 3, 4].map((index) => (
+                    <Skeleton key={index} shape="row" style={{ height: 64 }} />
+                  ))}
                 </View>
-              ))}
-              <FeedFooter {...feedFooterProps(pagedQuery(list))} endLabel={t('notifications.end')} />
-            </View>
-          )}
-        </LoadMoreScrollView>
-      </DragToLoadMore>
+              ) : list.isError && !list.isFetchNextPageError ? (
+                <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: GUTTER }}>
+                  <EmptyState
+                    icon={WarningCircleIcon}
+                    title={t('notifications.errorTitle')}
+                    description={t('home.errorText')}
+                    action={
+                      <Button style={{ alignSelf: 'center' }} loading={list.isRefetching} onPress={() => void list.refetch()}>
+                        {t('callback.retry')}
+                      </Button>
+                    }
+                  />
+                </View>
+              ) : items.length === 0 ? (
+                <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: GUTTER }}>
+                  <EmptyState icon={BellIcon} title={t('notifications.emptyTitle')} description={t('notifications.emptyText')} />
+                </View>
+              ) : (
+                <View style={{ gap: tokens.space[6], paddingHorizontal: GUTTER, paddingTop: tokens.space[2] }}>
+                  {groups.map((group) => (
+                    <View key={group.day} style={{ gap: tokens.space[4] }}>
+                      <SectionHeader title={dayGroupLabel(group.day)} />
+                      <ListGroup surface="surface">
+                        {group.items.map((item, index) => (
+                          <NotificationItem key={item.notificationId} notification={item} last={index === group.items.length - 1} />
+                        ))}
+                      </ListGroup>
+                    </View>
+                  ))}
+                  <FeedFooter {...feedFooterProps(pagedQuery(list))} endLabel={t('notifications.end')} />
+                </View>
+              )}
+            </LoadMoreScrollView>
+          </DragToLoadMore>
+        )}
+      </PullToRefresh>
     </Screen>
   )
 }

@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { TrueSheetOverlay } from '@lodev09/react-native-true-sheet'
 import { BackHandler, Pressable, StyleSheet, View } from 'react-native'
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { scheduleOnRN } from 'react-native-worklets'
 import { create } from 'zustand'
 import { focusAccessibility, type ViewRef } from '../a11y'
@@ -10,7 +9,7 @@ import { haptic } from '../haptics'
 import type { Icon } from '../icons'
 import { useReducedMotion } from '../motion'
 import { alpha } from '../theme/color'
-import { ForceDark, useTheme } from '../theme/theme-provider'
+import { useTheme } from '../theme/theme-provider'
 import { tokens } from '../tokens.generated'
 import { Button } from './button'
 import type { ButtonTone, ButtonVariant } from './button-styles'
@@ -21,6 +20,10 @@ export interface DialogAction {
   label: string
   variant?: ButtonVariant
   tone?: ButtonTone
+  /**
+   * Une confirmation ne rend rien : le dialog se ferme et l'attente se montre sur le contrôle d'origine. Sans contrôle
+   * d'origine (menu, sortie d'écran), rendre la promesse : le bouton charge jusqu'à sa résolution.
+   */
   onPress?: () => unknown
 }
 
@@ -35,10 +38,6 @@ export interface DialogOptions {
   tone?: DialogTone
   /** L'action principale en premier. Une action `plain` sert d'annulation. */
   actions: DialogAction[]
-  /** Présentation en bas d'écran plutôt qu'au centre. */
-  sheet?: boolean
-  /** Confirmation d'un écran immersif : le panneau reste sombre même si le thème système est clair. */
-  forceDark?: boolean
   /** Fermeture sans choix (voile, retour Android, remplacement par un autre dialog) ; avec `showDialog` uniquement. */
   onClose?: () => void
   /**
@@ -60,14 +59,12 @@ const CLOSE_TIMING = { duration: 140, easing: Easing.in(Easing.quad), reduceMoti
 
 /**
  * Confirmation Joutio (`feedback.md` § Dialog) : se déconnecter, abandonner un duel, quitter un salon, supprimer.
- * Centrée (320 pt max) ou en feuille basse ; tuile d'icône, titre, message, actions pleine largeur empilées.
- * Même mouvement que `Menu` : le panneau grandit de 86 % à 100 % en ressort (depuis son centre, ou son bord bas en
- * feuille), le voile suit ; la fermeture le rétracte en 140 ms. Sous mouvement réduit, il apparaît d'un coup.
+ * Toujours centrée (320 pt max), jamais en feuille ; tuile d'icône, titre, message, actions pleine largeur empilées.
+ * Même mouvement que `Menu` : le panneau grandit de 86 % à 100 % en ressort depuis son centre, le voile suit ; la fermeture le rétracte en 140 ms. Sous mouvement réduit, il apparaît d'un coup.
  */
-export function Dialog({ open, onClose, onDismissed, title, message, icon: IconComponent, tone = 'neutral', actions, sheet = false }: DialogProps) {
+export function Dialog({ open, onClose, onDismissed, title, message, icon: IconComponent, tone = 'neutral', actions }: DialogProps) {
   const t = useT()
   const { colors, radius } = useTheme()
-  const insets = useSafeAreaInsets()
   const reduced = useReducedMotion()
   const titleRef = useRef<ViewRef>(null)
   const [pendingAction, setPendingAction] = useState<DialogAction | null>(null)
@@ -101,6 +98,8 @@ export function Dialog({ open, onClose, onDismissed, title, message, icon: IconC
 
   useEffect(() => {
     if (open) {
+      choosing.current = false
+      setPendingAction(null)
       setMounted(true)
       haptic(tone === 'danger' ? 'warning' : 'light')
       focusAccessibility(titleRef)
@@ -142,10 +141,10 @@ export function Dialog({ open, onClose, onDismissed, title, message, icon: IconC
         setPendingAction(action)
         await result
       }
+      // Le bouton garde son chargement pendant la fermeture : l'attente n'est levée qu'à la réouverture.
       onClose()
     } catch {
       /* Mutation hooks own rollback and error messages. */
-    } finally {
       choosing.current = false
       setPendingAction(null)
     }
@@ -157,12 +156,7 @@ export function Dialog({ open, onClose, onDismissed, title, message, icon: IconC
     // (vignette, pictogramme) n'était pas touchable. Aucun contrôleur n'est présenté : le sélecteur de photo s'ouvre
     // ensuite sans course avec une modale en train de partir.
     <TrueSheetOverlay>
-      <View
-        style={[
-          StyleSheet.absoluteFill,
-          { justifyContent: sheet ? 'flex-end' : 'center', alignItems: 'center', paddingHorizontal: sheet ? 0 : tokens.space[4] },
-        ]}
-      >
+      <View style={[StyleSheet.absoluteFill, { justifyContent: 'center', alignItems: 'center', paddingHorizontal: tokens.space[4] }]}>
         <Animated.View style={[StyleSheet.absoluteFill, scrimStyle]}>
           <Pressable
             accessibilityLabel={t('play.close')}
@@ -178,18 +172,15 @@ export function Dialog({ open, onClose, onDismissed, title, message, icon: IconC
           style={[
             {
               width: '100%',
-              maxWidth: sheet ? undefined : 320,
+              maxWidth: 320,
               alignItems: 'center',
               gap: tokens.space[2],
               paddingHorizontal: tokens.space[4],
               paddingTop: tokens.space[6],
-              paddingBottom: tokens.space[4] + (sheet ? insets.bottom : 0),
+              paddingBottom: tokens.space[4],
               backgroundColor: colors.surface,
-              borderRadius: sheet ? 0 : radius.xl,
-              borderTopLeftRadius: radius.xl,
-              borderTopRightRadius: radius.xl,
+              borderRadius: radius.xl,
               boxShadow: colors.shadow,
-              transformOrigin: sheet ? 'bottom' : 'center',
             },
             panelStyle,
           ]}
@@ -278,8 +269,8 @@ export function DialogHost() {
   const close = useDialogStore((state) => state.close)
   const chosen = useRef(false)
   if (!current) return null
-  const { key, forceDark, ...options } = current
-  const dialog = (
+  const { key, ...options } = current
+  return (
     <Dialog
       key={key}
       {...options}
@@ -312,5 +303,4 @@ export function DialogHost() {
       }}
     />
   )
-  return forceDark ? <ForceDark>{dialog}</ForceDark> : dialog
 }

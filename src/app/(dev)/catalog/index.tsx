@@ -1,5 +1,5 @@
 import { router } from '@/shared/navigation/router'
-import { ArrowRightIcon, ListRow, Screen, SectionHeader, tokens, useTheme } from '@/design-system'
+import { ArrowRightIcon, ListRow, MobileTopBar, Screen, SectionHeader, tokens, useTheme } from '@/design-system'
 import { View } from 'react-native'
 import { ThemeSwitch } from '@/dev/catalog/kit'
 import { CATALOG, ROW_TITLES } from '@/dev/catalog/registry'
@@ -9,7 +9,7 @@ export default function CatalogIndex() {
   const { colors, radius } = useTheme()
   const rows = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const
   return (
-    <Screen nativeHeader contentStyle={{ padding: tokens.space[5], gap: tokens.space[6] }}>
+    <Screen header={<MobileTopBar title="Catalogue" />} contentStyle={{ padding: tokens.space[5], gap: tokens.space[6] }}>
       <ThemeSwitch />
       <View style={{ borderRadius: radius.lg, backgroundColor: colors.surface, overflow: 'hidden' }}>
         <ListRow

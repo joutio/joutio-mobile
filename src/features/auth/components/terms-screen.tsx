@@ -57,7 +57,7 @@ export function TermsScreen({ signInId, version }: { signInId: string; version: 
       <View style={{ paddingHorizontal: tokens.space[5], paddingTop: tokens.space[3], paddingBottom: insets.bottom + tokens.space[5] }}>
         <Button
           full
-          loading={accept.isPending}
+          loading={accept.isPending || Boolean(accept.data)}
           onPress={() =>
             accept.mutate(version, {
               onError: (error) => {

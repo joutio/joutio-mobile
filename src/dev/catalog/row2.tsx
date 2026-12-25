@@ -5,29 +5,29 @@ import {
   BellIcon,
   BottomNav,
   Button,
-  CompassIcon,
   HouseIcon,
   IconButton,
+  LightningIcon,
   ListRow,
   MagnifyingGlassIcon,
   MobileTopBar,
   Screen,
   SearchField,
+  SquaresFourIcon,
   StickyBar,
-  SwordIcon,
   Text,
   tokens,
   UserIcon,
-  UsersIcon,
+  UsersThreeIcon,
   useStickyBar,
 } from '@/design-system'
 import { Specimen } from './kit'
 
 export const NAV_ITEMS = [
   { key: 'home', label: 'Accueil', icon: HouseIcon },
-  { key: 'topics', label: 'Sujets', icon: CompassIcon },
-  { key: 'social', label: 'Social', icon: UsersIcon },
-  { key: 'challenges', label: 'Défis', icon: SwordIcon, badge: 3 },
+  { key: 'topics', label: 'Sujets', icon: SquaresFourIcon },
+  { key: 'social', label: 'Social', icon: UsersThreeIcon },
+  { key: 'challenges', label: 'Défis', icon: LightningIcon, badge: 2 },
   { key: 'profile', label: 'Profil', icon: UserIcon },
 ] as const
 
@@ -41,9 +41,6 @@ export function MobileTopBarDemo() {
       </Specimen>
       <Specimen label="inline (écran poussé)">
         <MobileTopBar variant="inline" title="Toutes les parties" subtitle="Rois de France" back="Sujet" onBack={() => undefined} />
-      </Specimen>
-      <Specimen label="modal (saisie)">
-        <MobileTopBar variant="modal" title="Modifier le profil" confirm="Enregistrer" confirmDisabled />
       </Specimen>
       <Specimen label="glass">
         <MobileTopBar title="Social" glass />

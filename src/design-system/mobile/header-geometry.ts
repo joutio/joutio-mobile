@@ -4,13 +4,13 @@ export interface HeaderGeometry {
   measured: boolean
 }
 
-/** Derniers 8 pt avant le collage, calculés dans le repère du conteneur natif. */
+/** Collage, calculé dans le repère du conteneur natif : 0 ou 1, pour n'avoir jamais deux filets ni aucun. */
 export function headerDockProgress(header: HeaderGeometry, pinned = true) {
   'worklet'
   if (!pinned || !header.measured) return 0
   const distance = Math.max(0, header.collapsibleHeight)
   if (distance === 0) return 1
-  return Math.max(0, Math.min(1, 1 - (distance - header.offset) / Math.min(8, distance)))
+  return header.offset >= distance - 0.5 ? 1 : 0
 }
 
 /** Le séparateur apparaît seulement lorsque du contenu passe sous le chrome. */

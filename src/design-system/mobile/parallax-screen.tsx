@@ -1,11 +1,13 @@
 import { compactHeaderEdge } from './header-geometry'
+import { heroImageTransform, heroScroll } from './hero-transform'
 import { BottomBarBackground } from './glass'
-import { TopBannerFrame, useScreenTopInset } from './top-banner'
+import { TopBannerAnchor, TopBannerFrame, useScreenTopInset } from './top-banner'
 import { HeaderSeparator } from './header-separator'
+import { PullIndicator, usePullRefresh, useRefreshHold } from './pull-to-refresh'
+import { useBottomInset } from './tab-bar-inset'
 import { Image } from 'expo-image'
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
-import { useGuardedRefresh } from './guarded-refresh'
-import { Platform, RefreshControl, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
 import { GestureDetector } from 'react-native-gesture-handler'
 import Animated, {
   interpolate,
@@ -18,7 +20,6 @@ import Animated, {
   type SharedValue,
   useDerivedValue,
 } from 'react-native-reanimated'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { scheduleOnRN } from 'react-native-worklets'
 import { CaretLeftIcon, type Icon } from '../icons'
 import { useReducedMotion } from '../motion'
@@ -33,27 +34,17 @@ import { TOP_BAR_HEIGHT } from './mobile-top-bar'
 import { HAIRLINE } from '../theme/hairline'
 import { Skeleton } from '../primitives/skeleton'
 import { useTransitionDone } from './use-transition-done'
-import { useOverscrollStretch } from './overscroll-stretch'
 import { useT } from '@/lib/i18n'
 
 /** Hauteur de la zone image, safe area comprise (`fiche-sujet.md` § 1). */
 export const HERO_HEIGHT = 320
 
+export { heroImageTransform }
+
 /*
  * Courbes du Parallax Header de Reacticx (rit3zh/glow-ui, MIT), reprises en Reanimated. `y` est le défilement :
  * négatif quand on tire vers le bas (rebond iOS), positif quand on défile.
  */
-
-/** Image : zoom jusqu'à ×2,5 au tiré, parallaxe à mi-vitesse au défilement. Immobile sous mouvement réduit. */
-export function heroImageTransform(y: number, reduced: boolean, height = HERO_HEIGHT) {
-  'worklet'
-  if (reduced) return [{ translateY: 0 }, { scale: 1 }]
-  const h = height
-  const down = interpolate(y, [-h, 0, h], [-h * 0.6, 0, h * 0.5], 'clamp')
-  const up = interpolate(y, [-h, 0, h], [h * 0.3, 0, 0], 'clamp')
-  const scale = interpolate(y, [-h, 0, h], [2.5, 1, 1], 'clamp')
-  return [{ translateY: down + up }, { scale }]
-}
 
 /**
  * Passage du titre sous la barre compacte : il commence quand le haut du titre atteint le bas de la barre
@@ -108,7 +99,7 @@ export function ParallaxIconButton({ icon: IconComponent, label, onPress, filled
   const { colors, radius } = useTheme()
   const progress = useContext(ParallaxContext)?.progress
   // Calculées hors du worklet : `alpha` est une fonction JS.
-  const scrim = tokens.color.dark.scrim
+  const scrim = colors.mediaScrim
   const clear = alpha(scrim, 0)
   const background = useAnimatedStyle(() => {
     const amount = progress?.value ?? 0
@@ -130,7 +121,7 @@ export function ParallaxIconButton({ icon: IconComponent, label, onPress, filled
         style={[{ width: 44, height: 44, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.45 : 1 }, background]}
       >
         <Animated.View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }, onImage]}>
-          <IconComponent size={22} weight={filled ? 'fill' : 'regular'} color={tokens.color.dark.text} />
+          <IconComponent size={22} weight={filled ? 'fill' : 'regular'} color={colors.onMedia} />
         </Animated.View>
         <Animated.View style={onBar}>
           <IconComponent size={22} weight={filled ? 'fill' : 'regular'} color={colors.text} />
@@ -244,8 +235,6 @@ export interface ParallaxScreenProps {
   floating?: ReactNode
   /** Actions principales, fixes en bas. */
   bottomBar?: ReactNode
-  /** Écran racine d'un onglet : la barre d'onglets porte la safe area basse. */
-  inTabs?: boolean
   style?: StyleProp<ViewStyle>
   /** Accès au défilement (retour en haut, positionnement). */
   scrollRef?: AnimatedRef<Animated.ScrollView>
@@ -273,14 +262,13 @@ export function ParallaxScreen({
   intro,
   floating,
   bottomBar,
-  inTabs = false,
   style,
   scrollRef,
   onRefresh,
   children,
 }: ParallaxScreenProps) {
   const { colors } = useTheme()
-  const insets = useSafeAreaInsets()
+  const safeBottom = useBottomInset()
   // Contenu après l'animation d'entrée : l'écran s'ouvre tout de suite, des squelettes à la place.
   const ready = useTransitionDone()
   const reduced = useReducedMotion()
@@ -291,26 +279,39 @@ export function ParallaxScreen({
 
   // Sous la bande du haut, la barre compacte n'a plus de safe area à couvrir.
   const barHeight = useScreenTopInset() + TOP_BAR_HEIGHT
-  // Seule la `JoTabBar` d'Android porte la zone sûre du bas ; la tab bar native iOS flotte sur le contenu.
-  const tabBarOwnsBottom = inTabs && Platform.OS !== 'ios'
   // Position du titre dans l'image, mesurée : la barre prend le relais au moment exact où il passe dessous.
   const titleStart = useSharedValue(heroHeight - barHeight)
   const titleLength = useSharedValue(56)
 
+  const refresh = usePullRefresh(onRefresh)
+  // Les worklets ne capturent que ces valeurs : `refresh` entier porte un geste, qui ne se copie pas.
+  const { offset: pullOffset, scrolling, release, stretch } = refresh
+  const stretched = stretch.pull
+  const held = useRefreshHold(refresh.refreshing, pullOffset)
+  const hold = held.held
+  const shown = useDerivedValue(() => heroScroll(scroll.value, hold.value, heroHeight))
   const onScroll = useAnimatedScrollHandler({
     onScroll: (event) => {
       scroll.value = event.contentOffset.y
       progress.value = compactBarProgress(event.contentOffset.y, titleStart.value, titleLength.value)
       scheduleOnRN(setDocked, event.contentOffset.y > (dockAt ?? heroHeight - barHeight))
+      pullOffset.value = event.contentOffset.y
+    },
+    onBeginDrag: () => {
+      scrolling.value = true
+    },
+    onEndDrag: (event) => {
+      scrolling.value = false
+      scheduleOnRN(release, -event.contentOffset.y)
     },
   })
   const rightContent = typeof right === 'function' ? right(docked) : right
 
-  // Android : le tiré en haut de page zoome l'image comme le rebond d'iOS.
-  const stretch = useOverscrollStretch(scroll)
-  const imageStyle = useAnimatedStyle(() => ({ transform: heroImageTransform(scroll.value - stretch.pull.value, reduced, heroHeight) }))
-  // Le contrôle système possède le geste et l’indicateur de rafraîchissement.
-  const { refreshing, refresh } = useGuardedRefresh(onRefresh)
+  // Android : le tiré en haut de page zoome l'image comme le rebond d'iOS. Pendant la lecture, elle couvre la place
+  // gardée par le contenu retenu.
+  const imageStyle = useAnimatedStyle(() => ({ transform: heroImageTransform(heroScroll(scroll.value, hold.value, heroHeight), reduced, heroHeight, stretched.value) }))
+  // Le rebond d'iOS n'est pas borné, et la lecture retient le contenu : il se place au défilement visible (`heroScroll`).
+  const contentStyle = useAnimatedStyle(() => ({ transform: [{ translateY: scroll.value - heroScroll(scroll.value, hold.value, heroHeight) }] }))
   const titleStyle = useAnimatedStyle(() => ({ opacity: heroTitleOpacity(scroll.value, titleStart.value, titleLength.value) }))
   const separator = useDerivedValue(() => compactHeaderEdge(progress.value))
   const barStyle = useAnimatedStyle(() => ({ opacity: progress.value }))
@@ -328,77 +329,74 @@ export function ParallaxScreen({
               showsVerticalScrollIndicator={false}
               contentInsetAdjustmentBehavior="never"
               overScrollMode="never"
-              refreshControl={
-                onRefresh ? (
-                  <RefreshControl
-                    refreshing={refreshing}
-                    onRefresh={refresh}
-                    tintColor={colors.muted}
-                    colors={[colors.accentInk]}
-                    progressBackgroundColor={colors.surface}
-                    progressViewOffset={barHeight}
-                  />
-                ) : undefined
-              }
+              alwaysBounceVertical
             >
-              {/* Le zoom reste dans le contenu pour laisser visible le contrôle système au-dessus. */}
-              <View style={{ overflow: 'hidden' }}>
-                <View style={{ height: heroHeight, backgroundColor: colors.surface }} accessible accessibilityRole="header" accessibilityLabel={title}>
-                  {image !== undefined && (
-                    <Animated.View style={[StyleSheet.absoluteFill, imageStyle]}>
-                      <Image source={image} contentFit="cover" style={StyleSheet.absoluteFill} />
-                    </Animated.View>
-                  )}
-                  {/* Fondu vers le fond en bas ; en haut, la barre d'état reste lisible sur n'importe quelle image. */}
-                  <View
-                    style={[
-                      StyleSheet.absoluteFill,
-                      { experimental_backgroundImage: `linear-gradient(to top, ${colors.bg}, ${alpha(colors.bg, 0.4)}, transparent)` },
-                    ]}
-                  />
-                  <Animated.View
-                    onLayout={(event) => {
-                      const { y, height } = event.nativeEvent.layout
-                      titleStart.value = y - barHeight
-                      titleLength.value = height
-                    }}
-                    style={[
-                      {
-                        position: 'absolute',
-                        left: tokens.space[5],
-                        right: tokens.space[5],
-                        bottom: tokens.space[4],
-                        gap: tokens.space[2],
-                        alignItems: centered ? 'center' : 'flex-start',
-                      },
-                      titleStyle,
-                    ]}
-                  >
-                    {eyebrow}
-                    {premium ? (
-                      <PlayerName name={title} premium badgeSize={22} variant="title1" justify={centered ? 'center' : 'flex-start'} />
-                    ) : (
-                      <Text variant="title1" align={centered ? 'center' : 'left'}>
-                        {title}
-                      </Text>
+              <Animated.View style={contentStyle}>
+                {/* Découpe qui déborde vers le haut : l'image zoomée couvre l'espace libéré au-dessus. */}
+                <View style={{ marginTop: -heroHeight * 4, paddingTop: heroHeight * 4, overflow: 'hidden' }}>
+                  <View style={{ height: heroHeight, backgroundColor: colors.surface }} accessible accessibilityRole="header" accessibilityLabel={title}>
+                    {/* Sans image, le fond uni continue au-dessus : descendu, il ne laisse pas de bande à la couleur de la page. */}
+                    {image === undefined && (
+                      <View style={{ position: 'absolute', left: 0, right: 0, bottom: '100%', height: heroHeight, backgroundColor: colors.surface }} />
                     )}
-                  </Animated.View>
-                </View>
-              </View>
-              {intro && <View style={{ paddingHorizontal: tokens.space[5], paddingTop: tokens.space[2], paddingBottom: tokens.space[3] }}>{intro}</View>}
-              {/* Le contenu remplit au moins l'espace sous la barre compacte : assez pour replier, sans défilement à vide. */}
-              <View style={{ minHeight: Math.max(0, viewport - barHeight), paddingBottom: bottomBar || tabBarOwnsBottom ? 0 : insets.bottom }}>
-                {ready ? (
-                  children
-                ) : (
-                  <View style={{ gap: tokens.space[4], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[2] }}>
-                    <Skeleton shape="row" />
-                    <Skeleton shape="card" />
+                    {image !== undefined && (
+                      <Animated.View style={[StyleSheet.absoluteFill, imageStyle]}>
+                        <Image source={image} contentFit="cover" style={StyleSheet.absoluteFill} />
+                      </Animated.View>
+                    )}
+                    {/* Fondu vers le fond en bas ; en haut, la barre d'état reste lisible sur n'importe quelle image. */}
+                    <View
+                      style={[
+                        StyleSheet.absoluteFill,
+                        { experimental_backgroundImage: `linear-gradient(to top, ${colors.bg}, ${alpha(colors.bg, 0.4)}, transparent)` },
+                      ]}
+                    />
+                    <Animated.View
+                      onLayout={(event) => {
+                        const { y, height } = event.nativeEvent.layout
+                        titleStart.value = y - barHeight
+                        titleLength.value = height
+                      }}
+                      style={[
+                        {
+                          position: 'absolute',
+                          left: tokens.space[5],
+                          right: tokens.space[5],
+                          bottom: tokens.space[4],
+                          gap: tokens.space[2],
+                          alignItems: centered ? 'center' : 'flex-start',
+                        },
+                        titleStyle,
+                      ]}
+                    >
+                      {eyebrow}
+                      {premium ? (
+                        <PlayerName name={title} premium badgeSize={22} variant="title1" justify={centered ? 'center' : 'flex-start'} />
+                      ) : (
+                        <Text variant="title1" align={centered ? 'center' : 'left'}>
+                          {title}
+                        </Text>
+                      )}
+                    </Animated.View>
                   </View>
-                )}
-              </View>
+                </View>
+                {intro && <View style={{ paddingHorizontal: tokens.space[5], paddingTop: tokens.space[2], paddingBottom: tokens.space[3] }}>{intro}</View>}
+                {/* Le contenu remplit au moins l'espace sous la barre compacte : assez pour replier, sans défilement à vide. */}
+                <View style={{ minHeight: Math.max(0, viewport - barHeight), paddingBottom: bottomBar ? 0 : safeBottom }}>
+                  {ready ? (
+                    children
+                  ) : (
+                    <View style={{ gap: tokens.space[4], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[2] }}>
+                      <Skeleton shape="row" />
+                      <Skeleton shape="card" />
+                    </View>
+                  )}
+                </View>
+              </Animated.View>
             </Animated.ScrollView>
           </GestureDetector>
+
+          {onRefresh && <PullIndicator pull={refresh.pull} refreshing={refresh.refreshing} top={barHeight} scroll={shown} />}
 
           {floating && <View style={{ position: 'absolute', right: tokens.space[5], bottom: tokens.space[5] }}>{floating}</View>}
 
@@ -427,18 +425,18 @@ export function ParallaxScreen({
           </View>
 
           {bottomBar && (
-            <View
+            <TopBannerAnchor
               style={{
                 borderTopWidth: HAIRLINE,
                 borderTopColor: colors.border,
                 paddingHorizontal: tokens.space[5],
                 paddingTop: tokens.space[3],
-                paddingBottom: tokens.space[3] + (tabBarOwnsBottom ? 0 : insets.bottom),
+                paddingBottom: tokens.space[3] + safeBottom,
               }}
             >
               <BottomBarBackground />
               {bottomBar}
-            </View>
+            </TopBannerAnchor>
           )}
         </View>
       </TopBannerFrame>

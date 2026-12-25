@@ -1,8 +1,103 @@
+diff --git a/node_modules/react-native-collapsible-tabs-native/android/src/main/java/com/collapsibletabs/bridge/CollapsibleTabsEvents.kt b/node_modules/react-native-collapsible-tabs-native/android/src/main/java/com/collapsibletabs/bridge/CollapsibleTabsEvents.kt
+index 0a16966..e381523 100644
+--- a/node_modules/react-native-collapsible-tabs-native/android/src/main/java/com/collapsibletabs/bridge/CollapsibleTabsEvents.kt
++++ b/node_modules/react-native-collapsible-tabs-native/android/src/main/java/com/collapsibletabs/bridge/CollapsibleTabsEvents.kt
+@@ -127,3 +127,16 @@ class TabsCollapsedChangeEvent(
+ 
+     companion object { const val NAME = "topCollapsedChange" }
+ }
++
++/** A release snapped the page to the dock point and it arrived there. */
++class TabsDockSnapEvent(
++    surfaceId: Int,
++    viewTag: Int,
++) : Event<TabsDockSnapEvent>(surfaceId, viewTag) {
++    override fun getEventName(): String = NAME
++    override fun getEventData(): WritableMap = Arguments.createMap().apply {
++        putInt("index", 0)
++    }
++
++    companion object { const val NAME = "topDockSnap" }
++}
+diff --git a/node_modules/react-native-collapsible-tabs-native/android/src/main/java/com/collapsibletabs/bridge/CollapsibleTabsViewManager.kt b/node_modules/react-native-collapsible-tabs-native/android/src/main/java/com/collapsibletabs/bridge/CollapsibleTabsViewManager.kt
+index 1ed65b5..99300c6 100644
+--- a/node_modules/react-native-collapsible-tabs-native/android/src/main/java/com/collapsibletabs/bridge/CollapsibleTabsViewManager.kt
++++ b/node_modules/react-native-collapsible-tabs-native/android/src/main/java/com/collapsibletabs/bridge/CollapsibleTabsViewManager.kt
+@@ -47,6 +47,9 @@ class CollapsibleTabsViewManager(
+         view.onPageScroll = { position, offset ->
+             dispatcher()?.dispatchEvent(TabsPageScrollEvent(surfaceId(), view.id, position, offset))
+         }
++        view.onDockSnap = {
++            dispatcher()?.dispatchEvent(TabsDockSnapEvent(surfaceId(), view.id))
++        }
+         view.onCollapsedChange = { collapsed ->
+             dispatcher()?.dispatchEvent(
+                 TabsCollapsedChangeEvent(surfaceId(), view.id, collapsed),
+@@ -87,6 +90,11 @@ class CollapsibleTabsViewManager(
+         view.expand(animated)
+     }
+ 
++    @ReactProp(name = "heroHold")
++    override fun setHeroHold(view: CollapsibleTabsHostView, value: Float) {
++        view.heroHold = value
++    }
++
+     override fun onAfterUpdateTransaction(view: CollapsibleTabsHostView) {
+         super.onAfterUpdateTransaction(view)
+         view.onPropsApplied()
+@@ -99,6 +107,7 @@ class CollapsibleTabsViewManager(
+             TabsPageScrollEvent.NAME to mapOf("registrationName" to "onPageScroll"),
+             TabsCollapsedChangeEvent.NAME to mapOf("registrationName" to "onCollapsedChange"),
+             TabsHeaderOffsetChangeEvent.NAME to mapOf("registrationName" to "onHeaderOffsetChange"),
++            TabsDockSnapEvent.NAME to mapOf("registrationName" to "onDockSnap"),
+             TabsRefreshEvent.NAME to mapOf("registrationName" to "onRefresh"),
+             TabsScrollOffsetChangeEvent.NAME to mapOf("registrationName" to "onScrollOffsetChange"),
+         )
 diff --git a/node_modules/react-native-collapsible-tabs-native/android/src/main/java/com/collapsibletabs/ui/CollapsibleTabsHostView.kt b/node_modules/react-native-collapsible-tabs-native/android/src/main/java/com/collapsibletabs/ui/CollapsibleTabsHostView.kt
-index 84f3869..b69e215 100644
+index 84f3869..59a8d6c 100644
 --- a/node_modules/react-native-collapsible-tabs-native/android/src/main/java/com/collapsibletabs/ui/CollapsibleTabsHostView.kt
 +++ b/node_modules/react-native-collapsible-tabs-native/android/src/main/java/com/collapsibletabs/ui/CollapsibleTabsHostView.kt
-@@ -157,7 +157,76 @@ class CollapsibleTabsHostView(context: Context) : ViewGroup(context) {
+@@ -66,6 +66,39 @@ class CollapsibleTabsHostView(context: Context) : ViewGroup(context) {
+     /** Live swipe position, per frame, while [pageScrollEnabled]. */
+     var onPageScroll: ((position: Int, offset: Float) -> Unit)? = null
+     var onCollapsedChange: ((collapsed: Boolean) -> Unit)? = null
++    var onDockSnap: (() -> Unit)? = null
++
++    /** Above 0: hero header, held by the app. 0: the header stays put and the pages are held under it. */
++    var heroHold = 0f
++    /** How far the pages are held down, subtracted from the reported offset: the position they are drawn at. */
++    private var heldDp = 0f
++
++    // Dock snap: once a finger is up and the page has settled just short of the dock point, it glides to it, or back
++    // out of the window. Only a touch arms it, never a programmatic scroll.
++    private var snapArmed = false
++    private var dockPending = false
++    private val dockSnapRunnable = Runnable { snapToDock() }
++
++    private fun scheduleDockSnap() {
++        removeCallbacks(dockSnapRunnable)
++        postDelayed(dockSnapRunnable, 90)
++    }
++
++    private fun snapToDock() {
++        snapArmed = false
++        val sv = activeScrollView() ?: return
++        val dock = collapsibleHeightPx
++        if (!pinTabBar || directionMode || dock <= 0 || contentRoom(sv) < dock) return
++        val y = sv.scrollY
++        val lower = (dock - 96 * density).toInt().coerceAtLeast(0)
++        if (y <= lower || y >= dock) return
++        val target = if (y - lower >= (dock - lower) / 2) dock else lower
++        dockPending = target == dock
++        val still = android.provider.Settings.Global.getFloat(
++            context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f,
++        ) == 0f
++        if (still) sv.scrollTo(0, target) else sv.smoothScrollTo(0, target)
++    }
+     /** The bands' live offset in dp (offset, collapsibleHeight, pull), while
+      *  [headerOffsetEnabled]; emitted only when the value changes. */
+     var onHeaderOffsetChange: ((offsetDp: Float, collapsibleHeightDp: Float, pullDp: Float) -> Unit)? = null
+@@ -157,9 +190,89 @@ class CollapsibleTabsHostView(context: Context) : ViewGroup(context) {
       *  event, and a pager drag begins inside ViewPager2 where we have none. */
      private var lastTouch: MotionEvent? = null
  
@@ -78,8 +173,33 @@ index 84f3869..b69e215 100644
 +        observeStretch(ev)
          lastTouch?.recycle()
          lastTouch = MotionEvent.obtain(ev)
++        when (ev.actionMasked) {
++            MotionEvent.ACTION_DOWN -> {
++                snapArmed = false
++                dockPending = false
++                removeCallbacks(dockSnapRunnable)
++            }
++            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
++                snapArmed = true
++                scheduleDockSnap()
++            }
++        }
          // Fabric re-applies a view's padding on every layout update
-@@ -682,8 +751,15 @@ class CollapsibleTabsHostView(context: Context) : ViewGroup(context) {
+         // (SurfaceMountingManager.updateLayout -> ViewManager.setPadding),
+         // which silently drops the bottom padding allowFullCollapse adds to a
+@@ -343,6 +456,11 @@ class CollapsibleTabsHostView(context: Context) : ViewGroup(context) {
+     }
+ 
+     fun setRefreshing(value: Boolean) {
++        if (heroHold == 0f) {
++            pager.animate().translationY(if (value) 56 * density else 0f).setDuration(220).start()
++            heldDp = if (value) 56f else 0f
++            emitScrollOffset(force = true)
++        }
+         if (refreshLayout.isRefreshing != value) refreshLayout.isRefreshing = value
+     }
+ 
+@@ -682,8 +800,15 @@ class CollapsibleTabsHostView(context: Context) : ViewGroup(context) {
          refreshLayout.setOnRefreshListener { onRefresh?.invoke() }
          // A pull only starts from the very top: header expanded AND the
          // active page at scroll 0. Otherwise the gesture is a scroll.
@@ -96,7 +216,26 @@ index 84f3869..b69e215 100644
          }
          addView(refreshLayout)
      }
-@@ -1045,14 +1121,12 @@ class CollapsibleTabsHostView(context: Context) : ViewGroup(context) {
+@@ -693,6 +818,12 @@ class CollapsibleTabsHostView(context: Context) : ViewGroup(context) {
+     private val scrollChangeListener =
+         View.OnScrollChangeListener { v, _, scrollY, _, _ ->
+             if (v !== activeScrollView()) return@OnScrollChangeListener
++            // Momentum still running: wait for it to settle.
++            if (snapArmed) scheduleDockSnap()
++            if (dockPending && scrollY >= collapsibleHeightPx) {
++                dockPending = false
++                onDockSnap?.invoke()
++            }
+             // A scroll the page could not currently hold is a LAYOUT CLAMP,
+             // not the user: Fabric re-lays the content view out at its own
+             // height (dropping the extension allowFullCollapse gave it) and
+@@ -1040,19 +1171,17 @@ class CollapsibleTabsHostView(context: Context) : ViewGroup(context) {
+         val y = sv.scrollY
+         if (!force && y == lastEmittedScrollOffset) return
+         lastEmittedScrollOffset = y
+-        onScrollOffsetChange?.invoke(activeIndex, y / density)
++        onScrollOffsetChange?.invoke(activeIndex, y / density - heldDp)
+     }
  
      private var lastEmittedOffset = -1
  
@@ -113,7 +252,7 @@ index 84f3869..b69e215 100644
      }
  
      private fun updateCollapsed() {
-@@ -1251,23 +1325,30 @@ class CollapsibleTabsHostView(context: Context) : ViewGroup(context) {
+@@ -1251,23 +1380,30 @@ class CollapsibleTabsHostView(context: Context) : ViewGroup(context) {
           */
          private fun disallowPagerInterceptForNestedHorizontal(ev: MotionEvent): Boolean {
              val dx = ev.x - downX
@@ -146,7 +285,7 @@ index 84f3869..b69e215 100644
              return true
          }
  
-@@ -1308,6 +1389,7 @@ class CollapsibleTabsHostView(context: Context) : ViewGroup(context) {
+@@ -1308,6 +1444,7 @@ class CollapsibleTabsHostView(context: Context) : ViewGroup(context) {
                      forwarding = false
                      forwardTarget = null
                      nestedDecided = false
@@ -154,19 +293,100 @@ index 84f3869..b69e215 100644
                  }
                  MotionEvent.ACTION_MOVE -> {
                      if (!downOnBand) {
-@@ -1419,6 +1501,7 @@ class CollapsibleTabsHostView(context: Context) : ViewGroup(context) {
+@@ -1419,6 +1556,8 @@ class CollapsibleTabsHostView(context: Context) : ViewGroup(context) {
          lastTouch = null
          layoutPassScheduled = false
          reconcileAnimator?.cancel()
 +        stretchAnimator?.cancel()
++        removeCallbacks(dockSnapRunnable)
          super.onDetachedFromWindow()
      }
  
+diff --git a/node_modules/react-native-collapsible-tabs-native/ios/NativeCollapsibleTabs.mm b/node_modules/react-native-collapsible-tabs-native/ios/NativeCollapsibleTabs.mm
+index eb7437b..cbed2b2 100644
+--- a/node_modules/react-native-collapsible-tabs-native/ios/NativeCollapsibleTabs.mm
++++ b/node_modules/react-native-collapsible-tabs-native/ios/NativeCollapsibleTabs.mm
+@@ -30,6 +30,7 @@ - (void)setRefreshing:(BOOL)refreshing;
+ - (void)setRefreshEnabled:(BOOL)enabled;
+ - (void)setRefreshThreshold:(CGFloat)value;
+ - (void)setRefreshIndicatorOffset:(CGFloat)value;
++- (void)setHeroHold:(CGFloat)value;
+ - (void)setRefreshTintColor:(UIColor *_Nullable)color;
+ - (void)setRefreshBackgroundColor:(UIColor *_Nullable)color;
+ - (void)setRefreshIndicatorSize:(NSString *)size;
+@@ -38,6 +39,9 @@ - (void)mountChild:(UIView *)child nativeId:(NSString *_Nullable)nativeId index:
+ - (void)unmountChild:(UIView *)child;
+ - (void)handleScrollViewDidScroll:(UIScrollView *)scrollView;
+ - (void)handleScrollViewDidEndDragging:(UIScrollView *)scrollView willDecelerate:(BOOL)decelerate;
++- (void)handleScrollViewWillEndDragging:(UIScrollView *)scrollView
++                               velocity:(CGPoint)velocity
++                                 target:(CGPoint *)target;
+ - (void)handleScrollViewWillBeginDragging:(UIScrollView *)scrollView;
+ - (void)reset;
+ - (void)scrollToTop:(NSInteger)page animated:(BOOL)animated;
+@@ -55,6 +59,7 @@ - (void)expand:(BOOL)animated;
+ @property (nonatomic, copy, nullable) void (^onPageRevealed)(NSInteger index);
+ @property (nonatomic, copy, nullable) void (^onPageScroll)(NSInteger position, CGFloat offset);
+ @property (nonatomic, copy, nullable) void (^onCollapsedChange)(BOOL collapsed);
++@property (nonatomic, copy, nullable) void (^onDockSnap)(void);
+ @property (nonatomic, copy, nullable) void (^onHeaderOffsetChange)(CGFloat offset, CGFloat collapsibleHeight, CGFloat pull);
+ @property (nonatomic, copy, nullable) void (^onRefresh)(void);
+ @property (nonatomic, copy, nullable) void (^onScrollOffsetChange)(NSInteger index, CGFloat offset);
+@@ -109,6 +114,9 @@ - (instancetype)initWithFrame:(CGRect)frame
+     _content.onPageScroll = ^(NSInteger position, CGFloat offset) {
+       [weakSelf emitPageScroll:position offset:offset];
+     };
++    _content.onDockSnap = ^{
++      [weakSelf emitDockSnap];
++    };
+     _content.onCollapsedChange = ^(BOOL collapsed) {
+       [weakSelf emitCollapsedChange:collapsed];
+     };
+@@ -193,6 +201,13 @@ - (void)scrollViewDidEndDragging:(UIScrollView *)scrollView willDecelerate:(BOOL
+   [_content handleScrollViewDidEndDragging:scrollView willDecelerate:decelerate];
+ }
+ 
++- (void)scrollViewWillEndDragging:(UIScrollView *)scrollView
++                     withVelocity:(CGPoint)velocity
++              targetContentOffset:(inout CGPoint *)targetContentOffset
++{
++  [_content handleScrollViewWillEndDragging:scrollView velocity:velocity target:targetContentOffset];
++}
++
+ - (void)scrollViewWillBeginDragging:(UIScrollView *)scrollView
+ {
+   [_content handleScrollViewWillBeginDragging:scrollView];
+@@ -243,6 +258,15 @@ - (void)emitPageScroll:(NSInteger)position offset:(CGFloat)offset
+   emitter->onPageScroll({.position = static_cast<int>(position), .offset = static_cast<Float>(offset)});
+ }
+ 
++- (void)emitDockSnap
++{
++  if (!_eventEmitter) {
++    return;
++  }
++  auto emitter = std::static_pointer_cast<const NativeCollapsibleTabsEventEmitter>(_eventEmitter);
++  emitter->onDockSnap({.index = 0});
++}
++
+ - (void)emitCollapsedChange:(BOOL)collapsed
+ {
+   if (_eventEmitter == nullptr) {
+@@ -366,6 +390,9 @@ - (void)updateProps:(const Props::Shared &)props oldProps:(const Props::Shared &
+   if (oldProps == nullptr || newProps.refreshThreshold != previousProps.refreshThreshold) {
+     [_content setRefreshThreshold:newProps.refreshThreshold];
+   }
++  if (oldProps == nullptr || newProps.heroHold != previousProps.heroHold) {
++    [_content setHeroHold:newProps.heroHold];
++  }
+   if (oldProps == nullptr || newProps.refreshIndicatorOffset != previousProps.refreshIndicatorOffset) {
+     [_content setRefreshIndicatorOffset:newProps.refreshIndicatorOffset];
+   }
 diff --git a/node_modules/react-native-collapsible-tabs-native/ios/NativeCollapsibleTabsContent.swift b/node_modules/react-native-collapsible-tabs-native/ios/NativeCollapsibleTabsContent.swift
-index b94fd9c..6c2c8e4 100644
+index b94fd9c..803b2a9 100644
 --- a/node_modules/react-native-collapsible-tabs-native/ios/NativeCollapsibleTabsContent.swift
 +++ b/node_modules/react-native-collapsible-tabs-native/ios/NativeCollapsibleTabsContent.swift
-@@ -64,10 +64,10 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
+@@ -64,10 +64,6 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
    private let bandsSlot = UIView()
    /// The RN ScrollView holding header and tab bar (see the header comment).
    private weak var bandsScrollView: UIScrollView?
@@ -174,14 +394,36 @@ index b94fd9c..6c2c8e4 100644
 -  /// The disc behind the spinner; this is what the engine positions/fades.
 -  private let spinnerDisc = UIView()
 -  private var spinnerHidden = false
-+  private let refreshControls = NSMapTable<UIScrollView, UIRefreshControl>.weakToStrongObjects()
-+  private let refreshBaseInsets = NSMapTable<UIScrollView, NSNumber>.weakToStrongObjects()
-+  private var refreshTint: UIColor?
-+  private var refreshHidden = false
    private var pageSlots: [UIView] = []
  
    // MARK: - RN children
-@@ -150,16 +150,30 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
+@@ -112,12 +108,6 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
+ 
+   private var headerOffset: CGFloat = 0
+   private var pull: CGFloat = 0
+-  /// True while the current over-drag was started by a finger — the list's
+-  /// own tracking or a header-band drag — as opposed to UIKit's rubber-band
+-  /// bounce after a fling to the top. The BANDS follow `pull` either way, so
+-  /// the list never detaches from the tab bar; only the refresh spinner is
+-  /// gated on this, the way UIRefreshControl only arms under a finger.
+-  private var pullFromDrag = false
+   /// 'direction' collapse mode: the offset follows the scroll DELTA.
+   private var directionMode = false
+   /// Last seen offset of the active page (delta source for direction mode).
+@@ -125,6 +115,12 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
+   private var collapsed = false
+   private var activeIndex = 0
+   private var lastEmittedIndex = -1
++  /// A snap is gliding the page to the dock point: `onDockSnap` fires once on arrival.
++  private var dockPending = false
++  @objc public var onDockSnap: (() -> Void)?
++  /// Distance before the dock point within which a release snaps.
++  private let dockWindow: CGFloat = 96
++
+   /// Pages already announced to JS as visible — the reveal is emitted ONCE
+   /// per page, never per frame.
+   private var revealedPages: Set<Int> = []
+@@ -150,16 +146,30 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
    /// view, the record follows the inset wherever the view goes (this is what
    /// Android does with its WeakHashMap).
    private let collapseSlack = NSMapTable<UIScrollView, NSNumber>.weakToStrongObjects()
@@ -213,15 +455,16 @@ index b94fd9c..6c2c8e4 100644
      }
    }
    /// True while this view is mutating a page's contentInset. UIKit fires
-@@ -179,7 +193,6 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
+@@ -178,8 +188,6 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
+    *  arm at all (nothing would ever clear the spinner). */
    private var refreshEnabled = true
    private var refreshing = false
-   private weak var refreshHost: UIScrollView?
+-  private weak var refreshHost: UIScrollView?
 -  private var refreshHostOriginalInset: CGFloat = 0
  
    // Header drag
    private var dragStartOffset: CGFloat = 0
-@@ -227,13 +240,6 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
+@@ -227,19 +235,15 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
      pager.delaysContentTouches = false
      addSubview(pager)
  
@@ -235,26 +478,40 @@ index b94fd9c..6c2c8e4 100644
      bandsSlot.clipsToBounds = true
      addSubview(bandsSlot)
  
-@@ -367,6 +373,9 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
+     let pan = UIPanGestureRecognizer(target: self, action: #selector(handleBandPan(_:)))
+     pan.delegate = self
+     pan.cancelsTouchesInView = false
++    // Without this a custom pan ignores pointer scrolls (trackpad, wheel), and
++    // the header — most of the screen at rest — would not scroll the page.
++    pan.allowedScrollTypesMask = .all
+     bandsSlot.addGestureRecognizer(pan)
+   }
+ 
+@@ -367,6 +371,7 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
    @objc public func setRefreshEnabled(_ value: Bool) {
      refreshEnabled = value
      if !value { endRefresh() }
-+    for control in refreshControls.objectEnumerator()?.allObjects as? [UIRefreshControl] ?? [] {
-+      control.isEnabled = value
-+    }
++    for sv in pageScrollViews.values.compactMap({ $0.value }) where value { sv.alwaysBounceVertical = true }
    }
  
    @objc public func setRefreshing(_ value: Bool) {
-@@ -478,11 +487,18 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
+@@ -419,7 +424,7 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
+       return
+     }
+     pendingCollapse = directionMode
+-    let raw = collapsibleHeight - sv.adjustedContentInset.top + refreshInsetApplied(to: sv)
++    let raw = collapsibleHeight - sv.adjustedContentInset.top
+     sv.setContentOffset(CGPoint(x: sv.contentOffset.x, y: min(raw, maxOffset(of: sv))), animated: animated)
+   }
+ 
+@@ -477,12 +482,16 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
+     pageChildren.values.forEach { $0.removeFromSuperview() }
      bandsChild = nil
      bandsScrollView = nil
++    heldTo = 0
++    stopHold()
++    pageScrollViews.values.compactMap { $0.value }.forEach { shiftContent(of: $0, by: 0) }
      pageChildren.removeAll()
-+    for sv in refreshControls.keyEnumerator().allObjects as? [UIScrollView] ?? [] {
-+      sv.refreshControl?.endRefreshing()
-+      sv.refreshControl = nil
-+    }
-+    refreshControls.removeAllObjects()
-+    refreshBaseInsets.removeAllObjects()
      pageScrollViews.removeAll()
      contentSizeObservers.removeAll()
      pendingSync.removeAll()
@@ -264,7 +521,19 @@ index b94fd9c..6c2c8e4 100644
      pageSlots.forEach { $0.alpha = 1 }
      // Recycled mid-gesture: the pan's end never arrives, so nothing else
      // would ever re-enable a strip we suspended.
-@@ -609,43 +625,44 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
+@@ -496,10 +505,9 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
+     fling?.stop()
+     fling = nil
+     refreshing = false
+-    refreshHost = nil
++    dockPending = false
+     headerOffset = 0
+     pull = 0
+-    pullFromDrag = false
+     collapsed = false
+     activeIndex = 0
+     lastEmittedIndex = -1
+@@ -609,43 +617,82 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
      if h > 0 { applyCollapseSlackToAll() }
    }
  
@@ -274,75 +543,126 @@ index b94fd9c..6c2c8e4 100644
 -    spinnerDisc.layer.cornerRadius = side / 2
 -    spinner.center = CGPoint(x: side / 2, y: side / 2)
 -  }
--
-   // MARK: Refresh customisation
++  // MARK: Pull and hold
++  // Two layouts, one visual shift applied in the same frame as the scroll (no inset, no JS round trip).
++  // Fixed header (`heroHold` 0): the header block stays put, only the page under it is pulled, and it is held there
++  // while refreshing. Hero header: the whole page follows, never further than `heroHold` so the image covers it with a
++  // bounded zoom (same rule as `heroScroll` in the app). `pull` itself stays raw: it arms the refresh.
+ 
+-  // MARK: Refresh customisation
++  private var heroHold: CGFloat = 0
++  private let fixedHold: CGFloat = 56
++  /// Refresh hold, 0 to 1.
++  private var held: CGFloat = 0
++  private var heldFrom: CGFloat = 0
++  private var heldTo: CGFloat = 0
++  private var heldStart: CFTimeInterval = 0
++  private var holdLink: CADisplayLink?
  
 -  @objc public func setRefreshThreshold(_ value: CGFloat) {
 -    refreshThreshold = max(1, value)
--    applyBandTransform()
--  }
--
++  @objc public func setHeroHold(_ value: CGFloat) {
++    heroHold = max(0, value)
+     applyBandTransform()
+   }
+ 
 -  @objc public func setRefreshIndicatorOffset(_ value: CGFloat) {
 -    // Changing the band mid-refresh would desync the inset we already added;
 -    // it takes effect from the next refresh.
 -    refreshBand = max(0, value)
--  }
--
-+  @objc public func setRefreshThreshold(_ value: CGFloat) { refreshThreshold = max(1, value) }
-+  @objc public func setRefreshIndicatorOffset(_ value: CGFloat) { refreshBand = max(0, value) }
-   @objc public func setRefreshTintColor(_ color: UIColor?) {
++  /// Shift added to the page whose scroll position is `y`.
++  private func pageLift(at y: CGFloat) -> CGFloat {
++    if heroHold == 0 {
++      if y < 0 { return held * max(0, fixedHold + y) }
++      return held * fixedHold * max(0, 1 - y / 120)
++    }
++    if y < 0 {
++      let travel = -y * heroHold / (heroHold - y)
++      return travel + held * (heroHold - travel) + y
++    }
++    // Scrolled: the held space closes along the collapse, gone once the tabs are pinned.
++    return held * heroHold * max(0, 1 - y / max(collapsibleHeight, heroHold))
++  }
++
++  private func animateHold(to target: CGFloat) {
++    heldFrom = held
++    heldTo = target
++    heldStart = CACurrentMediaTime()
++    if UIAccessibility.isReduceMotionEnabled { heldFrom = target }
++    if holdLink == nil {
++      let link = CADisplayLink(target: self, selector: #selector(stepHold))
++      link.add(to: .main, forMode: .common)
++      holdLink = link
++    }
+   }
+ 
+-  @objc public func setRefreshTintColor(_ color: UIColor?) {
 -    spinner.color = color
--  }
--
++  /// Runs as long as the page is held: a React layout during the read would otherwise drop the shift until the next
++  /// scroll event.
++  @objc private func stepHold() {
++    let t = CGFloat(min(1, (CACurrentMediaTime() - heldStart) / 0.22))
++    held = heldFrom + (heldTo - heldFrom) * (1 - pow(1 - t, 3))
++    applyBandTransform()
++    emitScrollOffset()
++    if window == nil || (t >= 1 && heldTo == 0) { stopHold() }
+   }
+ 
 -  @objc public func setRefreshBackgroundColor(_ color: UIColor?) {
 -    spinnerDisc.backgroundColor = color ?? .clear
--  }
--
++  private func stopHold() {
++    holdLink?.invalidate()
++    holdLink = nil
++    held = heldTo
+   }
+ 
 -  @objc public func setRefreshIndicatorSize(_ size: String) {
 -    spinner.style = size == "large" ? .large : .medium
 -    layoutSpinnerDisc()
 -    applyBandTransform()
-+    refreshTint = color
-+    for control in refreshControls.objectEnumerator()?.allObjects as? [UIRefreshControl] ?? [] {
-+      control.tintColor = refreshHidden ? .clear : color
-+    }
-   }
--
+-  }
++  // MARK: Refresh customisation
++
++  @objc public func setRefreshThreshold(_ value: CGFloat) { refreshThreshold = max(1, value) }
++  @objc public func setRefreshIndicatorOffset(_ value: CGFloat) { refreshBand = max(0, value) }
++  // The pull indicator is drawn in JavaScript from `pull`: there is no system control to style. These stay because
++  // the component view forwards the props.
++  @objc public func setRefreshTintColor(_ color: UIColor?) {}
 +  @objc public func setRefreshBackgroundColor(_ color: UIColor?) {}
 +  @objc public func setRefreshIndicatorSize(_ size: String) {}
-   @objc public func setRefreshIndicatorHidden(_ hidden: Bool) {
++  @objc public func setRefreshIndicatorHidden(_ hidden: Bool) {}
+ 
+-  @objc public func setRefreshIndicatorHidden(_ hidden: Bool) {
 -    spinnerHidden = hidden
 -    spinnerDisc.isHidden = hidden
-+    refreshHidden = hidden
-+    setRefreshTintColor(refreshTint)
-+  }
-+
++  /// The page only needs to bounce: a UIRefreshControl would inset the list and leave it held open.
 +  private func installRefreshControl(on sv: UIScrollView) {
-+    guard refreshControls.object(forKey: sv) == nil else { return }
-+    let control = UIRefreshControl()
-+    control.isEnabled = refreshEnabled
-+    control.tintColor = refreshHidden ? .clear : refreshTint
-+    control.addTarget(self, action: #selector(nativeRefreshChanged(_:)), for: .valueChanged)
-+    refreshBaseInsets.setObject(NSNumber(value: Double(sv.contentInset.top)), forKey: sv)
-+    refreshControls.setObject(control, forKey: sv)
-+    sv.alwaysBounceVertical = true
-+    sv.refreshControl = control
-+  }
-+
-+  @objc private func nativeRefreshChanged(_ control: UIRefreshControl) {
-+    guard let sv = activeScrollView(), sv.refreshControl === control,
-+          refreshEnabled, !refreshing else {
-+      control.endRefreshing()
-+      return
-+    }
-+    refreshHost = sv
-+    refreshing = true
-+    onRefresh?()
++    if refreshEnabled { sv.alwaysBounceVertical = true }
    }
  
    /// Puts the bands where the offset says. The RN scroll view is scrolled by
-@@ -671,13 +688,6 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
-       let target = CGPoint(x: 0, y: headerOffset - pull)
+@@ -656,7 +703,14 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
+   /// honest: nothing below the visible bands is the bands'.
+   private func applyBandTransform() {
+     let w = bounds.width
+-    let visible = max(0, headerHeight + tabBarHeight - headerOffset + pull)
++    let active = pageScrollViews[activeIndex]?.value
++    let lift = pageLift(at: active.map { adjustedY(of: $0) } ?? -pull)
++    for page in pageScrollViews.values.compactMap({ $0.value }) {
++      shiftContent(of: page, by: page === active ? lift : 0)
++    }
++    // How far the header block follows the page.
++    let shown = heroHold > 0 ? pull + lift : 0
++    let visible = max(0, headerHeight + tabBarHeight - headerOffset + shown)
+     bandsSlot.bounds = CGRect(x: 0, y: 0, width: w, height: visible)
+     bandsSlot.center = CGPoint(x: w / 2, y: visible / 2)
+     let frame = CGRect(x: 0, y: 0, width: w, height: visible)
+@@ -668,19 +722,21 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
+     if let child = bandsChild, child.frame != frame { child.frame = frame }
+     if let sv = bandsScrollView {
+       if sv.frame != frame { sv.frame = frame }
+-      let target = CGPoint(x: 0, y: headerOffset - pull)
++      let target = CGPoint(x: 0, y: headerOffset - shown)
        if sv.contentOffset != target { sv.contentOffset = target }
      }
 -    // A momentum bounce moves the bands but must not show the spinner.
@@ -355,26 +675,133 @@ index b94fd9c..6c2c8e4 100644
      emitHeaderOffset()
    }
  
-@@ -800,14 +810,15 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
++  /// The content views move, not the scroll view (its frame keeps covering the screen) nor its sublayers (a held
++  /// page must stay tappable where it is drawn).
++  private func shiftContent(of scrollView: UIScrollView, by y: CGFloat) {
++    let shift = CGAffineTransform(translationX: 0, y: y)
++    for view in scrollView.subviews where !String(describing: type(of: view)).contains("ScrollIndicator") {
++      if view.transform != shift { view.transform = shift }
++    }
++  }
++
+   private var lastEmittedOffset: CGFloat = -1
+   private var lastEmittedPull: CGFloat = -1
+ 
+@@ -690,7 +746,9 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
+   private func emitScrollOffset(force: Bool = false) {
+     guard scrollOffsetEnabled else { return }
+     guard let sv = pageScrollViews[activeIndex]?.value, sv.window != nil else { return }
+-    let y = adjustedY(of: sv)
++    // The position the content is drawn at.
++    let raw = adjustedY(of: sv)
++    let y = raw - pageLift(at: raw)
+     guard force || y != lastEmittedScrollOffset else { return }
+     lastEmittedScrollOffset = y
+     onScrollOffsetChange?(activeIndex, y)
+@@ -710,6 +768,10 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
+ 
+   /// Every observed scroll view reports here; only the active page drives.
+   @objc public func handleScrollViewDidScroll(_ scrollView: UIScrollView) {
++    if dockPending, scrollView === activeScrollView(), adjustedY(of: scrollView) >= collapsibleHeight - 1 {
++      dockPending = false
++      onDockSnap?()
++    }
+     if scrollView === pager {
+       pagerDidScroll()
+       return
+@@ -727,7 +789,6 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
+       applyCollapseSlack(to: scrollView, page: activeIndex)
+       if maxOffset(of: scrollView) >= headerOffset - Self.pixelSlop {
+         let restored = headerOffset - scrollView.adjustedContentInset.top
+-          + refreshInsetApplied(to: scrollView)
+         scrollView.contentOffset = CGPoint(x: scrollView.contentOffset.x, y: restored)
+         y = clampedY(of: scrollView)
+       }
+@@ -756,14 +817,6 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
+     // mounting), a clamped offset must not pop the header open.
+     if pendingSync[activeIndex] != nil, target < headerOffset - Self.pixelSlop { return }
+     pull = max(0, -adjustedY(of: scrollView))
+-    // Arm the spinner only for an over-drag that a finger started; once the
+-    // list is back at its top the arming is spent, so the next fling-bounce
+-    // starts clean.
+-    if pull > 0 {
+-      if scrollView.isTracking || bandPanIntent == .drive { pullFromDrag = true }
+-    } else {
+-      pullFromDrag = false
+-    }
+     setHeaderOffsetNow(target)
+     emitScrollOffset()
+   }
+@@ -778,7 +831,7 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
+   /// reads the raw offset for the refresh spinner.
+   private func clampedY(of scrollView: UIScrollView) -> CGFloat {
+     let y = adjustedY(of: scrollView)
+-    let top = scrollView.adjustedContentInset.top - refreshInsetApplied(to: scrollView)
++    let top = scrollView.adjustedContentInset.top
+     let maxY = max(0, maxOffset(of: scrollView) + top)
+     return min(max(y, 0), maxY)
+   }
+@@ -790,7 +843,6 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
+     // the safe area — which shows up as a page that scrolls further than its
+     // own range, its content sliding under the header.
+     scrollView.contentOffset.y + scrollView.adjustedContentInset.top
+-      - refreshInsetApplied(to: scrollView)
+   }
+ 
+   /// A page list started dragging: whatever React press was armed under the
+@@ -800,14 +852,48 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
    /// screen's touches from here.
    @objc public func handleScrollViewWillBeginDragging(_ scrollView: UIScrollView) {
      guard scrollView.isDescendant(of: self) else { return }
-+    if scrollView.refreshControl?.isRefreshing != true {
-+      refreshBaseInsets.setObject(NSNumber(value: Double(scrollView.contentInset.top)), forKey: scrollView)
-+    }
++    dockPending = false
      cancelReactTouches?()
    }
  
++  // MARK: - Dock snap
++
++  /// Sticky tab bar magnet: a release ending just short of the dock point glides to it, or back out of the window.
++  /// `y` is where the page would come to rest; nil leaves it alone. Same rule as `dockSnap` of the lab.
++  private func dockSnap(_ y: CGFloat, in sv: UIScrollView) -> CGFloat? {
++    let dock = collapsibleHeight
++    guard pinTabBar, !directionMode, dock > 0, maxOffset(of: sv) + sv.adjustedContentInset.top >= dock - 0.5 else { return nil }
++    let lower = max(0, dock - dockWindow)
++    guard y > lower + 0.5, y < dock - 0.5 else { return nil }
++    return y - lower >= (dock - lower) / 2 ? dock : lower
++  }
++
++  private func glide(_ sv: UIScrollView, to y: CGFloat) {
++    sv.setContentOffset(CGPoint(x: sv.contentOffset.x, y: y - sv.adjustedContentInset.top), animated: !UIAccessibility.isReduceMotionEnabled)
++  }
++
++  @objc public func handleScrollViewWillEndDragging(_ scrollView: UIScrollView, velocity: CGPoint, target: UnsafeMutablePointer<CGPoint>) {
++    guard scrollView === activeScrollView(), adjustedY(of: scrollView) >= 0 else { return }
++    let top = scrollView.adjustedContentInset.top
++    guard let snapped = dockSnap(target.pointee.y + top, in: scrollView) else { return }
++    dockPending = snapped >= collapsibleHeight - 0.5
++    // A flick heading the snap's way keeps its momentum and lands there; otherwise the page stops and glides.
++    let heading = (snapped - top - scrollView.contentOffset.y) * velocity.y > 0
++    if heading, abs(velocity.y) >= 0.3, !UIAccessibility.isReduceMotionEnabled {
++      target.pointee.y = snapped - top
++    } else {
++      target.pointee = scrollView.contentOffset
++      DispatchQueue.main.async { [weak self, weak scrollView] in
++        guard let self, let scrollView, !scrollView.isTracking else { return }
++        self.glide(scrollView, to: snapped)
++      }
++    }
++  }
++
    @objc public func handleScrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate: Bool) {
      guard scrollView === activeScrollView() else { return }
 -    if refreshEnabled, !refreshing, pullFromDrag, pull >= refreshThreshold {
 -      beginRefresh(emit: true)
 -    }
-+    // UIRefreshControl owns the threshold and release for page drags.
++    // Finger or trackpad released past the top: the pull is read from the native bounce, no inset is added.
++    if max(0, -adjustedY(of: scrollView)) >= refreshThreshold { beginRefresh(emit: true) }
    }
  
    private func setHeaderOffsetNow(_ offset: CGFloat) {
-@@ -845,6 +856,7 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
+@@ -845,6 +931,7 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
      contentSizeObservers[page] = nil
      guard let root = pageChildren[page], let found = scrollViewResolver?(root) else { return nil }
      pageScrollViews[page] = WeakBox(found)
@@ -382,19 +809,16 @@ index b94fd9c..6c2c8e4 100644
      // Lock a page's list to one axis per drag. A page lives inside a
      // horizontal pager, and every real horizontal swipe carries some vertical
      // drift; without this the list scrolls along with the page turn. It
-@@ -1191,49 +1203,28 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
+@@ -1190,50 +1277,18 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
+ 
    // MARK: - Pull to refresh
  
-   private func refreshInsetApplied(to scrollView: UIScrollView) -> CGFloat {
+-  private func refreshInsetApplied(to scrollView: UIScrollView) -> CGFloat {
 -    refreshing && refreshHost === scrollView ? refreshBand : 0
-+    guard scrollView.refreshControl?.isRefreshing == true,
-+          let base = refreshBaseInsets.object(forKey: scrollView) else { return 0 }
-+    return max(0, scrollView.contentInset.top - CGFloat(base.doubleValue))
-   }
- 
+-  }
+-
    private func beginRefresh(emit: Bool) {
--    guard refreshEnabled, !refreshing else { return }
-+    guard refreshEnabled, !refreshing, let sv = activeScrollView() else { return }
+     guard refreshEnabled, !refreshing else { return }
      refreshing = true
 -    spinnerDisc.alpha = 1
 -    spinnerDisc.transform = .identity
@@ -409,11 +833,7 @@ index b94fd9c..6c2c8e4 100644
 -        sv.setContentOffset(CGPoint(x: sv.contentOffset.x, y: -refreshBand), animated: true)
 -      }
 -    }
-+    refreshHost = sv
-+    sv.refreshControl?.beginRefreshing()
-+    // Header drags are forwarded to the page; UIKit owns the refresh inset.
-+    let band = max(60, sv.refreshControl?.bounds.height ?? 0)
-+    sv.setContentOffset(CGPoint(x: sv.contentOffset.x, y: -sv.adjustedContentInset.top - band), animated: true)
++    animateHold(to: 1)
      if emit { onRefresh?() }
    }
  
@@ -426,8 +846,7 @@ index b94fd9c..6c2c8e4 100644
 -      applyBandTransform()
 -      return
 -    }
-+    refreshHost?.refreshControl?.endRefreshing()
-     refreshHost = nil
+-    refreshHost = nil
 -    let original = refreshHostOriginalInset
 -    // The host's own scroll events settle the bands while it is the active
 -    // page; if the user has switched tabs meanwhile, nothing else would.
@@ -439,10 +858,193 @@ index b94fd9c..6c2c8e4 100644
 -      }
 -      self.spinnerDisc.alpha = 0
 -    }
++    animateHold(to: 0)
 +    syncPullToActive()
    }
  
    /// `pull` as the active page sees it right now (0 with no page or at rest).
+@@ -1243,7 +1298,6 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
+     } else {
+       pull = 0
+     }
+-    pullFromDrag = false
+     applyBandTransform()
+   }
+ 
+@@ -1398,6 +1452,7 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
+       // the list itself would (hitTest already did this at touch-down; a
+       // gesture handed over mid-stream gets it here).
+       stopMomentum()
++      dockPending = false
+       commitBandPanIntent(pan)
+     case .changed:
+       if bandPanIntent == nil { commitBandPanIntent(pan) }
+@@ -1410,13 +1465,17 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
+       guard intent == .drive, let sv = activeScrollView() else { return }
+       let velocity = -pan.velocity(in: self).y
+       if sv.contentOffset.y < 0 {
+-        if refreshEnabled, !refreshing, pullFromDrag, pull >= refreshThreshold {
+-          beginRefresh(emit: true)
+-        } else if !refreshing {
+-          sv.setContentOffset(CGPoint(x: sv.contentOffset.x, y: 0), animated: true)
+-        }
++        if pull >= refreshThreshold { beginRefresh(emit: true) }
++        sv.setContentOffset(CGPoint(x: sv.contentOffset.x, y: -sv.adjustedContentInset.top), animated: true)
+       } else {
+-        startFling(sv, velocity: velocity)
++        // Where `FlingDriver` would stop: velocity × rate / (1 − rate), per millisecond.
++        let projected = adjustedY(of: sv) + (abs(velocity) > 50 ? velocity * 0.499 : 0)
++        if let snapped = dockSnap(projected, in: sv) {
++          dockPending = snapped >= collapsibleHeight - 0.5
++          glide(sv, to: snapped)
++        } else {
++          startFling(sv, velocity: velocity)
++        }
+       }
+     default:
+       break
+diff --git a/node_modules/react-native-collapsible-tabs-native/src/CollapsibleTabView.tsx b/node_modules/react-native-collapsible-tabs-native/src/CollapsibleTabView.tsx
+index 37307e5..a6c79c9 100644
+--- a/node_modules/react-native-collapsible-tabs-native/src/CollapsibleTabView.tsx
++++ b/node_modules/react-native-collapsible-tabs-native/src/CollapsibleTabView.tsx
+@@ -35,6 +35,8 @@ export type CollapsibleTabViewProps<T extends Route = Route> = {
+   refreshThreshold?: number;
+   /** How far below the top (dp) the spinner rests while refreshing. Default 60. */
+   refreshIndicatorOffset?: number;
++  /** See the native spec's `heroHold`. */
++  heroHold?: number;
+   /** Spinner colour. */
+   refreshTintColor?: ColorValue;
+   /** Colour of the disc behind the spinner (Android's native look, drawn on iOS too). */
+@@ -59,6 +61,8 @@ export type CollapsibleTabViewProps<T extends Route = Route> = {
+    */
+   collapseThreshold?: number;
+   onCollapsedChange?: (collapsed: boolean) => void;
++  /** A release snapped the page to the dock point of the pinned tab bar. */
++  onDockSnap?: () => void;
+   /**
+    * 'classic' (default): the header offset mirrors the active list's scroll
+    * position, so it comes back as the content nears the top.
+@@ -170,6 +174,7 @@ function CollapsibleTabViewInner<T extends Route>(
+   refreshing = false,
+   refreshThreshold,
+   refreshIndicatorOffset,
++  heroHold,
+   refreshTintColor,
+   refreshBackgroundColor,
+   refreshIndicatorSize,
+@@ -179,6 +184,7 @@ function CollapsibleTabViewInner<T extends Route>(
+   lazy = true,
+   collapseThreshold = 0,
+   onCollapsedChange,
++  onDockSnap,
+   collapseMode = 'classic',
+   allowFullCollapse = true,
+   onPageScroll,
+@@ -232,6 +238,7 @@ function CollapsibleTabViewInner<T extends Route>(
+       index={index}
+       onIndexChange={onIndexChange}
+       onCollapsedChange={onCollapsedChange}
++      onDockSnap={onDockSnap}
+       collapseThreshold={collapseThreshold}
+       collapseMode={collapseMode}
+       swipeEnabled={swipeEnabled}
+@@ -245,6 +252,7 @@ function CollapsibleTabViewInner<T extends Route>(
+       onRefresh={onRefresh}
+       refreshThreshold={refreshThreshold}
+       refreshIndicatorOffset={refreshIndicatorOffset}
++      heroHold={heroHold}
+       refreshTintColor={refreshTintColor}
+       refreshBackgroundColor={refreshBackgroundColor}
+       refreshIndicatorSize={refreshIndicatorSize}
+diff --git a/node_modules/react-native-collapsible-tabs-native/src/CollapsibleTabsShell.tsx b/node_modules/react-native-collapsible-tabs-native/src/CollapsibleTabsShell.tsx
+index 388d617..3c7ac38 100644
+--- a/node_modules/react-native-collapsible-tabs-native/src/CollapsibleTabsShell.tsx
++++ b/node_modules/react-native-collapsible-tabs-native/src/CollapsibleTabsShell.tsx
+@@ -85,6 +85,7 @@ export type CollapsibleTabsShellProps = {
+   onIndexChange: (index: number) => void;
+   /** Fires on threshold crossings only — see the native spec. */
+   onCollapsedChange?: (collapsed: boolean) => void;
++  onDockSnap?: () => void;
+   collapseThreshold?: number;
+   /** See CollapsibleTabView's `collapseMode`. Default 'classic'. */
+   collapseMode?: 'classic' | 'direction';
+@@ -98,6 +99,7 @@ export type CollapsibleTabsShellProps = {
+   /** See CollapsibleTabView's `refresh*` props. */
+   refreshThreshold?: number;
+   refreshIndicatorOffset?: number;
++  heroHold?: number;
+   refreshTintColor?: ColorValue;
+   refreshBackgroundColor?: ColorValue;
+   refreshIndicatorSize?: 'default' | 'large';
+@@ -133,6 +135,7 @@ export const CollapsibleTabsShell = forwardRef<CollapsibleTabsRef, CollapsibleTa
+   index,
+   onIndexChange,
+   onCollapsedChange,
++  onDockSnap,
+   collapseThreshold = 0,
+   collapseMode = 'classic',
+   swipeEnabled = true,
+@@ -142,6 +145,7 @@ export const CollapsibleTabsShell = forwardRef<CollapsibleTabsRef, CollapsibleTa
+   onRefresh,
+   refreshThreshold = 70,
+   refreshIndicatorOffset = 60,
++  heroHold = 0,
+   refreshTintColor,
+   refreshBackgroundColor,
+   refreshIndicatorSize = 'default',
+@@ -321,6 +325,7 @@ export const CollapsibleTabsShell = forwardRef<CollapsibleTabsRef, CollapsibleTa
+         refreshEnabled={onRefresh != null}
+         refreshThreshold={Math.round(refreshThreshold)}
+         refreshIndicatorOffset={Math.round(refreshIndicatorOffset)}
++        heroHold={heroHold}
+         refreshTintColor={refreshTintColor}
+         refreshBackgroundColor={refreshBackgroundColor}
+         refreshIndicatorSize={refreshIndicatorSize}
+@@ -335,6 +340,7 @@ export const CollapsibleTabsShell = forwardRef<CollapsibleTabsRef, CollapsibleTa
+         onPageSelected={handlePageSelected}
+         onPageRevealed={handlePageRevealed}
+         onCollapsedChange={handleCollapsedChange}
++        onDockSnap={onDockSnap}
+         onRefresh={handleRefresh}
+       >
+         <ScrollView
+diff --git a/node_modules/react-native-collapsible-tabs-native/src/NativeCollapsibleTabsNativeComponent.ts b/node_modules/react-native-collapsible-tabs-native/src/NativeCollapsibleTabsNativeComponent.ts
+index 3e0d54f..0920bba 100644
+--- a/node_modules/react-native-collapsible-tabs-native/src/NativeCollapsibleTabsNativeComponent.ts
++++ b/node_modules/react-native-collapsible-tabs-native/src/NativeCollapsibleTabsNativeComponent.ts
+@@ -34,6 +34,10 @@ type CollapsedChangeEvent = Readonly<{
+   collapsed: boolean;
+ }>;
+ 
++type DockSnapEvent = Readonly<{
++  index: CodegenTypes.Int32;
++}>;
++
+ type PageRevealedEvent = Readonly<{
+   index: CodegenTypes.Int32;
+ }>;
+@@ -122,6 +126,11 @@ export interface NativeProps extends ViewProps {
+   refreshing?: CodegenTypes.WithDefault<boolean, false>;
+   /** Pull distance (dp) that triggers a refresh on release. */
+   refreshThreshold?: CodegenTypes.WithDefault<CodegenTypes.Int32, 70>;
++  /**
++   * Hero header: the header follows the pull, the page never travels further than this and is held there while
++   * refreshing. 0: the header stays put and only the page under it is pulled and held.
++   */
++  heroHold?: CodegenTypes.WithDefault<CodegenTypes.Float, 0>;
+   /** How far below the top (dp) the spinner rests while refreshing. */
+   refreshIndicatorOffset?: CodegenTypes.WithDefault<CodegenTypes.Int32, 60>;
+   /** Spinner colour. */
+@@ -169,6 +178,8 @@ export interface NativeProps extends ViewProps {
+    */
+   onPageScroll?: CodegenTypes.DirectEventHandler<PageScrollEvent>;
+   onCollapsedChange?: CodegenTypes.DirectEventHandler<CollapsedChangeEvent>;
++  /** A release snapped the page to the dock point and it arrived there. */
++  onDockSnap?: CodegenTypes.DirectEventHandler<DockSnapEvent>;
+   /**
+    * The bands' live offset, per frame while they move, while
+    * `headerOffsetEnabled`. Intended for a Reanimated `useEvent` worklet so a
 diff --git a/node_modules/react-native-collapsible-tabs-native/src/TabBar.tsx b/node_modules/react-native-collapsible-tabs-native/src/TabBar.tsx
 index a6a300e..4921804 100644
 --- a/node_modules/react-native-collapsible-tabs-native/src/TabBar.tsx

@@ -88,7 +88,7 @@ export interface QuestionBlockProps {
 
 /**
  * Énoncé et réponses d'une manche (`QuestionBlock` du lab), à la taille de son parent qui doit avoir une hauteur.
- * Chaque composante a sa zone dédiée (2026-11-10) : méta, énoncé (deux lignes réservées avec une image, qu'il en
+ * Chaque composante a sa zone dédiée (2026-11-10) : méta (toujours en tête du bloc, 2026-12-25), énoncé (deux lignes réservées avec une image, qu'il en
  * fasse une ou deux), image (tout l'espace restant, contenue à son ratio réel, 370 pt au plus) puis réponses (hauteur
  * propre). L'énoncé est toujours affiché en entier : c'est l'image qui rétrécit (jusqu'à disparaître) si la place manque, elle ne déborde jamais sur l'énoncé ni sous les réponses. Sans image,
  * l'énoncé est centré dans l'espace au-dessus des réponses.
@@ -133,61 +133,67 @@ export function QuestionBlock({
 
   return (
     <View onLayout={(event) => setHeight(event.nativeEvent.layout.height)} style={[{ flex: 1, gap: tokens.space[5] }, style]}>
-      <View style={{ flex: 1, minHeight: 0, gap: tokens.space[4], justifyContent: image ? 'flex-start' : 'center' }}>
+      <View style={{ flex: 1, minHeight: 0, gap: tokens.space[4] }}>
+        {/* Repère fixe en tête du bloc, juste sous la barre du haut : seul ce qui suit occupe la place restante. */}
         {meta && (
           <Animated.View entering={play ? FADE : undefined} style={{ flexShrink: 0 }}>
-            <Text variant="caption" weight="600" color="muted" align="center">
+            <Text variant="caption" weight="600" color="muted" align="center" numberOfLines={1}>
               {meta}
             </Text>
           </Animated.View>
         )}
-        {/* Zone de l'énoncé : deux lignes réservées avec une image (une ligne ne remonte pas l'image), plus si besoin. */}
-        <Animated.View
-          entering={play ? RISE : undefined}
-          // Priorité à l'énoncé : jamais réduit ni tronqué, seule l'image cède de la place (`flexShrink: 0`).
-          style={image ? { flexShrink: 0, minHeight: tokens.typography.question.lineHeight * 2, justifyContent: 'center' } : { flexShrink: 0 }}
-        >
-          <Text variant="question" align="center" accessibilityRole="header" textBreakStrategy="balanced" android_hyphenationFrequency="normal">
-            {text}
-          </Text>
-        </Animated.View>
-        {image && (
-          // Rangée `minmax(0, 1fr)` : zone dédiée de l'image, qui s'y contient à son ratio et y est centrée. La boîte est
-          // calculée depuis la zone mesurée : `height: 100%` + `aspectRatio` en déduisait une largeur plus grande que
-          // l'écran dès que la zone était haute (image débordant sur les côtés, ratio cassé par `maxWidth`, 2026-11-10).
-          <View
-            onLayout={(event) => setZone({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height })}
-            style={{ flex: 1, minHeight: 0, alignSelf: 'stretch', justifyContent: 'center', alignItems: 'center', marginTop: tokens.space[2] }}
+        <View style={{ flex: 1, minHeight: 0, gap: image ? tokens.space[4] : 0 }}>
+          {/* Centrage de l'énoncé sans image par deux cales : trop long, il déborde vers le bas, jamais sur le repère. */}
+          {!image && <View style={{ flex: 1 }} />}
+          {/* Zone de l'énoncé : deux lignes réservées avec une image (une ligne ne remonte pas l'image), plus si besoin. */}
+          <Animated.View
+            entering={play ? RISE : undefined}
+            // Priorité à l'énoncé : jamais réduit ni tronqué, seule l'image cède de la place (`flexShrink: 0`).
+            style={image ? { flexShrink: 0, minHeight: tokens.typography.question.lineHeight * 2, justifyContent: 'center' } : { flexShrink: 0 }}
           >
-            {/* Boîte montée seulement une fois sa taille connue : créée à 0 × 0 au centre de la zone, l'animation d'entrée
-                (Android) la faisait grandir depuis ce point, image décalée en bas à droite (2026-11-15). Rendue aussi
-                après la mesure du bloc : au premier layout, Android (Glide) décodait l'image à une taille provisoire,
-                gardée en cache par taille, et la première page de la revue restait floue (2026-11-07). */}
-            {height > 0 && imageBox.width > 0 && (
-              <Animated.View entering={play ? FADE : undefined} style={imageBox}>
-                <Image
-                  source={{ uri: image }}
-                  recyclingKey={image}
-                  allowDownscaling={false}
-                  // La boîte a le ratio réel de l'image : rien n'est rogné, aucune bande, coins arrondis sur l'image.
-                  contentFit="contain"
-                  onLoad={(event) => {
-                    const { width, height: sourceHeight } = event.source
-                    if (image && width > 0 && sourceHeight > 0) setLoaded({ image, ratio: width / sourceHeight })
-                  }}
-                  // Préchargée à la création de la partie (`usePrefetchQuestionImages`) : lue depuis le cache.
-                  cachePolicy="memory-disk"
-                  transition={0}
-                  accessibilityIgnoresInvertColors
-                  accessible={imageAlt !== ''}
-                  accessibilityRole={imageAlt !== '' ? 'image' : undefined}
-                  accessibilityLabel={imageAlt !== '' ? imageAlt : undefined}
-                  style={[StyleSheet.absoluteFill, { borderRadius: radius.xl, borderWidth: HAIRLINE, borderColor: colors.border }]}
-                />
-              </Animated.View>
-            )}
-          </View>
-        )}
+            <Text variant="question" align="center" accessibilityRole="header" textBreakStrategy="balanced" android_hyphenationFrequency="normal">
+              {text}
+            </Text>
+          </Animated.View>
+          {image && (
+            // Rangée `minmax(0, 1fr)` : zone dédiée de l'image, qui s'y contient à son ratio et y est centrée. La boîte est
+            // calculée depuis la zone mesurée : `height: 100%` + `aspectRatio` en déduisait une largeur plus grande que
+            // l'écran dès que la zone était haute (image débordant sur les côtés, ratio cassé par `maxWidth`, 2026-11-10).
+            <View
+              onLayout={(event) => setZone({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height })}
+              style={{ flex: 1, minHeight: 0, alignSelf: 'stretch', justifyContent: 'center', alignItems: 'center', marginTop: tokens.space[2] }}
+            >
+              {/* Boîte montée seulement une fois sa taille connue : créée à 0 × 0 au centre de la zone, l'animation d'entrée
+                  (Android) la faisait grandir depuis ce point, image décalée en bas à droite (2026-11-15). Rendue aussi
+                  après la mesure du bloc : au premier layout, Android (Glide) décodait l'image à une taille provisoire,
+                  gardée en cache par taille, et la première page de la revue restait floue (2026-11-07). */}
+              {height > 0 && imageBox.width > 0 && (
+                <Animated.View entering={play ? FADE : undefined} style={imageBox}>
+                  <Image
+                    source={{ uri: image }}
+                    recyclingKey={image}
+                    allowDownscaling={false}
+                    // La boîte a le ratio réel de l'image : rien n'est rogné, aucune bande, coins arrondis sur l'image.
+                    contentFit="contain"
+                    onLoad={(event) => {
+                      const { width, height: sourceHeight } = event.source
+                      if (image && width > 0 && sourceHeight > 0) setLoaded({ image, ratio: width / sourceHeight })
+                    }}
+                    // Préchargée à la création de la partie (`usePrefetchQuestionImages`) : lue depuis le cache.
+                    cachePolicy="memory-disk"
+                    transition={0}
+                    accessibilityIgnoresInvertColors
+                    accessible={imageAlt !== ''}
+                    accessibilityRole={imageAlt !== '' ? 'image' : undefined}
+                    accessibilityLabel={imageAlt !== '' ? imageAlt : undefined}
+                    style={[StyleSheet.absoluteFill, { borderRadius: radius.xl, borderWidth: HAIRLINE, borderColor: colors.border }]}
+                  />
+                </Animated.View>
+              )}
+            </View>
+          )}
+          {!image && <View style={{ flex: 1 }} />}
+        </View>
       </View>
       {count > 0 && answers && (
         <View style={{ gap: grid ? tokens.space[3] : tokens.space[4] }}>

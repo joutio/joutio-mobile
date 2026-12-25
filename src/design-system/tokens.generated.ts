@@ -26,6 +26,11 @@ export const tokens = {
       "scrim": "rgba(0,0,0,0.6)",
       "rankStroke": "#FFFFFF",
       "rankFill": "#161616",
+      "onMedia": "#FFFFFF",
+      "mediaScrim": "rgba(0,0,0,0.6)",
+      "mapLand": "#242424",
+      "answer": "#242424",
+      "answerRing": "rgba(0,0,0,0)",
       "shadow": "0 16px 48px rgba(19,18,9,0.6)"
     },
     "light": {
@@ -52,6 +57,11 @@ export const tokens = {
       "scrim": "rgba(18,18,16,0.4)",
       "rankStroke": "#121210",
       "rankFill": "#CFCABD",
+      "onMedia": "#FFFFFF",
+      "mediaScrim": "rgba(0,0,0,0.6)",
+      "mapLand": "#DEDBD2",
+      "answer": "#FFFFFF",
+      "answerRing": "#D9D6CD",
       "shadow": "0 12px 32px rgba(60,50,20,0.12)"
     }
   },

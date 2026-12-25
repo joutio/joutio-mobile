@@ -11,10 +11,10 @@ export function useFollowTopic(topicId: string) {
   return {
     isPending: follow.isPending || unfollow.isPending,
     mutate: (next: boolean) =>
-      (next ? follow : unfollow).mutate(
-        { path: { topicId } },
-        { onError: () => toast.error(next ? t('topic.followError') : t('topic.unfollowError'), { description: t('home.errorText') }) },
-      ),
+      // Par la promesse : elle rend la main au dialog, et le refus s'annonce même si la ligne a disparu.
+      (next ? follow : unfollow)
+        .mutateAsync({ path: { topicId } })
+        .then(undefined, () => void toast.error(next ? t('topic.followError') : t('topic.unfollowError'), { description: t('home.errorText') })),
   }
 }
 
@@ -33,6 +33,8 @@ export function useWearTitle() {
     isPending: wear.isPending || takeOff.isPending,
     /** Le titre en cours d'envoi. */
     wearing: wear.isPending ? (wear.variables?.body ?? null) : null,
+    /** Un retrait n'envoie aucun titre : c'est la ligne du titre porté qui charge. */
+    takingOff: takeOff.isPending,
     mutate: (title: TitleChoice | null, then?: { onSuccess?: () => void }) =>
       title
         ? wear.mutate({ body: title }, { onSuccess: then?.onSuccess, onError: () => toast.error(t('topic.wearTitleError')) })

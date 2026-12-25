@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { AppState } from 'react-native'
 import { create } from 'zustand'
+import { realtime } from '@/lib/realtime'
 
 type NetworkModule = typeof import('expo-network')
 
@@ -50,7 +51,13 @@ export function useNetworkWatch() {
     let subscription: { remove: () => void } | undefined
     try {
       void refreshNetworkState()
-      subscription = network.addNetworkStateListener((state) => setOnline(onlineOf(state)))
+      let type: string | undefined
+      subscription = network.addNetworkStateListener((state) => {
+        setOnline(onlineOf(state))
+        // Wi-Fi ↔ cellulaire : la connexion liée à l'ancien réseau est morte sans le savoir.
+        if (type && state.type !== type && onlineOf(state)) realtime.restart()
+        type = state.type
+      })
     } catch {
       // Module natif absent malgré l'import : on reste en ligne.
     }

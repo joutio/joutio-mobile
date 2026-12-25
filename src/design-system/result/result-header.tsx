@@ -5,9 +5,10 @@ import { LightningIcon } from '../icons'
 import { Avatar } from '../primitives/avatar'
 import { PlayerLink, PlayerName } from '../primitives/player-name'
 import type { MatchOutcome } from '../primitives/match-row'
-import { Text } from '../primitives/text'
+import { glyphLine, Text } from '../primitives/text'
+import { TopicChip } from '../primitives/topic-chip'
 import { useTheme, type ThemeColors } from '../theme/theme-provider'
-import { tokens, type TierCode } from '../tokens.generated'
+import { tokens, type CategoryCode, type TierCode } from '../tokens.generated'
 import { t, useT } from '@/lib/i18n'
 
 /** Éclair 24 pt et deux gaps de 8 pt entre les scores (`.jo-result-score` du lab : `(100cqw − 40px) / 3.6`). */
@@ -30,8 +31,6 @@ export interface ResultPlayer {
   score: number
   /** Résultat de chaque manche. */
   streak: readonly RoundResult[]
-  /** Sous le nom, par exemple le niveau du bot (`Niveau normal`). */
-  meta?: string
   /** `PremiumBadge` après le pseudonyme. */
   premium?: boolean
   /** Avatar et pseudonyme ouvrent la fiche du joueur. */
@@ -41,6 +40,7 @@ export interface ResultPlayer {
 export interface ResultHeaderProps {
   outcome: MatchOutcome
   topic: string
+  category: CategoryCode
   me: ResultPlayer
   opponent: ResultPlayer
   style?: StyleProp<ViewStyle>
@@ -52,11 +52,6 @@ function PlayerLabel({ player }: { player: ResultPlayer }) {
       <PlayerLink onOpen={player.onOpen} name={player.name} style={{ maxWidth: '100%' }}>
         <PlayerName name={player.name} premium={player.premium} justify="center" />
       </PlayerLink>
-      {player.meta && (
-        <Text variant="caption" color="muted" numberOfLines={1}>
-          {player.meta}
-        </Text>
-      )}
       <RoundDots results={player.streak} size={10} style={{ marginTop: tokens.space[2] }} />
     </View>
   )
@@ -66,7 +61,7 @@ function PlayerLabel({ player }: { player: ResultPlayer }) {
  * Issue, sujet, avatars, scores et manches de chaque joueur. Les scores réservent la place de 3 chiffres, calés
  * contre leur avatar ; leur taille suit la colonne centrale (48 pt au plus).
  */
-export function ResultHeader({ outcome, topic, me, opponent, style }: ResultHeaderProps) {
+export function ResultHeader({ outcome, topic, category, me, opponent, style }: ResultHeaderProps) {
   const t = useT()
   const { colors } = useTheme()
   const tones = OUTCOMES()[outcome]
@@ -76,16 +71,14 @@ export function ResultHeader({ outcome, topic, me, opponent, style }: ResultHead
   // taille du token mais les scores restent invisibles : affichés puis rétrécis, ils sautaient à l'ouverture (2026-11-15).
   const max = tokens.typography.numericLarge.fontSize
   const size = center > 0 ? Math.min(max, (center - SCORE_CHROME) / SCORE_EM) : max
-  const scoreStyle = { fontSize: size, lineHeight: size, opacity: center > 0 ? 1 : 0 }
+  const scoreStyle = { fontSize: size, lineHeight: glyphLine(size), opacity: center > 0 ? 1 : 0 }
   return (
     <View style={[{ alignSelf: 'stretch', gap: tokens.space[5] }, style]}>
       <View style={{ alignItems: 'center', gap: tokens.space[2] }}>
         <Text variant="hero" color={tones.tone} accessibilityRole="header">
           {tones.label}
         </Text>
-        <Text variant="callout" color="muted">
-          {topic}
-        </Text>
+        <TopicChip topic={topic} category={category} />
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.space[4] }}>
         <PlayerLink onOpen={me.onOpen} name={me.name}>

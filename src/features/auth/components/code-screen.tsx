@@ -3,7 +3,8 @@ import { OTP_LENGTH, OTP_RESEND_SECONDS, otpSchema } from '@joutio/client/accoun
 import { useEffect, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { View } from 'react-native'
-import { Button, CodeInput, haptic, Screen, Text, tokens } from '@/design-system'
+import { Button, CodeInput, haptic, MobileTopBar, Screen, Text, tokens } from '@/design-system'
+import { router } from '@/shared/navigation/router'
 import { useLoginEmailStore } from '../login-email-store'
 import { useLoginWithCode, useRequestLoginCode } from '../hooks/use-login'
 import { useSessionStore } from '../session-store'
@@ -40,12 +41,14 @@ export function CodeScreen() {
   }
 
   const error = login.error?.message
+  // La session s'ouvre après la réponse : les cases restent en attente jusqu'au changement d'écran.
+  const opening = login.isPending || Boolean(login.data)
 
   if (endReason) return <SessionEndedScreen reason={endReason} suspension={suspension} onLogin={acknowledgeEnd} />
 
   return (
     <Screen
-      nativeHeader
+      header={<MobileTopBar variant="inline" back={t('onboarding.code.back')} onBack={() => router.back()} />}
       scrollProps={{ keyboardShouldPersistTaps: 'handled' }}
       contentStyle={{ gap: tokens.space[6], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[5], paddingBottom: tokens.space[6] }}
     >
@@ -59,7 +62,7 @@ export function CodeScreen() {
         </Text>
       </View>
       <View style={{ gap: tokens.space[3] }}>
-        <CodeInput autoFocus value={code} length={OTP_LENGTH} error={Boolean(error)} disabled={login.isPending} onChange={onChange} />
+        <CodeInput autoFocus value={code} length={OTP_LENGTH} error={Boolean(error)} disabled={opening} loading={opening} onChange={onChange} />
         {error && (
           <Text variant="caption" color="wrong" accessibilityLiveRegion="assertive">
             {error}

@@ -1,21 +1,14 @@
 import {
-  changedTitleLanguages,
   customizedTierCount,
-  tierTitlesOf,
   useClearTopicBanner,
-  useClearTopicDescription,
   useClearTopicPictogram,
   useDeleteTopic,
   usePublishTopic,
   useUnpublishTopic,
   useUpdateTopicBanner,
   useUpdateTopicCategory,
-  useUpdateTopicDescription,
-  useUpdateTopicName,
   useUpdateTopicPictogram,
-  useUpdateTopicTitles,
   useWorkshopTopicScreen,
-  type Localized,
 } from '@joutio/client/workshop'
 import { useLocalSearchParams } from 'expo-router'
 import { router } from '@/shared/navigation/router'
@@ -53,17 +46,16 @@ import {
   toast,
 } from '@/design-system'
 import { pickImage, uploadImage } from '@/features/media/media-service'
-import { TopicTitlesSheet } from './topic-titles-sheet'
 import { useCreationQuota, useWorkshopCommand } from '../hooks/use-authoring'
 import { FrozenNotice } from './frozen-notice'
-import { DescriptionSheet, LocalizedFieldSheet, UniverseSheet, universeLabel } from './topic-sheets'
+import { UniverseSheet, universeLabel } from './topic-sheets'
 import { useRefreshActive } from '@/shared/hooks/use-refresh-active'
 import { useLanguage, useT } from '@/lib/i18n'
 
 /** Vignette d'un sujet : paysage, comme `TopicCard`. */
 const THUMBNAIL_ASPECT: [number, number] = [16, 9]
 
-type TopicSheet = 'name' | 'description' | 'universe' | 'image' | 'pictogram' | 'titles'
+type TopicSheet = 'universe' | 'image' | 'pictogram'
 
 export interface MyTopicRouteParams {
   id: string
@@ -75,7 +67,7 @@ export interface MyTopicRouteParams {
 
 /**
  * Mon sujet (`creation.md` § 1, `WorkshopTopicScreen`) : page commune au brouillon et au publié, en `ParallaxScreen`
- * comme la Fiche sujet. Section Sujet (nom, description, univers, vignette, pictogramme, titres, chacun en feuille),
+ * comme la Fiche sujet. Section Sujet (nom, description et titres sur leur écran ; univers, vignette et pictogramme en feuille),
  * section Contenu (questions, équipe, modération). Le brouillon a l'avancement « n / 7 » puis « Publier ». Chaque
  * bouton suit les `actions` que theme accorde au lecteur.
  */
@@ -89,24 +81,17 @@ export function MyTopicScreen() {
   const data = screen.data
   const pageRefresh = useRefreshActive(screen)
   const quota = useCreationQuota()
-  const updateName = useUpdateTopicName()
-  const updateDescription = useUpdateTopicDescription()
-  const clearDescription = useClearTopicDescription()
   const updateCategory = useUpdateTopicCategory()
   const updateBanner = useUpdateTopicBanner()
   const clearBanner = useClearTopicBanner()
   const updatePictogram = useUpdateTopicPictogram()
   const clearPictogram = useClearTopicPictogram()
-  const updateTitles = useUpdateTopicTitles()
   const publishTopic = usePublishTopic()
   const unpublishTopic = useUnpublishTopic()
   const deleteTopic = useDeleteTopic()
-  const rename = useWorkshopCommand({ error: 'workshop.nameError' })
-  const describe = useWorkshopCommand({ success: 'mobile.authoring.toast.descriptionSaved', error: 'mobile.authoring.toast.descriptionFailed' })
   const categorize = useWorkshopCommand({ error: 'workshop.categoryError' })
   const banner = useWorkshopCommand({ error: 'workshop.imageError' })
   const pictogram = useWorkshopCommand({ error: 'workshop.pictogramError' })
-  const titlesCommand = useWorkshopCommand({ success: 'workshop.titlesSaved', error: 'workshop.titlesError' })
   const publish = useWorkshopCommand({ success: 'workshop.published', error: 'workshop.publishError', description: 'workshop.publishErrorText' })
   const unpublish = useWorkshopCommand({ error: 'workshop.draftError' })
   const remove = useWorkshopCommand({ success: 'workshop.deleted', error: 'workshop.deleteError' })
@@ -117,10 +102,9 @@ export function MyTopicScreen() {
   const close = () => setSheet(undefined)
   const path = { topicId }
 
-  const names: Localized = { fr: data?.names.fr ?? params.name ?? '', en: data?.names.en ?? '' }
+  const names = { fr: data?.names.fr ?? params.name ?? '', en: data?.names.en ?? '' }
   const name = (data?.names[language] || names.fr) ?? ''
-  const descriptions: Localized = { fr: data?.descriptions.fr ?? '', en: data?.descriptions.en ?? '' }
-  const description = data?.descriptions[language] || descriptions.fr
+  const description = data?.descriptions[language] || (data?.descriptions.fr ?? '')
   const code: CategoryCode = toCategoryCode(data?.category ?? params.category)
   const imageUrl = data ? (data.bannerUrl ?? undefined) : params.image || undefined
   const pictogramUrl = data?.pictogramUrl ?? undefined
@@ -169,7 +153,8 @@ export function MyTopicScreen() {
     )
   }
 
-  if (screen.isError)
+  // Un sujet supprimé se relit avant le départ de l'écran : ce qui est déjà lu reste affiché.
+  if (screen.isError && !screen.data)
     return (
       <Screen header={<MobileTopBar variant="inline" title={t('pending.topic')} back={t('topic.back')} onBack={() => router.back()} />}>
         <Text>{t('mobile.authoring.topicUnavailableText')}</Text>
@@ -226,11 +211,8 @@ export function MyTopicScreen() {
                         {
                           label: t('workshop.delete'),
                           tone: 'destructive',
-                          // Sortie d'écran dès l'appel : le sujet disparaît de Mes sujets à son signal.
-                          onPress: () => {
-                            remove.run(() => deleteTopic.mutateAsync({ path }))
-                            router.back()
-                          },
+                          // Le dialog attend la réponse, puis l'écran se ferme.
+                          onPress: () => remove.leave(() => deleteTopic.mutateAsync({ path }), router.back),
                         },
                         { label: t('topic.cancel'), variant: 'plain' },
                       ],
@@ -281,7 +263,7 @@ export function MyTopicScreen() {
                   disabled={!editable}
                   value={name}
                   sub={names.en ? t('mobile.authoring.englishName', { name: names.en }) : t('workshop.englishOptional')}
-                  onPress={editable ? () => setSheet('name') : undefined}
+                  onPress={editable ? () => router.push({ pathname: `${base}/name`, params: { id: topicId } }) : undefined}
                 />
                 <ListRow
                   icon={TextAlignLeftIcon}
@@ -290,7 +272,7 @@ export function MyTopicScreen() {
                   disabled={!editable}
                   value={description ? t('settings.bannerEdit') : t('settings.bannerAdd')}
                   sub={description || t('mobile.authoring.descriptionSubShort')}
-                  onPress={editable ? () => setSheet('description') : undefined}
+                  onPress={editable ? () => router.push({ pathname: `${base}/description`, params: { id: topicId } }) : undefined}
                 />
                 <ListRow
                   icon={SquaresFourIcon}
@@ -323,7 +305,7 @@ export function MyTopicScreen() {
                   disabled={!editable}
                   value={t('mobile.authoring.counter', { count: data ? customizedTierCount(data.titles) : 0, max: data?.tiers.length ?? 0 })}
                   sub={t('workshop.titlesSub')}
-                  onPress={editable ? () => setSheet('titles') : undefined}
+                  onPress={editable ? () => router.push({ pathname: `${base}/titles`, params: { id: topicId } }) : undefined}
                   last
                 />
               </ListGroup>
@@ -365,48 +347,12 @@ export function MyTopicScreen() {
         </View>
       </ParallaxScreen>
 
-      <LocalizedFieldSheet
-        open={sheet === 'name'}
-        title={t('workshop.name')}
-        label={t('workshop.name')}
-        initial={names}
-        placeholder={{ fr: t('workshop.namePlaceholder'), en: 'For example, Loire Valley castles' }}
-        busy={rename.pending}
-        onClose={close}
-        onSave={(next) => {
-          // Une action par langue modifiée (l'anglais vide reste tel quel) ; la feuille se ferme quand toutes sont acceptées.
-          const changed = (['fr', 'en'] as const).filter((code) => next[code] !== '' && next[code] !== names[code])
-          if (changed.length === 0) return close()
-          rename.run(() => Promise.all(changed.map((code) => updateName.mutateAsync({ path: { topicId, language: code }, body: { name: next[code] } }))), close)
-        }}
-      />
-      <DescriptionSheet
-        open={sheet === 'description'}
-        initial={descriptions}
-        busy={describe.pending}
-        onClose={close}
-        onSave={(changes) => {
-          if (changes.length === 0) return close()
-          // Une action par langue modifiée (vide : la description de la langue est effacée).
-          describe.run(
-            () =>
-              Promise.all(
-                changes.map(({ language: code, description: text }) =>
-                  text === null
-                    ? clearDescription.mutateAsync({ path: { topicId, language: code } })
-                    : updateDescription.mutateAsync({ path: { topicId, language: code }, body: { description: text } }),
-                ),
-              ),
-            close,
-          )
-        }}
-      />
       <UniverseSheet
         open={sheet === 'universe'}
         value={code}
         onClose={close}
         busy={categorize.pending}
-        onChange={(next) => (next !== code ? categorize.run(() => updateCategory.mutateAsync({ path, body: { category: next } })) : undefined)}
+        onChange={(next) => (next !== code ? categorize.confirm(() => updateCategory.mutateAsync({ path, body: { category: next } })) : undefined)}
       />
       <MobileSheet open={sheet === 'image'} onClose={close} title={t('workshop.thumbnail')} subtitle={t('workshop.optional')}>
         <ImagePicker
@@ -428,29 +374,6 @@ export function MyTopicScreen() {
           onRemove={() => pictogram.run(() => clearPictogram.mutateAsync({ path }), close)}
         />
       </MobileSheet>
-      {data && (
-        <TopicTitlesSheet
-          open={sheet === 'titles'}
-          topicName={name}
-          titles={data.titles}
-          tiers={data.tiers}
-          busy={titlesCommand.pending}
-          onClose={close}
-          onSave={(next) =>
-            // Une action par langue modifiée (vide : les titres de la langue sont retirés) ; la feuille se ferme quand
-            // toutes sont acceptées.
-            titlesCommand.run(
-              () =>
-                Promise.all(
-                  changedTitleLanguages(data.titles, next).map((code) =>
-                    updateTitles.mutateAsync({ path: { topicId, language: code }, body: { titles: tierTitlesOf(next, code) } }),
-                  ),
-                ),
-              close,
-            )
-          }
-        />
-      )}
     </View>
   )
 }

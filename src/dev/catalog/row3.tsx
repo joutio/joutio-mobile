@@ -11,7 +11,6 @@ import {
   RadioGroup,
   SearchField,
   Segmented,
-  JoutioTabs,
   StarIcon,
   Switch,
   SwordIcon,
@@ -106,18 +105,18 @@ export function SegmentedDemo() {
   )
 }
 
-export function JoutioTabsDemo() {
+export function SegmentedTabsDemo() {
   const [value, setValue] = useState<(typeof TABS)[number]['value']>('wall')
   return (
     <>
       <Specimen label="Dimensions Accueil">
-        <JoutioTabs label="Accueil" options={TABS.slice(0, 2)} value={value} onChange={setValue} />
+        <Segmented tabs label="Accueil" options={TABS.slice(0, 2)} value={value} onChange={setValue} />
       </Specimen>
       <Specimen label="Deux onglets · même largeur dans un conteneur défilant">
-        <JoutioTabs label="Deux défilants" options={TABS.slice(0, 2)} value={value} onChange={setValue} scrollable />
+        <Segmented tabs label="Deux défilants" options={TABS.slice(0, 2)} value={value} onChange={setValue} scrollable />
       </Specimen>
       <Specimen label="Même hauteur · défilement horizontal">
-        <JoutioTabs label="Sujet" options={TABS} value={value} onChange={setValue} scrollable />
+        <Segmented tabs label="Sujet" options={TABS} value={value} onChange={setValue} scrollable />
       </Specimen>
     </>
   )

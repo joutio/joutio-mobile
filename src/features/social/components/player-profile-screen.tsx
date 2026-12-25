@@ -34,7 +34,6 @@ import {
 } from '@/design-system'
 import { usePlayerScreen } from '@joutio/client/player'
 import { useSessionUserId } from '@/features/auth'
-import { ReportPlayerSheet } from '@/features/duel/components/report-sheets'
 import { titleLabel } from '@/features/profile/lib/format'
 import { dayLabel, formatNumber, tierLabel } from '@/features/topic/lib/format'
 import { playerAvatar } from '@/shared/utils/avatar'
@@ -74,7 +73,6 @@ export function PlayerProfileScreen() {
   const screen = usePlayerScreen(id)
   const follow = useFollowPlayer(id)
   const [challengeOpen, setChallengeOpen] = useState(false)
-  const [reportOpen, setReportOpen] = useState(false)
   const [blockOpen, setBlockOpen] = useState(false)
   const data = screen.data
   const player = data?.player ?? null
@@ -120,7 +118,11 @@ export function PlayerProfileScreen() {
             <>
               <Menu
                 items={[
-                  { label: t('player.report'), icon: FlagIcon, onPress: () => setReportOpen(true) },
+                  { label: t('player.report'), icon: FlagIcon, onPress: () =>
+                    router.push({
+                      pathname: '/report/player/[playerId]',
+                      params: { playerId: player.playerId, name: player.pseudonym, subtitle: t('mobile.social.playerCard'), canBlock: blocked ? '' : '1' },
+                    }) },
                   ...(blocked ? [] : [{ label: t('player.block'), icon: ProhibitIcon, destructive: true, onPress: () => setBlockOpen(true) }]),
                 ]}
               >
@@ -169,7 +171,7 @@ export function PlayerProfileScreen() {
               {canAct && (
                 // 65 / 35 : le défi est l'action principale, comme « Lancer un duel » sur la Fiche sujet.
                 <View style={{ flexDirection: 'row', gap: tokens.space[3] }}>
-                  <Button full style={{ flex: 65 }} icon={LightningIcon} variant="filled" tone="accent" onPress={() => setChallengeOpen(true)}>
+                  <Button full style={{ flex: 65 }} icon={LightningIcon} variant="filled" tone="accent" disabled={follow.isPending} onPress={() => setChallengeOpen(true)}>
                     {t('player.challenge')}
                   </Button>
                   <Button
@@ -261,16 +263,6 @@ export function PlayerProfileScreen() {
         )}
       </ParallaxScreen>
       <ChallengePlayerSheet player={challengeOpen ? player : null} onClose={() => setChallengeOpen(false)} />
-      {player && !isMe && (
-        <ReportPlayerSheet
-          open={reportOpen}
-          onClose={() => setReportOpen(false)}
-          userId={player.playerId}
-          name={player.pseudonym}
-          subtitle={t('mobile.social.playerCard')}
-          onBlock={blocked ? undefined : () => setBlockOpen(true)}
-        />
-      )}
       {player && <BlockPlayerDialog open={blockOpen} name={player.pseudonym} onClose={() => setBlockOpen(false)} onConfirm={block} />}
     </>
   )

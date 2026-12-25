@@ -1,18 +1,12 @@
 package com.joutio.bottomload
 
 import android.content.Context
-import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.Window
-import android.view.ViewGroup
-import android.view.ViewTreeObserver
 import android.graphics.Rect
-import android.widget.ImageView
 import android.widget.ScrollView
-import androidx.swiperefreshlayout.widget.CircularProgressDrawable
 import expo.modules.kotlin.AppContext
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -28,8 +22,6 @@ class BottomLoadModule : Module() {
       Prop("scrollTag") { view: BottomLoadView, tag: Int -> view.attach(tag) }
       Prop("enabled") { view: BottomLoadView, enabled: Boolean -> view.loadEnabled = enabled }
       Prop("loading") { view: BottomLoadView, loading: Boolean -> view.setLoading(loading) }
-      Prop("color") { view: BottomLoadView, color: String -> view.indicator.setColorSchemeColors(Color.parseColor(color)) }
-      Prop("surface") { view: BottomLoadView, color: String -> view.disc.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor(color)) } }
       OnViewDestroys { view: BottomLoadView -> view.detach() }
     }
   }
@@ -41,15 +33,7 @@ class BottomLoadView(context: Context, appContext: AppContext) : ExpoView(contex
   val onPull by EventDispatcher()
   var loadEnabled = true
   private val density = resources.displayMetrics.density
-  val indicator = CircularProgressDrawable(context).apply { setStyle(CircularProgressDrawable.DEFAULT) }
-  val disc = ImageView(context).apply { setImageDrawable(indicator); visibility = View.INVISIBLE; elevation = 4 * density; setPadding(8*density.toInt(),8*density.toInt(),8*density.toInt(),8*density.toInt()) }
   private var scroll: ScrollView? = null
-  private var overlayHost: ViewGroup? = null
-  private var lastPull = 0f
-  private val reposition = ViewTreeObserver.OnPreDrawListener {
-    if (disc.visibility == View.VISIBLE) position(lastPull)
-    true
-  }
   private var requestedTag = 0
   private var attachAttempts = 0
   private val retryAttach = Runnable { attach(requestedTag) }
@@ -73,9 +57,6 @@ class BottomLoadView(context: Context, appContext: AppContext) : ExpoView(contex
     detach()
     scroll = node
     WindowRouter.attach(appContext.currentActivity?.window, this)
-    overlayHost = node.rootView as? ViewGroup
-    overlayHost?.overlay?.add(disc)
-    node.viewTreeObserver.addOnPreDrawListener(reposition)
   }
   override fun onAttachedToWindow() {
     super.onAttachedToWindow()
@@ -86,68 +67,20 @@ class BottomLoadView(context: Context, appContext: AppContext) : ExpoView(contex
     removeCallbacks(retryAttach)
     removeCallbacks(timeout)
     WindowRouter.detach(this)
-    scroll?.viewTreeObserver?.takeIf { it.isAlive }?.removeOnPreDrawListener(reposition)
-    overlayHost?.overlay?.remove(disc)
-    overlayHost = null
-    indicator.stop()
     scroll = null
     busy = false
     tracking = false
   }
-  private fun position(pull: Float) {
-    val node = scroll ?: return
-    val actualRoot = node.rootView as? ViewGroup ?: return
-    if (actualRoot !== overlayHost) {
-      overlayHost?.overlay?.remove(disc)
-      overlayHost = actualRoot
-      actualRoot.overlay.add(disc)
-    }
-    val host = actualRoot
-    val bounds = Rect()
-    if (!node.getGlobalVisibleRect(bounds)) { disc.visibility=View.INVISIBLE; return }
-    // TrueSheet measures a short scroll at its natural height. Its content
-    // viewport, rather than that height, owns the bottom indicator's anchor.
-    var parent = node.parent
-    while (parent is View) {
-      if (parent.javaClass.simpleName == "TrueSheetBottomSheetView") {
-        parent.getGlobalVisibleRect(bounds)
-        break
-      }
-      parent = parent.parent
-    }
-    val origin = IntArray(2)
-    host.getLocationOnScreen(origin)
-    val size = (40*density).toInt()
-    val x = bounds.centerX()-origin[0]-size/2
-    val y = (bounds.bottom-origin[1]-node.paddingBottom-16*density-size-min(pull,64*density)/2).toInt()
-    disc.layout(x,y,x+size,y+size)
-  }
   private fun show(pull: Float) {
-    lastPull = pull
-    position(pull)
-    disc.visibility = View.VISIBLE
-    if (!busy) {
-      val progress = (pull/(64*density)).coerceIn(0f,1f)
-      disc.alpha = min(1f, progress*2)
-      indicator.setStartEndTrim(0f, progress*0.8f)
-      indicator.progressRotation = progress*0.8f
-      indicator.setArrowEnabled(true)
-      indicator.arrowScale = progress
-    }
     onPull(mapOf("pull" to (pull/density)))
   }
   fun setLoading(value: Boolean) {
     busy = value
     removeCallbacks(timeout)
     if (value) {
-      disc.alpha = 1f
       show(64*density)
-      indicator.setArrowEnabled(false)
-      indicator.start()
       postDelayed(timeout,12000)
     } else {
-      indicator.stop()
-      disc.visibility = View.INVISIBLE
       onPull(mapOf("pull" to 0))
     }
   }

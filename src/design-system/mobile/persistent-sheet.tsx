@@ -1,8 +1,10 @@
 import { TrueSheet, type DetentInfoEventPayload } from '@lodev09/react-native-true-sheet'
 import { useEffect, useRef, type ReactNode } from 'react'
-import { Platform, ScrollView, useWindowDimensions, View, type ScrollViewInstance } from 'react-native'
+import { ScrollView, useWindowDimensions, View, type ScrollViewInstance } from 'react-native'
+import { HAIRLINE } from '../theme/hairline'
 import { useTheme } from '../theme/theme-provider'
 import { tokens } from '../tokens.generated'
+import { FLOATING_SHEET, SHEET_GRABBER } from './mobile-sheet'
 import { useT } from '@/lib/i18n'
 
 export type Detent = 'peek' | 'half' | 'full'
@@ -10,8 +12,6 @@ export type Detent = 'peek' | 'half' | 'full'
 const ORDER: readonly Detent[] = ['peek', 'half', 'full']
 /** Crans `half` et `full`, en fraction de la hauteur disponible (lab : 58 % et 94 %). */
 const DETENTS = ['peek', 0.58, 0.94] as const
-/** iOS 26 : feuille flottante, sans safe area basse sous son contenu (même règle que `MobileSheet`). */
-const FLOATING = Platform.OS === 'ios' && Number.parseInt(String(Platform.Version), 10) >= 26
 
 export interface PersistentSheetProps {
   /** Nom accessible de la feuille. */
@@ -30,8 +30,8 @@ export interface PersistentSheetProps {
 }
 
 /**
- * Feuille **persistante** à crans (`navigation.md`), native sur chaque plateforme (TrueSheet : `UISheetPresentationController`
- * sur iOS, `BottomSheetBehavior` Material sur Android) : présentée au montage, jamais fermable par le geste, sans voile,
+ * Feuille **persistante** à crans (`DetentSheet` du lab, `navigation.md`). Le moteur est TrueSheet
+ * (`UISheetPresentationController` sur iOS, `BottomSheetBehavior` sur Android), habillé par Joutio : présentée au montage, jamais fermable par le geste, sans voile,
  * l'écran dessous reste utilisable (retour, pager). Le cran `peek` montre exactement la poignée, l'en-tête et le pied
  * (détente native `peek`) ; `half` et `full` suivent la hauteur disponible. La navigation est gérée par TrueSheet : la
  * feuille s'efface quand l'écran est recouvert ou quitté et revient avec lui ; sur Android, le retour matériel passe à
@@ -74,7 +74,7 @@ export function PersistentSheet({ label, detent, onDetentChange, header, footer,
       cornerRadius={radius.xl}
       backgroundColor={colors.surface}
       grabber={!locked}
-      grabberOptions={{ color: colors.border }}
+      grabberOptions={{ ...SHEET_GRABBER, color: colors.border }}
       accessibilityOptions={{
         paneTitle: label,
         grabberLabel: t('ds.detentHeight', { label }),
@@ -83,9 +83,15 @@ export function PersistentSheet({ label, detent, onDetentChange, header, footer,
         expandedValue: t('ds.detentFull'),
       }}
       scrollableRef={scroller}
-      insetAdjustment={FLOATING ? 'never' : 'automatic'}
+      insetAdjustment={FLOATING_SHEET ? 'never' : 'automatic'}
       header={
-        <View style={{ paddingHorizontal: tokens.space[5], paddingTop: locked ? tokens.space[4] : tokens.space[5], paddingBottom: tokens.space[3] }}>
+        <View
+          style={{
+            paddingHorizontal: tokens.space[5],
+            paddingTop: locked ? tokens.space[5] : SHEET_GRABBER.topMargin + SHEET_GRABBER.height + tokens.space[4],
+            paddingBottom: tokens.space[4],
+          }}
+        >
           {header}
         </View>
       }
@@ -93,7 +99,15 @@ export function PersistentSheet({ label, detent, onDetentChange, header, footer,
       footerStyle={footer ? { backgroundColor: colors.surface } : undefined}
       footer={
         footer ? (
-          <View style={{ paddingHorizontal: tokens.space[5], paddingTop: tokens.space[3], paddingBottom: tokens.space[5], backgroundColor: colors.surface }}>
+          <View
+            style={{
+              paddingHorizontal: tokens.space[5],
+              paddingVertical: tokens.space[4],
+              borderTopWidth: HAIRLINE,
+              borderColor: colors.border,
+              backgroundColor: colors.surface,
+            }}
+          >
             {footer}
           </View>
         ) : undefined

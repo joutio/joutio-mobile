@@ -18,8 +18,6 @@ import {
   useTheme,
   WarningCircleIcon,
   WifiSlashIcon,
-  tabBarScrollInsets,
-  useTabBarInset,
   TopBannerFrame,
   useScreenTopInset,
 } from '@/design-system'
@@ -79,8 +77,6 @@ function PlayerResult({ row: { player }, stack, last, onOpen }: { row: PlayerRow
  */
 export function SearchScreen({ stack }: { stack: SearchStack }) {
   const t = useT()
-  // Fin de liste au-dessus de la tab bar native iOS (`useTabBarInset`).
-  const tabInset = useTabBarInset()
   const { colors } = useTheme()
   const screenTop = useScreenTopInset()
   const online = useOnline()
@@ -186,7 +182,6 @@ export function SearchScreen({ stack }: { stack: SearchStack }) {
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           showsVerticalScrollIndicator={false}
-          {...tabBarScrollInsets(tabInset)}
           contentContainerStyle={{
             gap: tokens.space[6],
             paddingHorizontal: tokens.space[5],

@@ -1,7 +1,6 @@
 import { Children, Fragment, isValidElement, type ReactNode } from 'react'
 import { I18nManager, View, type StyleProp, type ViewStyle } from 'react-native'
 import { CaretLeftIcon, CaretRightIcon } from '../icons'
-import { Button } from '../primitives/button'
 import { IconButton } from '../primitives/icon-button'
 import { Text } from '../primitives/text'
 import { useTheme } from '../theme/theme-provider'
@@ -12,7 +11,7 @@ import { useT } from '@/lib/i18n'
 /**
  * Hauteur de la barre : jeton `size.topBar`, **64 sur toutes les plateformes** (standard Android,
  * `navigation.md` § MobileTopBar, décision du 2026-11-16 : la variante iOS 52 est supprimée).
- * Stricte sur `inline`, `modal` et `media` ; plancher sur `large`, seule variante à porter un sous-titre
+ * Stricte sur `inline` et `media` ; plancher sur `large`, seule variante à porter un sous-titre
  * sur plusieurs lignes.
  */
 export const TOP_BAR_HEIGHT = tokens.size.topBar
@@ -24,8 +23,6 @@ export const TOP_BAR_HEIGHT = tokens.size.topBar
 const SIDE_SLOT = 44
 const SIDE_GAP = tokens.space[3]
 const slotWidth = (slots: number) => (slots === 0 ? 0 : slots * SIDE_SLOT + (slots - 1) * SIDE_GAP)
-/** Centre de la `modal` : 200 au plus, le titre cède devant les boutons. */
-const MODAL_TITLE_MAX = 200
 
 /** Compte les actions d'un côté (fragments aplatis) : chacune occupe un slot. */
 function slotCount(node: ReactNode): number {
@@ -64,18 +61,6 @@ interface InlineBar extends Common {
   right?: ReactNode
 }
 
-/** Saisie plein écran : Annuler et Confirmer, jamais tronqués ; le titre cède la place, ellipse. */
-interface ModalBar extends Common {
-  variant: 'modal'
-  title: string
-  cancel?: string
-  confirm?: string
-  confirmDisabled?: boolean
-  confirmLoading?: boolean
-  onCancel?: () => void
-  onConfirm?: () => void
-}
-
 /** Sur une image : boutons en pastille, sans fond de barre — `glass` sans effet. */
 interface MediaBar extends Common {
   variant: 'media'
@@ -83,7 +68,7 @@ interface MediaBar extends Common {
   right?: ReactNode
 }
 
-export type MobileTopBarProps = LargeBar | InlineBar | ModalBar | MediaBar
+export type MobileTopBarProps = LargeBar | InlineBar | MediaBar
 
 /** Le chevron de retour suit le sens de lecture : mirroir en RTL. */
 const BackIcon = I18nManager.isRTL ? CaretRightIcon : CaretLeftIcon
@@ -99,7 +84,6 @@ function ThreeColumns({
   glass,
   style,
   gutter,
-  centerMax,
 }: {
   left: ReactNode
   center: ReactNode
@@ -107,7 +91,6 @@ function ThreeColumns({
   glass?: boolean
   style?: StyleProp<ViewStyle>
   gutter?: number
-  centerMax?: number
 }) {
   return (
     <View
@@ -135,7 +118,7 @@ function ThreeColumns({
         {left}
       </View>
       <View style={{ flex: 1, minWidth: 0, alignItems: 'center' }}>
-        <View style={{ maxWidth: centerMax, alignItems: 'center' }}>{center}</View>
+        <View style={{ alignItems: 'center' }}>{center}</View>
       </View>
       <View
         style={{
@@ -175,33 +158,6 @@ export function MobileTopBar(props: MobileTopBarProps) {
         <IconButton icon={BackIcon} label={t('topic.back')} media onPress={props.onBack} />
         {props.right && <View style={{ flexDirection: 'row', gap: space[3] }}>{props.right}</View>}
       </View>
-    )
-  }
-
-  if (props.variant === 'modal') {
-    const { title, cancel = t('topic.cancel'), confirm = t('ds.keyboardDone'), confirmDisabled, confirmLoading, onCancel, onConfirm } = props
-    return (
-      <ThreeColumns
-        glass={props.glass}
-        style={props.style}
-        // Exception : Annuler et Confirmer ne sont jamais tronqués, ils prennent leur largeur naturelle.
-        centerMax={MODAL_TITLE_MAX}
-        left={
-          <Button variant="plain" size="M" regular style={{ alignSelf: 'center' }} onPress={onCancel}>
-            {cancel}
-          </Button>
-        }
-        center={
-          <Text variant="headline" numberOfLines={1} accessibilityRole="header">
-            {title}
-          </Text>
-        }
-        right={
-          <Button variant="plain" size="M" loading={confirmLoading} disabled={confirmDisabled} style={{ alignSelf: 'center' }} onPress={onConfirm}>
-            {confirm}
-          </Button>
-        }
-      />
     )
   }
 

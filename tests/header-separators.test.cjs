@@ -14,7 +14,7 @@ function harness() {
       useState: initial => [typeof initial === 'function' ? initial() : initial, () => {}],
     },
     'react/jsx-runtime': { jsx, jsxs: jsx },
-    'react-native': { View: 'View', ScrollView: 'ScrollView', RefreshControl: 'RefreshControl', Platform: { OS: 'android' } },
+    'react-native': { View: 'View', ScrollView: 'ScrollView', Platform: { OS: 'android' } },
     'react-native-collapsible-tabs-native': { CollapsibleTabView: 'NativeTabs' },
     'react-native-reanimated': {
       useSharedValue: value => ({ value }), useEvent: fn => fn,
@@ -23,14 +23,21 @@ function harness() {
     },
     './sticky-header': { StickyHeaderContext: { Provider: 'HeaderProvider' } },
     './scroll-edge': { ScrollEdgeContext: { Provider: 'ScrollEdgeProvider' } },
-    '../primitives/joutio-tabs': { JoutioTabs: 'JoutioTabs' },
+    '../primitives/segmented': { Segmented: 'Segmented' },
     './header-separator': { HeaderSeparator: 'HeaderSeparator' },
     '../theme/theme-provider': { useTheme: () => ({ colors: { bg: 'white', muted: 'gray', surface: 'white' } }) },
     '../tokens.generated': { tokens: { space: { 2: 4, 3: 8, 4: 12, 5: 16 } } },
     './horizontal-gesture': { HorizontalGestureContext: { Provider: 'HorizontalProvider' } },
     './scroll-to-top-pill': { ScrollToTopPill: 'ScrollToTopPill' },
-    './tab-page': { TabPageActiveContext: { Provider: 'TabPageProvider' } },
-    './tab-bar-inset': { useTabBarInset: () => 0, withBottomInset: (style) => style, tabBarScrollInsets: () => ({}) },
+    './floating-slot': { FloatingSlot: 'FloatingSlot' },
+    './tab-page': { TabPageActiveContext: { Provider: 'TabPageProvider' }, PullDragContext: { Provider: 'PullDragProvider' } },
+    '@joutio/client/core': { MIN_PENDING_MS: 500 },
+    './pull-threshold': { PULL_THRESHOLD: 72 },
+    './pull-haptics': { usePullHaptics() {} },
+    './dock-haptic': { dockHaptic() {} },
+    './tab-bar-inset': { useBottomInset: () => 0, withBottomInset: (style) => style },
+    '../primitives/floating-button': { FLOATING_CLEARANCE: 80 },
+    './pull-to-refresh': { PullIndicator: 'PullIndicator', PullToRefresh: 'PullToRefresh', usePullRefresh: () => ({}), useRefreshHold: () => ({ hold: { value: 0 }, style: {} }) },
     '../haptics': { haptic() {} },
   }
   const load = file => {
@@ -54,6 +61,8 @@ function harness() {
   mocks['./top-banner'] = { TopBannerFrame: 'TopBannerFrame', useScreenTopInset: () => 0 }
   mocks['./field-reveal'] = { FieldRevealContext: { Provider: 'FieldRevealProvider' } }
   mocks['./glass'] = { BottomBarBackground: 'BottomBarBackground' }
+  mocks['./field-toolbar'] = { FIELD_TOOLBAR_HEIGHT: 42, FieldToolbar: 'FieldToolbar' }
+  mocks['./keyboard-gap'] = { KEYBOARD_GAP: 24, KeyboardGapContext: { Provider: 'KeyboardGapProvider' } }
   const { Screen } = load('../src/design-system/mobile/screen.tsx')
   const screen = Screen({ header: jsx('Header', {}), scroll: false, children: null })
   context = find(screen, 'HeaderProvider').props.value
@@ -85,12 +94,13 @@ test('Social: the rendered tabs separator is absent at rest, appears below fixed
   assert.deepEqual(h.update(0, 0, 0), { top: 0, bottom: 0 })
 })
 
-test('Home: separator stays above the scrolling rank and streak until tabs dock; expansion reverses the transfer', () => {
+test('Home: the separator stays under the bar until tabs dock, then moves below them, and back; never two, never none', () => {
   const h = harness()
   assert.deepEqual(h.update(0, 100), { top: 0, bottom: 0 })
   assert.deepEqual(h.update(40, 100), { top: 1, bottom: 0 })
-  assert.deepEqual(h.update(96, 100), { top: 0.5, bottom: 0.5 })
+  assert.deepEqual(h.update(96, 100), { top: 1, bottom: 0 })
   assert.deepEqual(h.update(100, 100, 250), { top: 0, bottom: 1 })
+  assert.deepEqual(h.update(99.7, 100), { top: 0, bottom: 1 })
   assert.deepEqual(h.update(40, 100), { top: 1, bottom: 0 })
   assert.deepEqual(h.update(0, 100), { top: 0, bottom: 0 })
 })

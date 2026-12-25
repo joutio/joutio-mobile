@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native'
+import { View, type LayoutChangeEvent, type StyleProp, type ViewProps, type ViewStyle } from 'react-native'
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { scheduleOnRN } from 'react-native-worklets'
@@ -18,6 +18,8 @@ interface TopBannerState {
   /** La bande porte la safe area haute et sa cale : l'écran dessous n'en tient plus compte. */
   owned: boolean
   progress: SharedValue<number>
+  /** La bande est en train d'entrer ou de sortir. */
+  moving: boolean
   /** Hauteur mesurée de la bande (safe area comprise), 0 tant qu'inconnue. */
   height: number
   onLayout: (event: LayoutChangeEvent) => void
@@ -32,8 +34,9 @@ const TopBannerContext = createContext<TopBannerState | null>(null)
  * navigation : la barre d'onglets n'est jamais redimensionnée, la zone sûre n'est jamais réécrite, et une modale plein
  * écran porte sa bande comme les autres écrans. Une seule valeur d'animation : toutes les instances bougent ensemble.
  *
- * **Une seule mise en page par entrée ou sortie** (2026-11-16) : la cale change de hauteur d'un coup, au début de
- * l'entrée et à la fin de la sortie ; seule la bande s'anime, en `transform` et en opacité, sur le fil UI.
+ * **La bande pousse l'écran, sans mise en page par image** : la cale prend sa hauteur d'un coup et le corps, qui
+ * garde la sienne (marge basse négative le temps du mouvement), glisse avec la bande en `transform` sur le fil UI. Ce
+ * qui est ancré en bas de l'écran reste en place (`TopBannerAnchor`).
  */
 export function TopBannerProvider<K extends string>({
   kind,
@@ -50,26 +53,36 @@ export function TopBannerProvider<K extends string>({
   if (kind !== null && !owned) setOwned(true)
   const progress = useSharedValue(0)
   const [height, setHeight] = useState(0)
+  // Instant de repos atteint : l'entrée est finie pour cette bande.
+  const [settled, setSettled] = useState(false)
+  const moving = owned && height > 0 && (kind === null || !settled)
 
+  const finishEntry = () => setSettled(true)
   const finishExit = () => {
     setOwned(false)
     setShownKind(null)
     setHeight(0)
+    setSettled(false)
   }
 
   useEffect(() => {
     const config = { duration: BANNER_MS, easing: BANNER_EASING, reduceMotion: ReduceMotion.System }
     if (kind !== null) {
       // On attend la mesure : la cale et le trajet de la bande en dépendent.
-      if (height > 0) progress.value = withTiming(1, config)
+      if (height > 0)
+        progress.value = withTiming(1, config, (finished) => {
+          'worklet'
+          if (finished) scheduleOnRN(finishEntry)
+        })
       return
     }
     if (shownKind === null) return
+    setSettled(false)
     progress.value = withTiming(0, config, (finished) => {
       'worklet'
       if (finished) scheduleOnRN(finishExit)
     })
-    // `finishExit` ne lit que des setters stables.
+    // `finishEntry` et `finishExit` ne lisent que des setters stables.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kind, height])
 
@@ -78,12 +91,13 @@ export function TopBannerProvider<K extends string>({
       kind: shownKind,
       owned,
       progress,
+      moving,
       height,
       // Toutes les instances ont la même largeur et le même contenu : la première mesure vaut pour toutes.
       onLayout: (event) => setHeight(event.nativeEvent.layout.height),
       render: render as (kind: string, safeTop: number) => ReactNode,
     }),
-    [shownKind, owned, progress, height, render],
+    [shownKind, owned, progress, moving, height, render],
   )
   return <TopBannerContext.Provider value={value}>{children}</TopBannerContext.Provider>
 }
@@ -104,19 +118,41 @@ export function useScreenTopInset() {
  */
 export function TopBannerFrame({ style, children }: { style?: StyleProp<ViewStyle>; children: ReactNode }) {
   const banner = useContext(TopBannerContext)
+  const { progress, travel, moving } = useBannerMotion()
+  const push = useAnimatedStyle(() => ({ transform: [{ translateY: moving ? (progress.value - 1) * travel : 0 }] }))
   return (
     <View style={[{ flex: 1 }, style]}>
       {banner?.owned && banner.kind !== null && <Band banner={banner} kind={banner.kind} />}
-      <View style={{ flex: 1 }}>{children}</View>
+      <Animated.View style={[{ flex: 1, marginBottom: moving ? -travel : 0 }, push]}>{children}</Animated.View>
     </View>
   )
 }
 
+/** Ce qui est ancré en bas d'un écran (bouton flottant, barre d'action) ne bouge pas quand la bande le pousse. */
+export function TopBannerAnchor({ style, ...props }: ViewProps) {
+  const { progress, travel, moving } = useBannerMotion()
+  const hold = useAnimatedStyle(() => ({ transform: [{ translateY: moving ? -progress.value * travel : 0 }] }))
+  return (
+    <Animated.View {...props} style={[style, hold]} />
+  )
+}
+
+/** Trajet de la bande : sa hauteur utile, sous la safe area. */
+function useBannerMotion() {
+  const banner = useContext(TopBannerContext)
+  const top = useSafeAreaInsets().top
+  const still = useSharedValue(0)
+  return {
+    progress: banner?.progress ?? still,
+    travel: Math.max(0, (banner?.height ?? 0) - top),
+    moving: banner?.moving ?? false,
+  }
+}
+
 function Band({ banner, kind }: { banner: TopBannerState; kind: string }) {
   const top = useSafeAreaInsets().top
-  const { progress, height } = banner
-  // Trajet de la bande : sa hauteur utile, sous la safe area.
-  const travel = Math.max(0, height - top)
+  const { progress } = banner
+  const { travel } = useBannerMotion()
   // Glisse depuis le haut ; fondu pour ne pas teinter la barre d'état au départ.
   const style = useAnimatedStyle(() => ({
     opacity: Math.min(1, progress.value * 2),

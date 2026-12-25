@@ -3,7 +3,7 @@ import { memo, useContext, useEffect, useCallback, useImperativeHandle, useMemo,
 import { View } from 'react-native'
 import { CollapsibleTabView, type CollapsibleTabsRef, type Route } from 'react-native-collapsible-tabs-native'
 import { useAnimatedReaction, useDerivedValue, useEvent, useSharedValue, type SharedValue } from 'react-native-reanimated'
-import { JoutioTabs } from '../primitives/joutio-tabs'
+import { Segmented } from '../primitives/segmented'
 import { headerSeparators } from './header-geometry'
 import { HeaderSeparator } from './header-separator'
 import { useTheme } from '../theme/theme-provider'
@@ -11,12 +11,18 @@ import { tokens } from '../tokens.generated'
 import { ScrollEdgeContext } from './scroll-edge'
 import { HorizontalGestureContext } from './horizontal-gesture'
 import { usePageRefresh } from './page-refresh'
+import { PullIndicator } from './pull-to-refresh'
 import { ScrollToTopPill } from './scroll-to-top-pill'
-import { TabPageActiveContext } from './tab-page'
+import { PullDragContext, TabPageActiveContext } from './tab-page'
+import { useBottomInset } from './tab-bar-inset'
+import { dockHaptic } from './dock-haptic'
+import { FloatingSlot } from './floating-slot'
 
 export interface TabsScrollPage<T extends string> {
   value: T
   label: string
+  /** Pastille de l'onglet (`Segmented`). */
+  badge?: number
   /** `TabScrollView`, `TabList` ou `TabSectionList` (décalés sous l'en-tête). */
   content: ReactNode
 }
@@ -47,6 +53,8 @@ export interface TabsScrollViewProps<T extends string> {
   onRefresh?: () => Promise<unknown> | void
   /** Pastille « Haut de page » sous les onglets collés (`ScrollToTopPill`). Active par défaut. */
   scrollToTopPill?: boolean
+  /** `FloatingButton` en bas à droite ; en fonction, reçoit l'onglet affiché. La page réserve `FLOATING_CLEARANCE`. */
+  floating?: ReactNode | ((tab: T) => ReactNode)
   /** Onglets trop nombreux pour la largeur : la barre défile et suit la page (éditeur d'avatar). */
   scrollableTabs?: boolean
 }
@@ -56,7 +64,7 @@ const TabScene = memo(function TabScene({ content, active }: { content: ReactNod
 })
 
 /**
- * Onglets à balayer (`TabsScrollView` du lab) : `JoutioTabs` collé sous la barre de l'écran, contenu qu'on balaie d'un
+ * Onglets à balayer (`TabsScrollView` du lab) : `Segmented` collé sous la barre de l'écran, contenu qu'on balaie d'un
  * onglet à l'autre, chaque page avec son propre défilement. Repli de l'en-tête natif (même moteur que
  * `CollapsibleTabsScreen`) ; l'indicateur suit le doigt.
  */
@@ -74,10 +82,13 @@ export function TabsScrollView<T extends string>({
   onRefresh,
   scrollToTopPill = true,
   scrollableTabs = false,
+  floating,
 }: TabsScrollViewProps<T>) {
+  const bottomInset = useBottomInset()
   const { colors } = useTheme()
   const [own, setOwn] = useState<T | undefined>(initialValue)
   const value = controlled ?? own ?? (pages[0]?.value as T)
+  const floatingContent = typeof floating === 'function' ? floating(value) : floating
   const select = useCallback(
     (next: T) => {
       setOwn(next)
@@ -154,45 +165,53 @@ export function TabsScrollView<T extends string>({
     <HorizontalGestureContext.Provider value={horizontalGesture}>
       <ScrollEdgeContext.Provider value={null}>
         <View style={{ flex: 1 }}>
-          <CollapsibleTabView
-            ref={inner}
-            navigationState={{ index, routes }}
-            onIndexChange={(next) => {
-              const page = pages[next]
-              if (page) select(page.value)
-            }}
-            renderScene={({ route }) => <TabScene active={route.key === value} content={pages.find((page) => page.value === route.key)?.content ?? null} />}
-            renderHeader={() => (
-              <View style={{ backgroundColor: colors.bg }} onLayout={(event) => setHeaderHeight(event.nativeEvent.layout.height)}>
-                {header}
-              </View>
-            )}
-            renderTabBar={() => (
-              <View
-                // Déborde d'1 pt sur l'en-tête (dessinée après lui) : la hauteur fractionnaire de l'en-tête laisse sinon une
-                // rangée de pixels transparente entre les deux, par où la page transparaît sous les onglets collés.
-                style={{
-                  backgroundColor: colors.bg,
-                  marginTop: -1,
-                  paddingHorizontal: tokens.space[5],
-                  paddingTop: tokens.space[3] + 1,
-                  paddingBottom: tokens.space[3],
+          <PullDragContext.Provider value={refresh.dragging}>
+            <View style={{ flex: 1 }}>
+              <CollapsibleTabView
+                ref={inner}
+                navigationState={{ index, routes }}
+                onIndexChange={(next) => {
+                  const page = pages[next]
+                  if (page) select(page.value)
                 }}
-                onLayout={(event) => setTabBarHeight(event.nativeEvent.layout.height)}
-              >
-                <JoutioTabs label={label} options={pages} value={value} position={position} scrollable={scrollableTabs} onChange={select} />
-                <HeaderSeparator progress={bottomSeparator} />
-              </View>
-            )}
-            // Collés dès que l'en-tête est entièrement replié.
-            collapseThreshold={Math.max(1, headerHeight - 1)}
-            onCollapsedChange={onStuckChange}
-            pinTabBar={pinned}
-            onPageScroll={onPageScroll}
-            onScrollOffsetChange={onScrollOffsetChange}
-            {...refresh.tabProps}
-            lazy
-          />
+                renderScene={({ route }) => <TabScene active={route.key === value} content={pages.find((page) => page.value === route.key)?.content ?? null} />}
+                renderHeader={() => (
+                  <View style={{ backgroundColor: colors.bg }} onLayout={(event) => setHeaderHeight(event.nativeEvent.layout.height)}>
+                    {header}
+                  </View>
+                )}
+                renderTabBar={() => (
+                  <View
+                    // Déborde d'1 pt sur l'en-tête (dessinée après lui) : la hauteur fractionnaire de l'en-tête laisse sinon une
+                    // rangée de pixels transparente entre les deux, par où la page transparaît sous les onglets collés.
+                    style={{
+                      backgroundColor: colors.bg,
+                      marginTop: -1,
+                      paddingHorizontal: tokens.space[5],
+                      paddingTop: tokens.space[3] + 1,
+                      paddingBottom: tokens.space[3],
+                    }}
+                    onLayout={(event) => setTabBarHeight(event.nativeEvent.layout.height)}
+                  >
+                    <Segmented tabs label={label} options={pages} value={value} position={position} scrollable={scrollableTabs} onChange={select} />
+                    <HeaderSeparator progress={bottomSeparator} />
+                  </View>
+                )}
+                // Collés dès que l'en-tête est entièrement replié.
+                collapseThreshold={Math.max(1, headerHeight - 1)}
+                onCollapsedChange={onStuckChange}
+                onDockSnap={dockHaptic}
+                pinTabBar={pinned}
+                onPageScroll={onPageScroll}
+                onScrollOffsetChange={onScrollOffsetChange}
+                {...refresh.tabProps}
+                lazy
+              />
+            </View>
+          </PullDragContext.Provider>
+          {/* Sous le bloc d'en-tête et ses onglets, qui ne bougent pas : seule la page se tire et se retient. */}
+          {onRefresh && <PullIndicator pull={refresh.pull} refreshing={refresh.refreshing} top={headerHeight + tabBarHeight} scroll={offset} />}
+          <FloatingSlot bottom={bottomInset}>{floatingContent}</FloatingSlot>
           {scrollToTopPill && pinned && (
             <ScrollToTopPill scroll={offset} top={tabBarHeight + tokens.space[2]} onPress={() => inner.current?.scrollToTop({ animated: true })} />
           )}

@@ -4,6 +4,7 @@ import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedStyle, useS
 import { useReducedMotion } from '../motion'
 import { useTheme } from '../theme/theme-provider'
 import { tokens } from '../tokens.generated'
+import { Spinner } from './spinner'
 import { Text } from './text'
 import { t, useT } from '@/lib/i18n'
 
@@ -19,6 +20,8 @@ export interface CodeInputProps {
   /** Focus à l'ouverture de l'écran. */
   autoFocus?: boolean
   disabled?: boolean
+  /** Code en cours de vérification : spinner sous les cases. */
+  loading?: boolean
   style?: StyleProp<ViewStyle>
 }
 
@@ -48,6 +51,7 @@ export function CodeInput({
   focused = false,
   autoFocus = false,
   disabled = false,
+  loading = false,
   style,
 }: CodeInputProps) {
   const t = useT()
@@ -56,7 +60,7 @@ export function CodeInput({
   const [hasFocus, setHasFocus] = useState(false)
   const showCaret = (focused || hasFocus) && !error
 
-  return (
+  const cells = (
     <Pressable
       accessible={false}
       onPress={() => input.current?.focus()}
@@ -106,5 +110,15 @@ export function CodeInput({
         style={{ position: 'absolute', inset: 0, opacity: 0.011, color: 'transparent' }}
       />
     </Pressable>
+  )
+  return (
+    <View style={{ alignSelf: 'stretch', alignItems: 'center', gap: tokens.space[4] }}>
+      {cells}
+      {loading && (
+        <View accessibilityRole="progressbar" accessibilityLabel={t('home.loading')}>
+          <Spinner size={24} color={colors.muted} />
+        </View>
+      )}
+    </View>
   )
 }

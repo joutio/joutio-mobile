@@ -22,13 +22,13 @@ import { View } from 'react-native'
 import { z } from 'zod'
 import {
   Avatar,
+  Button,
   Field,
   GlobeHemisphereWestIcon,
   ImagePicker,
   ListGroup,
   ListRow,
-  MobileTopBar,
-  Screen,
+  FormScreen,
   showDialog,
   toast,
   tokens,
@@ -52,8 +52,8 @@ const BANNER_ASPECT: [number, number] = [5, 4]
 const schema = profileSchema.extend({ pseudonym: z.string().trim(), bannerUrl: z.string().nullable() })
 
 /**
- * Éditer le profil (`design/specs/screens/editer-profil.md`) : page ouverte par le bouton du Profil, Annuler /
- * Enregistrer. Bannière, avatar (éditeur existant), pseudonyme vérifié en direct, bio et pays, partis des valeurs
+ * Éditer le profil (`design/specs/screens/editer-profil.md`) : page ouverte par le bouton du Profil, retour en
+ * chevron, Enregistrer en barre basse. Bannière, avatar (éditeur existant), pseudonyme vérifié en direct, bio et pays, partis des valeurs
  * de `ProfileEditScreen` ; une action par champ modifié (un champ vidé s'efface), la page se ferme quand toutes ont
  * réussi. Quitter avec des modifications demande confirmation. La date de naissance est dans
  * Réglages › Compte.
@@ -114,7 +114,6 @@ export function EditProfileScreen() {
   }, [discarding, navigation])
   usePreventRemove(dirty && !saving && !discarding, ({ data }) =>
     showDialog({
-      sheet: true,
       icon: WarningIcon,
       title: t('editProfile.discardTitle'),
       message: t('editProfile.discardText'),
@@ -165,20 +164,16 @@ export function EditProfileScreen() {
   })
 
   return (
-    <Screen
-      header={
-        <MobileTopBar
-          variant="modal"
-          title={t('profile.edit')}
-          cancel={t('topic.cancel')}
-          confirm={t('settings.save')}
-          confirmDisabled={!dirty || !pseudonymOk || !isValid || uploading || saving}
-          onCancel={() => router.back()}
-          onConfirm={() => void save()}
-        />
+    <FormScreen
+      title={t('profile.edit')}
+      back={t('nav.profile')}
+      onBack={() => router.back()}
+      footer={
+        <Button full size="L" loading={saving} disabled={!dirty || !pseudonymOk || !isValid || uploading || saving} onPress={() => void save()}>
+          {t('settings.save')}
+        </Button>
       }
       overlay={<CountryPicker open={countryOpen} onClose={() => setCountryOpen(false)} value={draft.country} onChange={setCountry} />}
-      contentStyle={{ gap: tokens.space[6], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[3], paddingBottom: tokens.space[7] }}
     >
       <ImagePicker
         image={draft.bannerUrl ?? undefined}
@@ -240,6 +235,6 @@ export function EditProfileScreen() {
           last
         />
       </ListGroup>
-    </Screen>
+    </FormScreen>
   )
 }

@@ -26,11 +26,9 @@ import {
   type QuestionEditorScreen as QuestionEditorData,
   type QuestionOperation,
 } from '@joutio/client/workshop'
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { useForm, useFormState, useWatch } from 'react-hook-form'
 import { View } from 'react-native'
-import { KeyboardAwareScrollView } from 'react-native-keyboard-controller'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
   ArchiveIcon,
   ArrowCounterClockwiseIcon,
@@ -38,24 +36,18 @@ import {
   Dialog,
   AnswerEditorRow,
   Field,
-  FIELD_TOOLBAR_HEIGHT,
-  FieldToolbar,
+  FormScreen,
   focusNextField,
   ImagePicker,
   ListGroup,
   ListRow,
-  MobileTopBar,
   RadioGroup,
   SectionHeader,
-  Segmented,
   Skeleton,
   Text,
   toast,
   tokens,
   TrashIcon,
-  useTheme,
-  TopBannerFrame,
-  useScreenTopInset,
 } from '@/design-system'
 import { pickImage, uploadImage } from '@/features/media/media-service'
 import type { Language } from '@joutio/client/core/types'
@@ -76,22 +68,8 @@ export interface QuestionEditorRouteParams {
   [key: string]: string | undefined
 }
 
-/** Le cadre de la modale : la barre (Annuler, Enregistrer) et son contenu. */
-function EditorFrame({ bar, children }: { bar: ReactNode; children: ReactNode }) {
-  const { colors } = useTheme()
-  const screenTop = useScreenTopInset()
-  return (
-    <TopBannerFrame style={{ backgroundColor: colors.bg }}>
-      <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: screenTop }}>
-        {bar}
-        {children}
-      </View>
-    </TopBannerFrame>
-  )
-}
-
 /**
- * Éditeur de question (`creation.md` § 1 et § 2), en modale : une nouvelle question s'ouvre vide, une question
+ * Éditeur de question (`creation.md` § 1 et § 2), en `FormScreen` : une nouvelle question s'ouvre vide, une question
  * existante attend sa lecture (`QuestionEditorScreen`) avant le formulaire.
  */
 export function QuestionEditorScreen() {
@@ -107,21 +85,30 @@ function ExistingQuestion({ topicId, questionId, resolveReports }: { topicId: st
   const screen = useQuestionEditorScreen(topicId, questionId)
   if (screen.data) return <QuestionForm topicId={topicId} original={screen.data} resolveReports={resolveReports} />
   return (
-    <EditorFrame bar={<MobileTopBar variant="modal" title={t('workshop.question')} cancel={t('topic.cancel')} onCancel={() => router.back()} />}>
+    <FormScreen
+      title={t('workshop.question')}
+      back={t('workshop.questions')}
+      onBack={() => router.back()}
+      footer={
+        <Button full size="L" disabled>
+          {t('settings.save')}
+        </Button>
+      }
+    >
       {screen.isError ? (
-        <View style={{ gap: tokens.space[4], padding: tokens.space[5] }}>
+        <View style={{ gap: tokens.space[4] }}>
           <Text variant="headline">{t('workshop.questionUnavailable')}</Text>
           <Text color="muted">{t('workshop.questionUnavailableText')}</Text>
           <Button onPress={() => void screen.refetch()}>{t('callback.retry')}</Button>
         </View>
       ) : (
-        <View accessibilityLabel={t('home.loading')} style={{ gap: tokens.space[4], padding: tokens.space[5] }}>
+        <View accessibilityLabel={t('home.loading')} style={{ gap: tokens.space[4] }}>
           <Skeleton shape="card" />
           <Skeleton shape="row" />
           <Skeleton shape="row" />
         </View>
       )}
-    </EditorFrame>
+    </FormScreen>
   )
 }
 
@@ -133,7 +120,6 @@ function ExistingQuestion({ topicId, questionId, resolveReports }: { topicId: st
  */
 function QuestionForm({ topicId, original, resolveReports }: { topicId: string; original?: QuestionEditorData; resolveReports: boolean }) {
   const t = useT()
-  const insets = useSafeAreaInsets()
   const quota = useCreationQuota()
   const createQuestion = useCreateQuestion()
   const updateContent = useUpdateQuestionContent()
@@ -163,7 +149,7 @@ function QuestionForm({ topicId, original, resolveReports }: { topicId: string; 
   // Avancement de l'envoi d'image (0 à 100) ; `undefined` hors envoi.
   const [progress, setProgress] = useState<number | undefined>(undefined)
   const uploading = progress !== undefined
-  // Confirmations rendues dans cet écran : le `Modal` du `DialogHost` racine reste sous une modale plein écran iOS.
+  // Confirmations rendues dans cet écran : le `Modal` du `DialogHost` racine peut rester sous un écran présenté par iOS.
   const [confirm, setConfirm] = useState<'archive' | 'delete'>()
 
   const actions = original?.actions ?? []
@@ -173,8 +159,6 @@ function QuestionForm({ topicId, original, resolveReports }: { topicId: string; 
   const mayEdit = !original || actions.includes('EDIT')
   const ready = isValid && !uploading && mayEdit
   const missingCorrect = filled && draft.correct === undefined
-  const text = draft.texts[language]
-  const answers = draft.answers[language]
 
   const pick = async () => {
     const asset = await pickImage(QUESTION_IMAGE_ASPECT)
@@ -209,95 +193,62 @@ function QuestionForm({ topicId, original, resolveReports }: { topicId: string; 
   const onSave = form.handleSubmit((values) => {
     const operations = buildQuestionPlan(original, values)
     if (operations.length === 0 && !resolveReports) return router.back()
-    save.run(async () => {
-      // Une action après l'autre : un refus arrête le plan, la modale reste ouverte sur le brouillon.
+    save.leave(async () => {
+      // Une action après l'autre : un refus arrête le plan, l’écran reste ouvert sur le brouillon.
       for (const operation of operations) await perform(operation, questionId)
       if (resolveReports && questionId) await closeReports.mutateAsync({ path: { questionId }, body: { outcome: 'RESOLVED', note: null } })
     }, router.back)
   })
 
-  return (
-    <EditorFrame
-      bar={
-        <MobileTopBar
-          variant="modal"
-          title={t('workshop.question')}
-          cancel={t('topic.cancel')}
-          confirm={t('settings.save')}
-          confirmLoading={save.pending}
-          confirmDisabled={!ready || save.pending}
-          onCancel={() => router.back()}
-          onConfirm={() => void onSave()}
-        />
-      }
-    >
-      <KeyboardAwareScrollView
-        // Le champ actif reste au-dessus de la barre ‹ › OK.
-        bottomOffset={tokens.space[6] + FIELD_TOOLBAR_HEIGHT}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{
-          gap: tokens.space[4],
-          paddingHorizontal: tokens.space[5],
-          paddingTop: tokens.space[2],
-          paddingBottom: insets.bottom + tokens.space[7],
-        }}
-      >
-        <ImagePicker
-          image={draft.imageUrl}
-          hint={uploading ? t('media.uploadingPercent', { percent: progress }) : t('workshop.imageHint')}
-          progress={progress}
-          onPick={() => void pick()}
-          onRemove={() => {
-            form.setValue('imageUrl', undefined, validate)
-            form.setValue('alt', { fr: '', en: '' }, validate)
-          }}
-        />
-        <View style={{ gap: tokens.space[2] }}>
-          <Segmented<Language> label={t('settings.language')} options={LANGUAGES} value={language} onChange={setLanguage} />
-          <Text variant="caption" color={english === 'partial' ? 'wrong' : 'muted'}>
+  /** Les champs d'une langue ; la bonne réponse, l'image et le cycle de vie sont communs aux deux pages. */
+  const fields = (code: Language) => {
+    const text = draft.texts[code]
+    const answers = draft.answers[code]
+    return (
+      <>
+        <Text variant="caption" color={english === 'partial' ? 'wrong' : 'muted'}>
             {english === 'partial' ? t('workshop.englishPartial') : t('workshop.englishStatus', { status: t(TRANSLATION_LABEL[english]) })}
           </Text>
-        </View>
         <Field
-          key={language}
-          label={language === 'fr' ? t('workshop.question') : t('workshop.questionEnglish')}
-          placeholder={language === 'fr' ? t('workshop.questionPlaceholder') : 'Ask your question'}
-          hint={language === 'en' ? t('workshop.inFrench', { text: draft.texts.fr.trim() || '—' }) : undefined}
+          label={t(code === 'fr' ? 'workshop.questionFr' : 'workshop.questionEn')}
+          placeholder={t(code === 'fr' ? 'workshop.questionPlaceholderFr' : 'workshop.questionPlaceholderEn')}
+          hint={code === 'en' ? t('workshop.inFrench', { text: draft.texts.fr.trim() || '—' }) : undefined}
           multiline
           value={text}
           maxLength={MAX_QUESTION}
           counter={t('mobile.authoring.counter', { count: text.length, max: MAX_QUESTION })}
-          onChangeText={(next) => form.setValue(`texts.${language}`, next, validate)}
+          onChangeText={(next) => form.setValue(`texts.${code}`, next, validate)}
         />
         {draft.imageUrl && (
           <Field
-            key={`alt-${language}`}
-            label={language === 'fr' ? t('workshop.alt') : t('workshop.altEnglish')}
-            placeholder={language === 'fr' ? t('workshop.altPlaceholder') : 'What the image shows'}
-            hint={language === 'fr' ? t('workshop.altHint') : t('workshop.inFrench', { text: draft.alt.fr.trim() || '—' })}
-            error={language === 'fr' && altMissing && filled ? t('workshop.altMissing') : undefined}
-            value={draft.alt[language]}
+            label={t(code === 'fr' ? 'workshop.altFr' : 'workshop.altEn')}
+            placeholder={t(code === 'fr' ? 'workshop.altPlaceholderFr' : 'workshop.altPlaceholderEn')}
+            hint={code === 'fr' ? t('workshop.altHint') : t('workshop.inFrench', { text: draft.alt.fr.trim() || '—' })}
+            error={altMissing && filled ? t('workshop.altMissing') : undefined}
+            value={draft.alt[code]}
             maxLength={MAX_ALT}
-            counter={t('mobile.authoring.counter', { count: draft.alt[language].length, max: MAX_ALT })}
+            counter={t('mobile.authoring.counter', { count: draft.alt[code].length, max: MAX_ALT })}
             returnKeyType="next"
             submitBehavior="submit"
             onSubmitEditing={focusNextField}
-            onChangeText={(next) => form.setValue(`alt.${language}`, next, validate)}
+            onChangeText={(next) => form.setValue(`alt.${code}`, next, validate)}
           />
         )}
         <View style={{ gap: tokens.space[3] }}>
-          <SectionHeader title={language === 'fr' ? t('workshop.answers') : t('workshop.answersEnglish')} subtitle={t('workshop.answersHint')} />
+          <SectionHeader title={t(code === 'fr' ? 'workshop.answersFr' : 'workshop.answersEn')} subtitle={t('workshop.answersHint')} />
           <RadioGroup label={t('workshop.correctAnswer')}>
             <ListGroup surface="surface">
               {answers.map((answer, index) => (
                 <AnswerEditorRow
-                  key={`${language}-${index}`}
+                  key={`${code}-${index}`}
                   index={index + 1}
+                  label={t(code === 'fr' ? 'workshop.answerFr' : 'workshop.answerEn', { index: index + 1 })}
+                  correctLabel={t(code === 'fr' ? 'workshop.answerCorrectFr' : 'workshop.answerCorrectEn', { index: index + 1 })}
                   value={answer}
                   maxLength={MAX_ANSWER}
-                  placeholder={language === 'en' ? draft.answers.fr[index]?.trim() || undefined : undefined}
+                  placeholder={code === 'en' ? draft.answers.fr[index]?.trim() || undefined : undefined}
                   correct={draft.correct === index}
-                  onChange={(next) => form.setValue(`answers.${language}.${index}`, next, validate)}
+                  onChange={(next) => form.setValue(`answers.${code}.${index}`, next, validate)}
                   onMarkCorrect={() => form.setValue('correct', index, validate)}
                   // Réponses 1 à 3 : « Suivant » passe à la réponse d'après ; la dernière ferme le clavier.
                   returnKeyType={index === answers.length - 1 ? 'done' : 'next'}
@@ -326,6 +277,7 @@ function QuestionForm({ topicId, original, resolveReports }: { topicId: string; 
                   icon={ArchiveIcon}
                   label={t('workshop.archiveQuestion')}
                   control="chevron"
+                  disabled={lifecycle.pending || remove.pending}
                   onPress={() => setConfirm('archive')}
                   last={!actions.includes('DELETE')}
                 />
@@ -335,23 +287,35 @@ function QuestionForm({ topicId, original, resolveReports }: { topicId: string; 
                   icon={ArrowCounterClockwiseIcon}
                   label={t('workshop.restoreQuestion')}
                   control="chevron"
-                  onPress={() => {
-                    lifecycle.run(() => restoreQuestion.mutateAsync({ path: { questionId } }))
-                    router.back()
-                  }}
+                  loading={lifecycle.pending}
+                  onPress={() => lifecycle.leave(() => restoreQuestion.mutateAsync({ path: { questionId } }), router.back)}
                   last={!actions.includes('DELETE')}
                 />
               )}
               {actions.includes('DELETE') && (
-                <ListRow icon={TrashIcon} label={t('workshop.deleteQuestion')} destructive control="none" onPress={() => setConfirm('delete')} last />
+                <ListRow icon={TrashIcon} label={t('workshop.deleteQuestion')} destructive control="none" disabled={lifecycle.pending || remove.pending} onPress={() => setConfirm('delete')} last />
               )}
             </ListGroup>
           </View>
         )}
-      </KeyboardAwareScrollView>
-      <FieldToolbar />
-      {questionId && (
-        <>
+      </>
+    )
+  }
+
+  return (
+    <FormScreen
+      title={t('workshop.question')}
+      back={t('workshop.questions')}
+      onBack={() => router.back()}
+      fieldToolbar
+      footer={
+        <Button full size="L" loading={save.pending} disabled={!ready || save.pending} onPress={() => void onSave()}>
+          {t('settings.save')}
+        </Button>
+      }
+      overlay={
+        questionId && (
+          <>
           <Dialog
             open={confirm === 'archive'}
             onClose={() => setConfirm(undefined)}
@@ -361,10 +325,7 @@ function QuestionForm({ topicId, original, resolveReports }: { topicId: string; 
             actions={[
               {
                 label: t('workshop.archive'),
-                onPress: () => {
-                  lifecycle.run(() => archiveQuestion.mutateAsync({ path: { questionId }, body: { note: null } }))
-                  router.back()
-                },
+                onPress: () => lifecycle.leave(() => archiveQuestion.mutateAsync({ path: { questionId }, body: { note: null } }), router.back),
               },
               { label: t('topic.cancel'), variant: 'plain' },
             ]}
@@ -380,16 +341,32 @@ function QuestionForm({ topicId, original, resolveReports }: { topicId: string; 
               {
                 label: t('workshop.delete'),
                 tone: 'destructive',
-                onPress: () => {
-                  remove.run(() => deleteQuestion.mutateAsync({ path: { questionId } }))
-                  router.back()
-                },
+                onPress: () => remove.leave(() => deleteQuestion.mutateAsync({ path: { questionId } }), router.back),
               },
               { label: t('topic.cancel'), variant: 'plain' },
             ]}
           />
-        </>
-      )}
-    </EditorFrame>
+          </>
+        )
+      }
+      tabs={{
+        label: t('settings.language'),
+        value: language,
+        onChange: setLanguage,
+        header: (
+          <ImagePicker
+            image={draft.imageUrl}
+            hint={uploading ? t('media.uploadingPercent', { percent: progress }) : t('workshop.imageHint')}
+            progress={progress}
+            onPick={() => void pick()}
+            onRemove={() => {
+              form.setValue('imageUrl', undefined, validate)
+              form.setValue('alt', { fr: '', en: '' }, validate)
+            }}
+          />
+        ),
+        pages: LANGUAGES.map(({ value, label }) => ({ value, label, content: fields(value) })),
+      }}
+    />
   )
 }

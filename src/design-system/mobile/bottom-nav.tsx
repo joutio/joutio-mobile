@@ -1,5 +1,5 @@
 import type { BottomTabBarProps } from 'expo-router/js-tabs'
-import { Platform, View, type StyleProp, type ViewStyle } from 'react-native'
+import { View, type StyleProp, type ViewStyle } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { Icon } from '../icons'
 import { CountBadge } from '../primitives/icon-button'
@@ -8,14 +8,12 @@ import { Text } from '../primitives/text'
 import { useTheme } from '../theme/theme-provider'
 import { tokens } from '../tokens.generated'
 import { GlassBackground } from './glass'
-import { HAIRLINE } from '../theme/hairline'
 import { useT } from '@/lib/i18n'
 
-/** Hauteur au standard de la plateforme (`navigation.md` § BottomNav) : UITabBar 49 pt, Material 3 80 dp. */
-export const BOTTOM_NAV_HEIGHT = Platform.OS === 'ios' ? 49 : 80
-/** Écart icône-libellé et position du badge, selon la même règle. */
-const LABEL_GAP = Platform.OS === 'ios' ? tokens.space[1] : tokens.space[2]
-const BADGE_TOP = Platform.OS === 'ios' ? 2 : 14
+/** Même géométrie sur iOS et Android, celle du lab (`navigation.md` § BottomNav) ; seule la zone sûre basse diffère. */
+export const BOTTOM_NAV_HEIGHT = 80
+/** La pastille du lab est à 14 px du haut avec un anneau **extérieur** de 2 px ; ici la bordure est intérieure. */
+const BADGE_TOP = 12
 
 export interface BottomNavItem<K extends string> {
   key: K
@@ -41,7 +39,7 @@ export function BottomNav<K extends string>({ items, active, onChange, style }: 
       accessibilityRole="tablist"
       accessibilityLabel={t('ds.mainNav')}
       style={[
-        { flexDirection: 'row', paddingHorizontal: tokens.space[3], paddingBottom: insets.bottom, borderTopWidth: HAIRLINE, borderTopColor: colors.border },
+        { flexDirection: 'row', paddingHorizontal: tokens.space[3], paddingBottom: insets.bottom, borderTopWidth: 1, borderTopColor: colors.border },
         style,
       ]}
     >
@@ -59,7 +57,7 @@ export function BottomNav<K extends string>({ items, active, onChange, style }: 
             pressedScale={0.94}
             haptic="selection"
             onPress={() => onChange?.(key)}
-            style={{ flex: 1, height: BOTTOM_NAV_HEIGHT, alignItems: 'center', justifyContent: 'center', gap: LABEL_GAP }}
+            style={{ flex: 1, height: BOTTOM_NAV_HEIGHT, alignItems: 'center', justifyContent: 'center', gap: tokens.space[2] }}
           >
             <IconComponent size={24} weight={isActive ? 'fill' : 'regular'} color={color} />
             <Text variant="caption" weight={isActive ? '600' : undefined} color={color} numberOfLines={1}>

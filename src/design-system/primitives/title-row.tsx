@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ActivityIndicator, View, type StyleProp, type ViewStyle } from 'react-native'
+import { View, type StyleProp, type ViewStyle } from 'react-native'
 import { TitleRibbon } from '../brand/title-ribbon'
 import { HAIRLINE } from '../theme/hairline'
 import { useTheme } from '../theme/theme-provider'
@@ -7,6 +7,7 @@ import { tokens, type TierCode } from '../tokens.generated'
 import { PressableScale } from './pressable-scale'
 import { Text } from './text'
 import { ProgressBar } from './progress-bar'
+import { Spinner } from './spinner'
 import { useT } from '@/lib/i18n'
 
 export interface TitleRowProps {
@@ -69,7 +70,9 @@ export function TitleRow({
         {locked && progress && <ProgressBar value={progress.value} label={progress.label} tone={tier} />}
       </View>
       {wearing ? (
-        <ActivityIndicator color={colors.muted} style={{ position: 'absolute', right: tokens.space[3], top: tokens.space[2] }} />
+        <View style={{ position: 'absolute', right: tokens.space[3], top: tokens.space[2] }}>
+          <Spinner size={20} color={colors.muted} />
+        </View>
       ) : worn ? (
         <View
           pointerEvents="none"

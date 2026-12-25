@@ -10,12 +10,9 @@ export function useFollowPlayer(playerId: string) {
   return {
     isPending: follow.isPending || unfollow.isPending,
     mutate: (next: boolean) =>
-      (next ? follow : unfollow).mutate(
-        { path: { playerId } },
-        {
-          onError: () => toast.error(next ? t('mobile.social.followFailed') : t('mobile.social.unfollowFailed'), { description: t('home.errorText') }),
-        },
-      ),
+      (next ? follow : unfollow)
+        .mutateAsync({ path: { playerId } })
+        .then(undefined, () => void toast.error(next ? t('mobile.social.followFailed') : t('mobile.social.unfollowFailed'), { description: t('home.errorText') })),
   }
 }
 
@@ -26,13 +23,14 @@ export function useBlockPlayer(player: { playerId: string; pseudonym: string }) 
   const unblock = useUnblockPlayer()
   return {
     isPending: block.isPending || unblock.isPending,
-    mutate: (next: boolean) =>
-      (next ? block : unblock).mutate(
-        { path: { playerId: player.playerId } },
-        {
-          onSuccess: () => toast.success(t(next ? 'player.blockedToast' : 'player.unblockedToast', { name: player.pseudonym })),
-          onError: () => toast.error(t(next ? 'player.blockError' : 'player.unblockError'), { description: t('home.errorText') }),
+    isSuccess: block.isSuccess || unblock.isSuccess,
+    mutate: (next: boolean, onDone?: () => void) =>
+      (next ? block : unblock).mutateAsync({ path: { playerId: player.playerId } }).then(
+        () => {
+          toast.success(t(next ? 'player.blockedToast' : 'player.unblockedToast', { name: player.pseudonym }))
+          onDone?.()
         },
+        () => void toast.error(t(next ? 'player.blockError' : 'player.unblockError'), { description: t('home.errorText') }),
       ),
   }
 }

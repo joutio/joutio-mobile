@@ -44,6 +44,7 @@ export function IncomingRematch() {
         premium={request.challenger.premium}
         src={playerAvatar(request.challenger)}
         topic={request.topic.name}
+        category={request.topic.category}
         seconds={seconds}
         accepting={accept.isPending}
         declining={decline.isPending}

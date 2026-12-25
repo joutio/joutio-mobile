@@ -1,6 +1,6 @@
 import { onlineManager } from '@tanstack/react-query'
 import { useSessionScreen } from '@joutio/client/account'
-import { createJoutioQueryClient, JoutioClientProvider, useFeed } from '@joutio/client/core'
+import { createJoutioQueryClient, JoutioClientProvider, useRealtime } from '@joutio/client/core'
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavigationThemeProvider } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
@@ -17,7 +17,7 @@ import { ExpoPushRuntime } from '@/features/notifications/components/expo-push-r
 import { useCatalogAccess } from '@/features/auth/hooks/use-catalog-access'
 import { api } from '@/lib/api'
 import { useAppVisible, useScreenVisible } from '@/lib/visibility'
-import { realtime } from '@/lib/ws'
+import { realtime } from '@/lib/realtime'
 import { useNetworkStore, useNetworkWatch } from '@/shared/hooks/use-online'
 import { useT } from '@/lib/i18n'
 
@@ -76,7 +76,7 @@ function Navigation() {
 
 /** Session ouverte : le fil du joueur fait relire les écrans qu'il concerne ; l'écran d'entrée donne la langue. */
 function SignedInNavigation() {
-  useFeed()
+  useRealtime()
   const session = useSessionScreen()
   useLanguageSync(session.data?.language)
 

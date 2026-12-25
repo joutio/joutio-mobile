@@ -14,7 +14,6 @@ import {
   SectionHeader,
   Skeleton,
   Stat,
-  Streak,
   TabList,
   TabScrollView,
   Text,
@@ -56,7 +55,6 @@ function Loading() {
 // ─── Statistiques ───
 
 export interface StatsTabProps {
-  streak: { count: number; hint: string; week: import('@/design-system').StreakDay[] } | undefined
   tier: TierCode | undefined
   rating: number
   wins: number
@@ -64,12 +62,11 @@ export interface StatsTabProps {
   losses: number
   /** Les sujets les plus joués et les duels des autres réunis. */
   topics: ProfileScreen['statistics']['topics']
-  onStreak: () => void
   onRanks: () => void
   onPlayed: () => void
 }
 
-export function StatsTab({ streak, tier, rating, wins, draws, losses, topics, onStreak, onRanks, onPlayed }: StatsTabProps) {
+export function StatsTab({ tier, rating, wins, draws, losses, topics, onRanks, onPlayed }: StatsTabProps) {
   const t = useT()
   // Onglet affiché : le donut se dessine à son arrivée.
   const active = useTabPageActive()
@@ -88,21 +85,22 @@ export function StatsTab({ streak, tier, rating, wins, draws, losses, topics, on
   const otherGames = topics.otherGames + topics.segments.reduce((sum, segment) => sum + (segment.topic ? 0 : segment.games), 0)
   return (
     <TabScrollView contentContainerStyle={PAGE}>
-      <View style={{ gap: tokens.space[4] }}>
-        <SectionHeader
-          title={t('profile.streak')}
-          action={
-            <Button variant="plain" size="S" onPress={onStreak}>
-              {t('profile.calendar')}
-            </Button>
-          }
-        />
-        <Card>{streak ? <Streak count={streak.count} hint={streak.hint} week={streak.week} /> : <Skeleton shape="row" />}</Card>
-      </View>
       {played === 0 ? (
         <EmptyState icon={ChartLineUpIcon} title={t('profile.noStatsTitle')} description={t('profile.noStatsText')} />
       ) : (
         <>
+          <View style={{ gap: tokens.space[4] }}>
+            <SectionHeader title={t('profile.outcomes')} />
+            {/* Toujours les trois blocs, puis la barre de ratio (décision du 2026-11-06). */}
+            <View style={{ flexDirection: 'row', gap: tokens.space[3] }}>
+              <Stat label={t('profile.wins')} value={formatNumber(wins)} tone="up" compact />
+              <Stat label={draws > 1 ? t('profile.draws') : t('profile.draw')} value={formatNumber(draws)} compact />
+              <Stat label={t('profile.losses')} value={formatNumber(losses)} tone="down" compact />
+            </View>
+            <Card>
+              <OutcomeBar wins={wins} draws={draws} losses={losses} />
+            </Card>
+          </View>
           <View style={{ gap: tokens.space[4] }}>
             <SectionHeader
               title={t('titles.rank')}
@@ -121,18 +119,6 @@ export function StatsTab({ streak, tier, rating, wins, draws, losses, topics, on
                   </Text>
                 </View>
               )}
-            </Card>
-          </View>
-          <View style={{ gap: tokens.space[4] }}>
-            <SectionHeader title={t('profile.outcomes')} />
-            {/* Toujours les trois blocs, puis la barre de ratio (décision du 2026-11-06). */}
-            <View style={{ flexDirection: 'row', gap: tokens.space[3] }}>
-              <Stat label={t('profile.wins')} value={formatNumber(wins)} tone="up" compact />
-              <Stat label={draws > 1 ? t('profile.draws') : t('profile.draw')} value={formatNumber(draws)} compact />
-              <Stat label={t('profile.losses')} value={formatNumber(losses)} tone="down" compact />
-            </View>
-            <Card>
-              <OutcomeBar wins={wins} draws={draws} losses={losses} />
             </Card>
           </View>
           {donut.length + otherGames > 0 && (
@@ -267,7 +253,7 @@ export function TitlesTab({ titles, equipped, onAll }: TitlesTabProps) {
                   title={titleLabel(title, language)}
                   topic={title.topic?.name}
                   worn={worn}
-                  wearing={sameTitle(title, wear.wearing)}
+                  wearing={(worn && wear.takingOff) || (sameTitle(title, wear.wearing))}
                   disabled={wear.isPending}
                   onWear={() => wear.mutate(worn ? null : { topicId: title.topicId, tier: title.tier })}
                   last={index === group.items.length - 1}
@@ -281,14 +267,14 @@ export function TitlesTab({ titles, equipped, onAll }: TitlesTabProps) {
   )
 }
 
-// ─── Historique ───
+// ─── Parties ───
 
-export interface HistoryTabProps {
+export interface GamesTabProps {
   /** Les 10 dernières parties ; `undefined` : l'écran se charge. */
   games: readonly MatchItem[] | undefined
 }
 
-export function HistoryTab({ games }: HistoryTabProps) {
+export function GamesTab({ games }: GamesTabProps) {
   const t = useT()
   if (!games) return <Loading />
   const finished = finishedMatches(games)

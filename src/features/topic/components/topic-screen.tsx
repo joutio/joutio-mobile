@@ -36,7 +36,6 @@ import { formatNumber, tierLabel } from '../lib/format'
 import type { WallPostMock } from '../lib/wall-mocks'
 import { BOARD_TOP, BoardTab, MyBoardRow } from './board-tab'
 import { DuelSheet } from './duel-sheet'
-import { ReportTopicSheet } from './report-topic-sheet'
 import { GamesTab } from './games-tab'
 import { ProgressTab } from './progress-tab'
 import { CommentsSheet, PostSheet, useWall, WallTab } from './wall-tab'
@@ -102,7 +101,6 @@ export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
   const wall = useWall(pseudonym)
 
   const [duelOpen, setDuelOpen] = useState(false)
-  const [reportOpen, setReportOpen] = useState(false)
   const [postOpen, setPostOpen] = useState(false)
   const [commented, setCommented] = useState<WallPostMock>()
 
@@ -129,9 +127,8 @@ export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
       message: t('topic.unfollowText'),
       icon: HeartIcon,
       tone: 'danger',
-      sheet: true,
       actions: [
-        { label: t('topic.unfollow'), tone: 'destructive', onPress: () => follow.mutate(false) },
+        { label: t('topic.unfollow'), tone: 'destructive', onPress: () => void follow.mutate(false) },
         { label: t('topic.cancel'), variant: 'plain' },
       ],
     })
@@ -187,7 +184,7 @@ export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
             )}
             <ParallaxIconButton icon={ShareNetworkIcon} label={t('profile.share')} onPress={share} />
             {data && (
-              <Menu items={[{ label: t('topicReport.action'), icon: FlagIcon, onPress: () => setReportOpen(true) }]}>
+              <Menu items={[{ label: t('topicReport.action'), icon: FlagIcon, onPress: () => router.push({ pathname: '/report/topic/[topicId]', params: { topicId, name } }) }]}>
                 {(open) => <ParallaxIconButton icon={DotsThreeVerticalIcon} label={t('player.more')} onPress={open} />}
               </Menu>
             )}
@@ -199,7 +196,7 @@ export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
             {!!description && <Text color="muted">{description}</Text>}
             <View style={{ flexDirection: 'row', gap: tokens.space[3] }}>
               {/* 65 / 35 : le duel est l'action principale. */}
-              <Button full icon={LightningIcon} style={{ flex: 65 }} disabled={!data || data.closed} onPress={() => setDuelOpen(true)}>
+              <Button full icon={LightningIcon} style={{ flex: 65 }} disabled={!data || data.closed || follow.isPending} onPress={() => setDuelOpen(true)}>
                 {t('topic.duel')}
               </Button>
               <Button
@@ -271,7 +268,6 @@ export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
         onRefresh={() => screen.refetch()}
       />
       <DuelSheet open={duelOpen} onClose={() => setDuelOpen(false)} topic={{ topicId, name }} />
-      <ReportTopicSheet open={reportOpen} onClose={() => setReportOpen(false)} topicId={topicId} name={name} />
       <PostSheet open={postOpen} onClose={() => setPostOpen(false)} topic={name} onPublish={wall.publish} />
       <CommentsSheet post={commented} me={pseudonym} onClose={() => setCommented(undefined)} />
     </>

@@ -94,7 +94,8 @@ export function HistoryFiltersSheet({ open, onClose, filters, onChange, onReset,
             <RadioGroup label={t('pending.result')}>
               {OUTCOMES().map((option, index) => (
                 <ListRow
-                  key={option.value}
+                  // Pas la valeur : celle de « Tous » est `undefined`.
+                  key={option.label}
                   label={option.label}
                   control="radio"
                   on={filters.outcome === option.value}

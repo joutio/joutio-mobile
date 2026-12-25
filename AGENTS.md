@@ -30,7 +30,7 @@ src/
                   mobile/ (Screen, MobileTopBar, JoTabBar, MobileSheet, ToastHost…), brand/, result/, duel/, vendor/ (Reacticx)
   features/<f>/   components/ hooks/ lib/ index.ts
   lib/            config, endpoints, auth (jetons, refresh), api-client (`HttpClient` de la lib), i18n, realtime (horloge
-                  serveur), ws (STOMP, `realtime` : `RealtimeTransport` de la lib)
+                  serveur, `realtime` : `createRealtime` de la lib)
   shared/         navigation (router protégé), stores, hooks, avatar, utils
   dev/            démos du catalogue (admin seulement)
 modules/          modules Expo locaux (bottom-load)   patches/  patch-package (réappliqués au postinstall)
@@ -59,13 +59,18 @@ modules/          modules Expo locaux (bottom-load)   patches/  patch-package (r
     sur une police personnalisée.
   - Icônes importées une à une dans `design-system/icons.ts` : le paquet entier charge 3 000
     modules.
-- **Hybride natif** : chrome et contrôles standards natifs, teintés par les jetons :
-  - en-têtes `native-stack` (`nativeHeaderOptions`), `Switch`, `Segmented` (sauf `scrollable` ou
-    lié à un pager) ;
-  - feuilles TrueSheet natives ;
-  - `Menu` et `Dialog` restent ceux du lab, identiques sur les deux OS. `Dialog` est rendu sur
-    `TrueSheetOverlay`, donc utilisable depuis une feuille ;
-  - `MobileTopBar` seulement sans en-tête natif : 52 pt sur iOS, 64 dp sur Android.
+- **Composants Joutio seulement** (`design/specs/platforms/README.md`, gardé par `tests/native-components.test.cjs`) :
+  - aucun composant natif là où un composant Joutio existe : ni `NativeTabs`, ni en-tête `native-stack`, ni
+    `Switch`/`Alert`/`RefreshControl` de React Native ;
+  - **feuilles** : TrueSheet est le moteur (comme Vaul sur le web), `MobileSheet` et `PersistentSheet` en sont la
+    surcouche Joutio (surface, rayon, voile, poignée, en-tête, pied, hauteurs) ; aucun autre fichier n'emploie
+    `<TrueSheet>`, et aucune feuille n'est redessinée à la main ;
+  - `Segmented` est le seul composant d'onglets internes (`tabs`) ; `Dialog` est toujours centré ; le retour de
+    `MobileTopBar` (64 pt) est un chevron ;
+  - restent natifs, faute de composant Joutio : sélecteur de date (`@expo/ui`), pager (`@expo/ui/community/pager-view`),
+    `KeyboardToolbar`. Restent au système : partage, photothèque, autorisations, connexion sociale, navigateur ;
+  - `TrueSheetOverlay`, couche sans rendu, pose les dialogues et les toasts Joutio au-dessus des feuilles ;
+  - tout changement du lab est porté ici et au web dans la même tâche.
 - **Mouvement** : `animateTo()` (jetons `micro`, `base`, `exit`, `sheet`). Sous mouvement réduit,
   la valeur saute à sa cible et `onComplete` est toujours appelé.
   - Animer `transform` et `opacity` par Reanimated, jamais un `setState` par frame, jamais
@@ -73,16 +78,17 @@ modules/          modules Expo locaux (bottom-load)   patches/  patch-package (r
   - Séquences du lab : `useTimeline` + `keyframe()`.
 - **Accessibilité** : cible 44 pt (`slopFor`), focus géré par `useModalFocus`, action nommée
   avec son contexte, état jamais porté par la seule couleur.
-- Écrans toujours sombres (duel, intros, déblocages) : `ForceDark`. Toasts suspendus pendant le
+- Thème : tous les écrans suivent la préférence (Système, Clair, Sombre), aucun ne le force (gardé par
+  `tests/theme-scope.test.cjs`) ; sur une image, `colors.onMedia` et `colors.mediaScrim`. Toasts suspendus pendant le
   duel (`useToastSuppression`).
 - **Navigation** :
-  - **Barre d'onglets** : `NativeTabs` sur iOS (`UITabBarController`), `JoTabBar` sur Android.
-    `JoTabBar` ne se démonte jamais.
+  - **Barre d'onglets** : `JoTabBar` (`BottomNav` du lab) sur iOS comme sur Android, même géométrie (80 pt plus la zone
+    sûre basse). Elle ne se démonte jamais.
   - La barre reste sur toute la consultation (piles `(tabs)/*`) ; les **tâches ciblées** et le plein
     écran vivent dans `(app)` et la recouvrent : duel, matchmaking, salon, résultat, éditeurs,
     atelier, suppression de compte.
-  - Tout contenu défilant finit par `useTabBarInset()` (déjà compté par `Screen`, `ParallaxScreen`,
-    `CollapsibleTabsScreen`).
+  - La barre est hors de la scène : sous elle, rien à compenser. Hors des onglets, un contenu défilant finit par la zone
+    sûre, `useBottomInset()` (déjà compté par `Screen`, `ParallaxScreen`, `CollapsibleTabsScreen`).
   - Toujours `router` de `@/shared/navigation/router`, jamais d'`expo-router` : il ignore un
     double appui vers la même destination en moins de 700 ms.
 - **Onglets** (barre principale et onglets internes) : les écrans restent montés, une bascule ne rend que ce qui change.
@@ -105,23 +111,36 @@ modules/          modules Expo locaux (bottom-load)   patches/  patch-package (r
   (`TopBannerFrame`). Zone sûre par `useScreenTopInset()`, jamais `insets.top` dans `(app)`.
 - **Feuilles** (`MobileSheet`) :
   - hauteur au contenu jusqu'à 80 % (`tall` : 92 %) ;
+  - sur iOS 26 et suivants, le système détache la feuille des bords sous le cran `tall` (marges et coins bas
+    arrondis) : écart assumé avec le lab, sans réglage dans TrueSheet ;
   - actions dans le `footer`, collé en bas et au-dessus du clavier ;
   - une étape suivante ouvre une nouvelle feuille ;
   - une liste paginée en feuille garde le défilement comme **enfant direct**. Pas de liste
     virtualisée en feuille : FlashList y est mesurée à 0 de haut.
+- **Formulaires** : jamais dans une feuille. Toute saisie au clavier ou tout envoi a son écran `FormScreen`, route de
+  `(app)` (`design/specs/components/formulaires.md`, gardé par `tests/form-sheets.test.cjs`). Envoi en barre basse
+  (`FormScreen` `footer`), jamais dans la barre du haut ; contenu par langue : `tabs` (`FormTabs`), libellés nommant la
+  langue ; barre ‹ › OK : `fieldToolbar`.
 - **Listes** :
   - toute liste non bornée finit par `FeedFooter` ;
-  - le chargement de la suite passe par `DragToLoadMore` (module natif `modules/bottom-load`) ;
+  - le chargement de la suite passe par `DragToLoadMore` (geste natif `modules/bottom-load`, indicateur `PullIndicator`) ;
   - un rail horizontal possède le geste dès le toucher ; ne jamais désactiver le pager par un état
     React en cours de geste ;
   - pager horizontal : `@expo/ui/community/pager-view`.
 - **Pull-to-refresh** : `refetch` des seuls hooks de l'écran (`useRefreshActive(...lectures)`), jamais une relecture
-  globale. `haptic('light')` **une seule fois**, après le verrou anti-doublon, par
+  globale. La vibration monte avec la traction (`usePullHaptics`, `design/specs/components/contenu.md` § Tiré pour
+  rafraîchir) ; `haptic('light')` au relâcher seulement si l'armement n'a pas été ressenti, par
   `useGuardedRefresh` (déjà intégré à `Screen`, `ParallaxScreen`, `CollapsibleTabsScreen`,
-  `useRefreshActive`). Interdits : un verrou ou un `setRefreshing` maison. `DragToLoadMore` vibre
+  `useRefreshActive`). **Jamais de `RefreshControl`** : son inset laisse la liste décalée. Le geste est
+  `usePullRefresh` / `<PullToRefresh>` (rebond natif sur iOS, étirement sur Android ; dans la bibliothèque d'onglets, le
+  patch iOS) et l'indicateur `PullIndicator`. Tout geste de défilement maison accepte le pavé tactile à deux doigts
+  (`enableTrackpadTwoFingerGesture`, `allowedScrollTypesMask`).
+  Interdits : un verrou ou un `setRefreshing` maison. `DragToLoadMore` vibre
   aussi une fois par chargement accepté.
 - **Clavier** :
   - `Screen` défile dans un `KeyboardAwareScrollView` ;
+  - **jamais de `KeyboardAwareScrollView` dans une page d'onglets** : il change à chaud la classe de la vue native que
+    les onglets observent (KVO) et iOS plante (2026-12-25) ; `FormTabs` réserve la hauteur du clavier lui-même ;
   - formulaires à plusieurs champs : `FieldToolbar` et `returnKeyType="next"` ;
   - le champ entier remonte au-dessus du clavier (`field-reveal`).
 - **Données** ([règle](../../docs/frontend/donnees-et-etat.md)) : l'app ne touche jamais au cache. Ni `useQueryClient`,
@@ -130,12 +149,18 @@ modules/          modules Expo locaux (bottom-load)   patches/  patch-package (r
   hors du layout racine (pont réseau `onlineManager` ← `useNetworkStore`) et de `lib/visibility` (pont de premier plan
   `focusManager`, visibilité des écrans).
   - Un hook par écran (`useHomeScreen`, `useWorkshopTopicScreen`…), relu à l'ouverture, au retour au premier plan et
-    sur un signal du fil tant qu'il est visible : `SignedInNavigation` monte `useFeed()`. Les écrans d'onglets restent
+    sur un signal du fil tant qu'il est visible : `SignedInNavigation` monte `useRealtime()`. Les écrans d'onglets restent
     montés : seul l'onglet affiché se relit sur un signal, jamais à un changement d'onglet.
+  - Le contrôle pressé charge et se désactive (`loading`), ses voisins sont désactivés ; la durée minimale vient de la
+    lib (500 ms), aucun minuteur d'écran. Un dialog de
+    confirmation se ferme au choix et l'attente se montre sur le contrôle d'origine (rien à rendre, `run` de l'atelier) ;
+    sans contrôle d'origine (menu, sortie d'écran), il reçoit la promesse (`mutateAsync`, `confirm`, `leave`)
+    (`design/specs/components/button.md` § Attente d'une action).
   - Aucune action optimiste : le bouton attend la réponse. Toasts et navigation passent à `mutate(v, { onSuccess,
     onError })`, souvent dans un petit hook de feature (`use-play`, `use-social`, `use-topic`). L'atelier enveloppe
     ses commandes dans `useWorkshopCommand` (une ou plusieurs actions, feuille Premium sur un refus de plafond). Une
-    sortie d'écran (supprimer, annuler un salon, accepter un défi) se fait dès l'appel.
+    sortie d'écran (supprimer, archiver, annuler un salon) attend la réponse, spinner jusqu'au départ (`leave` de
+    l'atelier ; `useResetOnReturn` pour un écran resté monté).
   - Exceptions tenues ici : envoi d'images (`features/media`) ; rafale `/api/clock` (`lib/realtime/server-clock`) ;
     inscription push (`features/notifications/lib/expo-push`, par `request` de la lib, hors React) ; connexion
     identity (`useCommand` de la lib, hors BFF).
@@ -147,13 +172,14 @@ modules/          modules Expo locaux (bottom-load)   patches/  patch-package (r
   = `useDeclineChallenge`, `useCancelChallenge`, `useRemindChallenge` ; Tout refuser attend chaque refus. Revanche :
   `useRematchRequest` (`useIssueChallenge`, puis `useSentChallenge` et `useAcceptedChallenge`, échéance du serveur) ;
   reçue : `IncomingRematch` (`incomingRematch` de la coque).
-- **Salon** : `useRoomScreen(roomId)` (écran, puis canal du salon dont l'abonnement vaut présence) ; refus d'entrée
-  `useRoomRefusal`, « Réessayer » remonte le salon (clé `attempt`) pour rouvrir son canal ; relance de l'absent sur
+- **Salon** : `useRoomScreen(roomId)` (écran ordinaire) et `useRoomPresence(roomId)`
+  (entre et sort ; `refusal`, « Réessayer » = `retry`) ; relance de l'absent sur
   `reminderState(room, …)` et `useRemindRoom` ; la route ne reçoit que `roomId` (et `fromPush`). La bande « Partie en
   cours » lit `activeGames` de la coque ; une partie finie en sort sur le signal `GAMES`.
 - **Lien partagé** : `pendingJoin` garde `/join/{roomId}` pendant la connexion, vidé à l'usage ou quand le salon a
   disparu.
-- **Temps réel** : STOMP unique (`lib/ws.ts`), coupé de force en arrière-plan. Pour le reste :
+- **Temps réel** : Une connexion (`lib/realtime`, `createRealtime`), fermée en
+  arrière-plan (l'état iOS `inactive` compte comme premier plan, `lib/visibility`). Pour le reste :
   [architecture](../../docs/frontend/architecture.md#temps-réel).
 - **Avatars** : DiceBear, avec l'avatar **du joueur affiché**, servi par l'écran dans sa `PlayerCard`
   (`playerAvatar(player)`) ; le mien vient de la session (`useMyAvatar()`). Badge Premium après chaque pseudonyme

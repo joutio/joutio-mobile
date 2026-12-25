@@ -342,6 +342,7 @@ export function QuestionReportsScreen() {
                   full
                   variant="gray"
                   tone="neutral"
+                  loading={close.pending}
                   onPress={() =>
                     showDialog({
                       title: open.length > 1 ? t('workshop.closeTitleMany', { count: open.length }) : t('workshop.closeTitleOne'),
@@ -356,7 +357,7 @@ export function QuestionReportsScreen() {
                 >
                   {t('workshop.close')}
                 </Button>
-                <Button style={{ flex: 1 }} full icon={PencilSimpleIcon} onPress={() => openQuestionEditor(topicId, current, true)}>
+                <Button style={{ flex: 1 }} full icon={PencilSimpleIcon} disabled={close.pending} onPress={() => openQuestionEditor(topicId, current, true)}>
                   {t('settings.bannerEdit')}
                 </Button>
               </View>

@@ -1,6 +1,6 @@
 import { useProfileScreen } from '@joutio/client/player'
 import type { TopicItem } from '@joutio/client/topics'
-import { countdownOf, useRoomPreview, type DuelPlayerCard } from '@joutio/client/game'
+import { countdownOf, useRoomScreen, type DuelPlayerCard } from '@joutio/client/game'
 import { useLocalSearchParams } from 'expo-router'
 import { useEffect } from 'react'
 import { View } from 'react-native'
@@ -99,7 +99,7 @@ function close() {
  * Rejoindre un salon (`lancer-partie.md` § 2, lab `rejoindre.tsx`, refonte face-à-face du 2026-11-14), ouvert par un
  * lien partagé (`joutio://join/{roomId}`), hors onglets : Fermer et échéance en haut, invitation, face-à-face de l'hôte
  * et du joueur (place à prendre sans compte), `TopicCard` du sujet (240 pt), conditions en `ListRow`, « Rejoindre le
- * duel » en bas. L'aperçu se lit sans entrer dans le salon (`useRoomPreview`) ; on y entre en ouvrant le salon. Sans
+ * duel » en bas. L'aperçu se lit sans entrer dans le salon (`useRoomScreen`) ; on y entre en ouvrant le salon. Sans
  * compte, la connexion ramène ici.
  */
 export function JoinScreen() {
@@ -110,7 +110,7 @@ export function JoinScreen() {
 
 /** Session ouverte : l'aperçu du salon et la carte du joueur (son profil porte son Elo). */
 function SignedInJoin({ roomId }: { roomId: string }) {
-  const preview = useRoomPreview(roomId)
+  const preview = useRoomScreen(roomId)
   const profile = useProfileScreen().data
   const room = preview.data
   const me = profile?.player ? { player: profile.player, rating: profile.rating, country: profile.country } : undefined

@@ -2,6 +2,7 @@ import { router } from '@/shared/navigation/router'
 import { useMemo, useState } from 'react'
 import { FlatList, View } from 'react-native'
 import {
+  PullToRefresh,
   DragToLoadMore,
   LoadMoreScrollView,
   Button,
@@ -12,6 +13,7 @@ import {
   ListGroup,
   ListGroupCell,
   ListRow,
+  ListSummary,
   MobileSheet,
   MobileTopBar,
   RadioGroup,
@@ -19,13 +21,9 @@ import {
   SectionHeader,
   Skeleton,
   SlidersHorizontalIcon,
-  Text,
   TitleRow,
   tokens,
-  useGuardedRefresh,
   WarningCircleIcon,
-  tabBarScrollInsets,
-  useTabBarInset,
 } from '@/design-system'
 import { contentOfPages } from '@joutio/client/core'
 import { useTitlesScreen, type TitleItem, type TitlesFilters } from '@joutio/client/player'
@@ -56,8 +54,6 @@ const sameTitle = (a: { topicId: string; tier: string }, b: { topicId: string; t
 export function TitlesScreen() {
   const t = useT()
   const language = useLanguage()
-  // Fin de liste au-dessus de la tab bar native iOS (`useTabBarInset`).
-  const tabInset = useTabBarInset()
   const [tier, setTier] = useState<MasteryTier>()
   const [sort, setSort] = useState<Sort>('RECENT')
   const [filtersOpen, setFiltersOpen] = useState(false)
@@ -68,7 +64,6 @@ export function TitlesScreen() {
   const equipped = first?.equipped ?? null
   const count = first?.titles.totalElements ?? 0
   const source = pagedQuery(titles)
-  const { refreshing, refresh } = useGuardedRefresh(() => titles.refetch())
   const filtered = tier !== undefined || sort !== 'RECENT'
   const failed = titles.isError && !titles.isFetchNextPageError
   // Le filtre reste offert dès qu'un titre existe, même si le rang choisi n'en a aucun.
@@ -77,34 +72,6 @@ export function TitlesScreen() {
     setTier(undefined)
     setSort('RECENT')
   }
-
-  const header = (
-    <View>
-      <MobileTopBar variant="inline" back={t('nav.profile')} onBack={() => router.back()} title={t('titles.title')} />
-      {hasTitles && !failed && (
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: tokens.space[3],
-            paddingHorizontal: GUTTER,
-            paddingTop: tokens.space[2],
-            paddingBottom: tokens.space[3],
-          }}
-        >
-          <View style={{ flex: 1 }} />
-          <IconButton
-            icon={SlidersHorizontalIcon}
-            label={t('titles.filter')}
-            variant="gray"
-            tone="neutral"
-            badge={filtered ? 'dot' : undefined}
-            onPress={() => setFiltersOpen(true)}
-          />
-        </View>
-      )}
-    </View>
-  )
 
   const empty = () => {
     if (titles.isPending)
@@ -144,9 +111,27 @@ export function TitlesScreen() {
 
   return (
     <Screen
-      inTabs
       scroll={false}
-      header={header}
+      header={
+        <MobileTopBar
+          variant="inline"
+          back={t('nav.profile')}
+          onBack={() => router.back()}
+          title={t('titles.title')}
+          right={
+            hasTitles && !failed ? (
+              <IconButton
+                icon={SlidersHorizontalIcon}
+                label={t('titles.filter')}
+                variant="gray"
+                tone="neutral"
+                badge={filtered ? 'dot' : undefined}
+                onPress={() => setFiltersOpen(true)}
+              />
+            ) : undefined
+          }
+        />
+      }
       overlay={
         <MobileSheet
           open={filtersOpen}
@@ -165,23 +150,6 @@ export function TitlesScreen() {
         >
           <View style={{ gap: tokens.space[6] }}>
             <View style={{ gap: tokens.space[4] }}>
-              <SectionHeader title={t('titles.sort')} />
-              <RadioGroup label={t('titles.sort')}>
-                <ListGroup>
-                  {SORTS.map((option, index) => (
-                    <ListRow
-                      key={option.value}
-                      label={t(option.label)}
-                      control="radio"
-                      on={sort === option.value}
-                      onToggle={() => setSort(option.value)}
-                      last={index === SORTS.length - 1}
-                    />
-                  ))}
-                </ListGroup>
-              </RadioGroup>
-            </View>
-            <View style={{ gap: tokens.space[4] }}>
               <SectionHeader title={t('titles.rank')} />
               <RadioGroup label={t('titles.rank')}>
                 <ListGroup>
@@ -198,40 +166,62 @@ export function TitlesScreen() {
                 </ListGroup>
               </RadioGroup>
             </View>
+            <View style={{ gap: tokens.space[4] }}>
+              <SectionHeader title={t('titles.sort')} />
+              <RadioGroup label={t('titles.sort')}>
+                <ListGroup>
+                  {SORTS.map((option, index) => (
+                    <ListRow
+                      key={option.value}
+                      label={t(option.label)}
+                      control="radio"
+                      on={sort === option.value}
+                      onToggle={() => setSort(option.value)}
+                      last={index === SORTS.length - 1}
+                    />
+                  ))}
+                </ListGroup>
+              </RadioGroup>
+            </View>
           </View>
         </MobileSheet>
       }
     >
-      <DragToLoadMore {...loadMoreOptions(source)}>
-        <FlatList
-          data={items}
-          renderScrollComponent={(props) => <LoadMoreScrollView {...props} />}
-          refreshing={refreshing}
-          onRefresh={refresh}
-          keyExtractor={(title) => `${title.topicId}:${title.tier}`}
-          {...tabBarScrollInsets(tabInset)}
-          contentContainerStyle={{
-            flexGrow: 1,
-            paddingHorizontal: GUTTER,
-            paddingTop: tokens.space[2],
-            paddingBottom: tokens.space[7],
-          }}
-          ListHeaderComponent={
-            <View style={{ paddingBottom: tokens.space[4] }}>
-              <Text variant="callout" color="muted">
-                {countLabel(count)}
-              </Text>
-            </View>
-          }
-          ListEmptyComponent={empty()}
-          renderItem={({ item, index }) => (
-            <TitleLine title={item} first={index === 0} last={index === items.length - 1} equipped={equipped} wear={wear} language={language} />
-          )}
-          ListFooterComponent={
-            items.length > 0 ? <FeedFooter style={{ marginTop: tokens.space[4] }} {...feedFooterProps(source)} endLabel={t('titles.end')} /> : undefined
-          }
-        />
-      </DragToLoadMore>
+      <PullToRefresh onRefresh={() => titles.refetch()}>
+        {(pull) => (
+          <DragToLoadMore {...loadMoreOptions(source)}>
+            <FlatList
+              data={items}
+              renderScrollComponent={(props) => <LoadMoreScrollView {...props} />}
+              {...pull}
+              keyExtractor={(title) => `${title.topicId}:${title.tier}`}
+              contentContainerStyle={{
+                flexGrow: 1,
+                paddingHorizontal: GUTTER,
+                paddingTop: tokens.space[3],
+                paddingBottom: tokens.space[7],
+              }}
+              ListHeaderComponent={
+                items.length > 0 ? (
+                  <ListSummary
+                    style={{ paddingBottom: tokens.space[2] }}
+                    count={countLabel(count)}
+                    sort={t(SORTS.find((option) => option.value === sort)!.label)}
+                    onSort={() => setFiltersOpen(true)}
+                  />
+                ) : undefined
+              }
+              ListEmptyComponent={empty()}
+              renderItem={({ item, index }) => (
+                <TitleLine title={item} first={index === 0} last={index === items.length - 1} equipped={equipped} wear={wear} language={language} />
+              )}
+              ListFooterComponent={
+                items.length > 0 ? <FeedFooter style={{ marginTop: tokens.space[4] }} {...feedFooterProps(source)} endLabel={t('titles.end')} /> : undefined
+              }
+            />
+          </DragToLoadMore>
+        )}
+      </PullToRefresh>
     </Screen>
   )
 }
@@ -260,7 +250,7 @@ function TitleLine({
         title={titleLabel(title, language)}
         topic={title.topic?.name}
         worn={worn}
-        wearing={sameTitle(title, wear.wearing)}
+        wearing={(worn && wear.takingOff) || (sameTitle(title, wear.wearing))}
         disabled={wear.isPending}
         onWear={() => wear.mutate(worn ? null : { topicId: title.topicId, tier: title.tier })}
         last={last}

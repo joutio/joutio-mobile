@@ -13,6 +13,7 @@ import { isFacebookSignInAvailable } from '../lib/facebook'
 import { isGoogleSignInAvailable } from '../lib/google'
 import { LegalNotice } from './legal-notice'
 import { formError, useT } from '@/lib/i18n'
+import { useResetOnReturn } from '@/shared/hooks/use-reset-on-return'
 
 type LoginForm = z.infer<typeof loginSchema>
 
@@ -29,7 +30,14 @@ export function LoginScreen() {
   const googleAvailable = isGoogleSignInAvailable()
   const facebookAvailable = isFacebookSignInAvailable()
   const social = googleAvailable || facebookAvailable
-  const busy = google.isPending || facebook.isPending
+  // La connexion admise change d'écran : le bouton pressé reste en attente jusque-là.
+  const googleSending = google.isPending || Boolean(google.data)
+  const facebookSending = facebook.isPending || Boolean(facebook.data)
+  const codeSending = requestCode.isPending || requestCode.isSuccess
+  const busy = googleSending || facebookSending || codeSending
+  useResetOnReturn(requestCode.reset)
+  useResetOnReturn(google.reset)
+  useResetOnReturn(facebook.reset)
   const socialError = google.error?.message ?? facebook.error?.message
 
   const { control, handleSubmit, formState } = useForm<LoginForm>({ resolver: zodResolver(loginSchema), mode: 'onChange', defaultValues: { email } })
@@ -65,8 +73,8 @@ export function LoginScreen() {
         {googleAvailable && (
           <SocialButton
             provider="google"
-            loading={google.isPending}
-            disabled={busy && !google.isPending}
+            loading={googleSending}
+            disabled={busy && !googleSending}
             onPress={() => {
               facebook.reset()
               google.mutate()
@@ -76,8 +84,8 @@ export function LoginScreen() {
         {facebookAvailable && (
           <SocialButton
             provider="facebook"
-            loading={facebook.isPending}
-            disabled={busy && !facebook.isPending}
+            loading={facebookSending}
+            disabled={busy && !facebookSending}
             onPress={() => {
               google.reset()
               facebook.mutate()
@@ -123,7 +131,7 @@ export function LoginScreen() {
             />
           )}
         />
-        <Button full disabled={!formState.isValid} loading={requestCode.isPending} onPress={submit}>
+        <Button full disabled={!formState.isValid || (busy && !codeSending)} loading={codeSending} onPress={submit}>
           {t('onboarding.login.sendCode')}
         </Button>
       </View>

@@ -11,7 +11,7 @@ import {
 } from '@joutio/client/game'
 import { useFocusEffect, useLocalSearchParams } from 'expo-router'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { RefreshControl, View } from 'react-native'
+import { View } from 'react-native'
 import {
   Button,
   ChallengeListRow,
@@ -34,7 +34,6 @@ import {
   toast,
   tokens,
   useGuardedRefresh,
-  useTheme,
   WarningCircleIcon,
   type CollapsibleTabsRef,
 } from '@/design-system'
@@ -90,12 +89,15 @@ function ChallengeRow({
   last,
   now,
   actions: { accept, decline, cancel, remind },
+  decliningAll = false,
 }: {
   challenge: ChallengeItem
   kind: 'received' | 'sent'
   last: boolean
   now: number
   actions: ChallengeActions
+  /** « Tout refuser » en cours : la ligne attend sans tourner. */
+  decliningAll?: boolean
 }) {
   const t = useT()
   const openPlayer = useOpenPlayer()
@@ -121,11 +123,11 @@ function ChallengeRow({
       last={last}
       {...(kind === 'received'
         ? {
-            primary: { label: t('challenges.accept'), loading: pendingFor(accept), disabled: accept.isPending, onPress: acceptChallenge },
+            primary: { label: t('challenges.accept'), loading: pendingFor(accept), disabled: accept.isPending || decliningAll, onPress: acceptChallenge },
             secondary: {
               label: t('challenges.decline'),
-              disabled: decline.isPending,
-              loading: pendingFor(decline),
+              disabled: decline.isPending || decliningAll,
+              loading: !decliningAll && pendingFor(decline),
               onPress: () => decline.mutate({ path }, { onError: () => toast.error(t('challenges.declineError'), { description: t('challenges.retryText') }) }),
             },
           }
@@ -181,7 +183,6 @@ function SalonRow({ room, last, now }: { room: RoomItem; last: boolean; now: num
  */
 export function ChallengesScreen() {
   const t = useT()
-  const { colors } = useTheme()
   const screen = useChallengesScreen()
   const actions: ChallengeActions = { accept: useAcceptChallenge(), decline: useDeclineChallenge(), cancel: useCancelChallenge(), remind: useRemindChallenge() }
   const createRoom = useCreatePrivateRoom()
@@ -249,7 +250,7 @@ export function ChallengesScreen() {
     })
 
   const row = (challenge: ChallengeItem, kind: 'received' | 'sent', index: number, total: number) => (
-    <ChallengeRow key={challenge.challengeId} challenge={challenge} kind={kind} last={index === total - 1} now={now} actions={actions} />
+    <ChallengeRow key={challenge.challengeId} challenge={challenge} kind={kind} last={index === total - 1} now={now} actions={actions} decliningAll={decliningAll} />
   )
 
   const header = (
@@ -270,10 +271,7 @@ export function ChallengesScreen() {
       onClose={() => setPickerOpen(false)}
       title={t('challenges.createRoom')}
       busy={createRoom.isPending}
-      onPick={(topic) => {
-        setPickerOpen(false)
-        createRoom.mutate(topic.topicId)
-      }}
+      onPick={(topic) => createRoom.mutate(topic.topicId, { onSuccess: () => setPickerOpen(false) })}
     />
   )
 
@@ -281,9 +279,8 @@ export function ChallengesScreen() {
   if (loading || failed || empty)
     return (
       <Screen
-        inTabs
         header={header}
-        scrollProps={{ refreshControl: <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.muted} /> }}
+        onRefresh={reload}
         contentStyle={{ flexGrow: 1, paddingBottom: tokens.space[7] }}
         overlay={overlay}
       >
@@ -368,7 +365,7 @@ export function ChallengesScreen() {
           title={t('challenges.noRoom')}
           description={t('challenges.noRoomText')}
           action={
-            <Button style={{ alignSelf: 'center' }} onPress={() => setPickerOpen(true)}>
+            <Button style={{ alignSelf: 'center' }} loading={createRoom.isPending} onPress={() => setPickerOpen(true)}>
               {t('challenges.createRoom')}
             </Button>
           }
@@ -400,7 +397,7 @@ export function ChallengesScreen() {
   const content: Record<ChallengesTab, ReactNode> = { received: receivedPage, sent: sentPage, rooms: roomsPage }
 
   return (
-    <Screen inTabs scroll={false} header={header} overlay={overlay}>
+    <Screen scroll={false} header={header} overlay={overlay}>
       <TabsScrollView
         label={t('nav.challenges')}
         tabsRef={tabsRef}

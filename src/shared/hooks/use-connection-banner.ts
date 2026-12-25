@@ -1,7 +1,8 @@
+import { useConnectionStatus } from '@joutio/client/core'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AppState } from 'react-native'
 import { haptic } from '@/design-system'
-import { reconnectStomp, useConnectionStore } from '@/lib/ws'
+import { realtime } from '@/lib/realtime'
 import { refreshNetworkState, useOnline } from './use-online'
 
 /**
@@ -24,7 +25,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 export function useConnectionBanner() {
   const online = useOnline()
-  const realtimeDown = useConnectionStore((state) => state.status === 'reconnecting')
+  const realtimeDown = useConnectionStatus() === 'reconnecting'
   const problem = !online || realtimeDown
 
   const [alerting, setAlerting] = useState(false)
@@ -61,9 +62,8 @@ export function useConnectionBanner() {
     setPhase('retrying')
     const started = Date.now()
     const networkOk = await refreshNetworkState()
-    // La reconnexion STOMP rejoue les flux et rouvre les ressources vivantes, valeur incluse ; les lectures
-    // en pause hors connexion repartent seules avec le réseau.
-    if (networkOk) void reconnectStomp()
+    // La reconnexion relit les écrans ; les lectures en pause hors connexion repartent seules avec le réseau.
+    if (networkOk) realtime.restart()
     // On laisse au socket le temps de rouvrir, sans dépasser `RETRY_TIMEOUT_MS`.
     while (problemRef.current && Date.now() - started < RETRY_TIMEOUT_MS) await sleep(250)
     const elapsed = Date.now() - started

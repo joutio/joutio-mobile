@@ -92,13 +92,14 @@ export function AnswerCard({
   const revealed = state === 'correct' || state === 'wrong'
   const showDetails = details && revealed
   const background = {
-    rest: colors.raised,
+    rest: colors.answer,
     pending: colors.border,
     correct: colors.correct,
     wrong: colors.wrong,
-    unchosen: colors.raised,
-    disabled: colors.raised,
+    unchosen: colors.answer,
+    disabled: colors.answer,
   }[state]
+  const ring = state === 'rest' || state === 'unchosen' || state === 'disabled' ? colors.answerRing : 'transparent'
   const ink = state === 'correct' ? colors.onCorrect : state === 'wrong' ? colors.onWrong : state === 'unchosen' ? colors.muted : colors.text
   const verdict = state === 'correct' ? t('ds.correctSuffix') : state === 'wrong' ? t('ds.wrongSuffix') : ''
   const points = showDetails && gain !== undefined ? t('ds.plusPointsSuffix', { points: gain }) : ''
@@ -145,7 +146,7 @@ export function AnswerCard({
         style,
       ]}
     >
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, surface]} />
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderWidth: 1, borderColor: ring, borderRadius: radius.sm }, surface]} />
       {showDetails && <MarkIcon size={18} weight="fill" color={ink} />}
       <Animated.Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={[typeStyle('headline'), { flexShrink: 1, textAlign: 'center' }, labelColor]}>
         {label}

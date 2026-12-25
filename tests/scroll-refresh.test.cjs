@@ -3,9 +3,16 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const ts = require('typescript')
 
-function harness(callback) {
+// La lecture reste visible au moins 500 ms (`MIN_PENDING_MS`) : écourtées ici.
+const MIN_PENDING_MS = 5
+
+function harness(callback, options) {
   const states = [], haptics = []
   const mocks = {
+    'react-native': { Platform: { OS: 'ios' } },
+    '@joutio/client/core': { MIN_PENDING_MS },
+    './pull-threshold': { PULL_THRESHOLD: 72 },
+    './pull-haptics': { usePullHaptics: () => {} },
     react: { useRef: value => ({ current: value }), useState: value => [value, next => states.push(next)] },
     'react-native-reanimated': { useSharedValue: value => ({ value }), useEvent: fn => fn },
     '../haptics': { haptic: kind => haptics.push(kind) },
@@ -22,15 +29,15 @@ function harness(callback) {
   // Le hook partagé (verrou + haptic) est chargé réellement : c'est lui que le conteneur utilise.
   mocks['./guarded-refresh'] = load('../src/design-system/mobile/guarded-refresh.ts', id => mocks[id]).exports
   const module = load('../src/design-system/mobile/page-refresh.tsx', id => mocks[id])
-  return { refresh: module.exports.usePageRefresh(callback), states, haptics }
+  return { refresh: module.exports.usePageRefresh(callback, options), states, haptics }
 }
-const settled = () => new Promise(resolve => setImmediate(resolve))
+const settled = () => new Promise(resolve => setTimeout(resolve, MIN_PENDING_MS * 4))
 
-test('system indicator stays enabled and duplicate native events start one request', async () => {
+test('the library indicator stays hidden and duplicate native events start one request', async () => {
   let finish, calls = 0
   const request = new Promise(resolve => { finish = resolve })
   const h = harness(() => { calls++; return request })
-  assert.equal(h.refresh.tabProps.refreshIndicatorHidden, false)
+  assert.equal(h.refresh.tabProps.refreshIndicatorHidden, true, 'the Joutio indicator is the only one')
   h.refresh.tabProps.onRefresh()
   h.refresh.tabProps.onRefresh()
   await settled()
@@ -74,6 +81,12 @@ test('Android accepts the initial pointer, then rejects horizontal drags and scr
   assert.equal(canScrollUp(2, false, 0, 10), true, 'scrolled list returns to top before refresh')
 })
 
+test('iOS header drag also follows trackpad and wheel scrolls', () => {
+  const source = fs.readFileSync(require.resolve('../node_modules/react-native-collapsible-tabs-native/ios/NativeCollapsibleTabsContent.swift'), 'utf8')
+  assert.match(source, /pan\.allowedScrollTypesMask = \.all\n\s+bandsSlot\.addGestureRecognizer\(pan\)/)
+  assert.doesNotMatch(source, /UIRefreshControl\(\)|\.refreshControl\b/, 'a system control would inset the list and leave a gap')
+})
+
 test('header geometry comes from the native event alongside pull feedback, with and without refresh', () => {
   for (const callback of [undefined, () => Promise.resolve()]) {
     const { refresh } = harness(callback)
@@ -98,13 +111,14 @@ test('separator transfer follows the native docking interval, including short an
   assert.equal(progress(0, 0), 1, 'headerless tabs are already docked')
   assert.equal(progress(91), 0)
   assert.equal(progress(92), 0)
-  assert.equal(progress(96), 0.5)
+  assert.equal(progress(96), 0, 'no crossfade: the line stays under the bar until docking')
+  assert.equal(progress(99.7), 1, 'fractional native offsets still dock')
   assert.equal(progress(100), 1)
   assert.equal(progress(140), 1)
-  assert.equal(progress(2, 4), 0.5, 'small headers use their full collapse distance')
+  assert.equal(progress(2, 4), 0, 'small headers dock at their full collapse distance')
   assert.equal(progress(100, 100, false), 0, 'unpinned tabs never take the separator')
   assert.equal(progress(-20), 0, 'pulling does not dock the tabs')
-  assert.deepEqual([100, 96, 92, 80].map(value => progress(value)), [1, 0.5, 0, 0], 'expansion reverses the transfer')
+  assert.deepEqual([100, 96, 92, 80].map(value => progress(value)), [1, 0, 0, 0], 'expansion reverses the transfer')
 })
 
 test('scroll-edge separator is hidden at rest and during refresh, and follows positive scrolling', () => {

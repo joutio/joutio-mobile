@@ -101,8 +101,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         image: './assets/splash-icon.png',
         // Même taille que le logo de `LaunchScreen`, qui prend le relais en fondu.
         imageWidth: 96,
-        // Le lancement est toujours sombre (onboarding.md § 1), dans les deux thèmes.
-        backgroundColor: tokens.color.dark.bg,
+        // Le lancement suit l'apparence du système (onboarding.md § 1) : au démarrage, le réglage manuel n'est pas encore lu.
+        backgroundColor: tokens.color.light.bg,
         dark: { backgroundColor: tokens.color.dark.bg },
       },
     ],

@@ -173,7 +173,6 @@ export function SocialScreen() {
 
   return (
     <Screen
-      inTabs
       scroll={false}
       header={
         <MobileTopBar

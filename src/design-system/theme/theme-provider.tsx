@@ -1,4 +1,3 @@
-import { StatusBar } from 'expo-status-bar'
 import { createContext, useContext, useEffect, type ReactNode } from 'react'
 import { Appearance, useColorScheme } from 'react-native'
 import { tokens, type CategoryCode, type ThemeName } from '../tokens.generated'
@@ -34,10 +33,8 @@ const buildTheme = (scheme: ThemeName): Theme => ({
 const THEMES: Record<ThemeName, Theme> = { dark: buildTheme('dark'), light: buildTheme('light') }
 
 const ThemeContext = createContext<Theme | null>(null)
-/** Thème de l'app (réglage ou système), conservé sous un `ForceDark` pour qu'un sous-écran puisse le retrouver. */
-const AppThemeContext = createContext<Theme | null>(null)
 
-/** Thème de l'app : suit le système, sauf réglage manuel. */
+/** Thème de l'app : suit le système, sauf réglage manuel. Tous les écrans le suivent : aucun sous-arbre ne le force. */
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const system = useColorScheme()
   const preference = useThemeStore((state) => state.preference)
@@ -48,43 +45,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     Appearance.setColorScheme(preference === 'system' ? 'unspecified' : preference)
   }, [preference])
   return (
-    <AppThemeContext.Provider value={THEMES[scheme]}>
-      <ThemeContext.Provider value={THEMES[scheme]}>{children}</ThemeContext.Provider>
-    </AppThemeContext.Provider>
-  )
-}
-
-/**
- * Force un thème pour un sous-arbre : `data-jo-theme` du lab. Les écrans toujours sombres (duel, intros,
- * déblocages, reconnexion), les boutons sur image, le curseur du Switch.
- */
-export function ThemeScope({ scheme, children }: { scheme: ThemeName; children: ReactNode }) {
-  return <ThemeContext.Provider value={THEMES[scheme]}>{children}</ThemeContext.Provider>
-}
-
-/**
- * Écran toujours sombre. Le chrome natif suit le sous-arbre : la barre d'état passe en icônes claires même quand le
- * thème système est clair (les écrans immersifs du lab portent `data-jo-theme="dark"` + `DarkChrome`).
- */
-export const ForceDark = ({ children }: { children: ReactNode }) => (
-  <ThemeScope scheme="dark">
-    <StatusBar style="light" />
-    {children}
-  </ThemeScope>
-)
-
-/**
- * Rend le thème de l'app à un sous-arbre, même sous un `ForceDark` : le résultat d'un duel s'affiche dans l'arène
- * (toujours sombre) mais suit le thème clair ou sombre du joueur (décision du 2026-11-13).
- */
-export function AppTheme({ children }: { children: ReactNode }) {
-  const app = useContext(AppThemeContext)
-  if (!app) throw new Error('<AppTheme> hors de <ThemeProvider>.')
-  return (
-    <ThemeContext.Provider value={app}>
-      <StatusBar style={app.scheme === 'dark' ? 'light' : 'dark'} />
-      {children}
-    </ThemeContext.Provider>
+    <ThemeContext.Provider value={THEMES[scheme]}>{children}</ThemeContext.Provider>
   )
 }
 

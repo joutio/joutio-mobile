@@ -1,16 +1,15 @@
 import { contentOfPages } from '@joutio/client/core'
 import type { TopicItem } from '@joutio/client/topics'
-import { useCreateTopic, type CreationQuotaItem, type useWorkshopScreen, type WorkshopTopicItem } from '@joutio/client/workshop'
-import { useState } from 'react'
+import { type CreationQuotaItem, type useWorkshopScreen, type WorkshopTopicItem } from '@joutio/client/workshop'
 import { View } from 'react-native'
 import {
   Button,
   DragToLoadMore,
   EmptyState,
   FeedFooter,
+  FLOATING_CLEARANCE,
   ListGroup,
   PencilSimpleIcon,
-  PlusIcon,
   SectionHeader,
   Skeleton,
   TabLoadMoreScrollView,
@@ -20,9 +19,7 @@ import {
 } from '@/design-system'
 import { router } from '@/shared/navigation/router'
 import { feedFooterProps, pagedQuery } from '@/shared/utils/paging'
-import { useWorkshopCommand } from '../hooks/use-authoring'
 import { FrozenNotice } from './frozen-notice'
-import { CreateTopicSheet } from './topic-sheets'
 import { t, useT } from '@/lib/i18n'
 
 const topicSub = (item: WorkshopTopicItem, quota: CreationQuotaItem) =>
@@ -40,16 +37,13 @@ export function openMyTopic(topic: Pick<TopicItem, 'topicId' | 'name' | 'categor
 
 /**
  * Mes sujets (`creation.md` § 1), onglet **Création** de l'Accueil (2026-11-13, remplace l'entrée par Réglages) :
- * « Créer un sujet », puis brouillons et publiés, en pages. Les sujets qui attendent une action remontent dans « À
+ * brouillons et publiés, en pages. Les sujets qui attendent une action remontent dans « À
  * traiter » (`todo` de l'écran), avec une pastille ; comme les autres, ils s'ouvrent sur Mon sujet
  * (`(app)/workshop/[id]`, hors onglets : le retour ramène à l'Accueil). Les plafonds sont jugés par theme : un refus
  * ouvre la feuille Premium.
  */
 export function MyTopicsList({ workshop, gutter }: { workshop: ReturnType<typeof useWorkshopScreen>; gutter: number }) {
   const t = useT()
-  const createTopic = useCreateTopic()
-  const create = useWorkshopCommand({ error: 'workshop.createError' })
-  const [createOpen, setCreateOpen] = useState(false)
   const first = workshop.data?.pages[0]
   const topics = contentOfPages(workshop.data?.pages, (page) => page.topics)
 
@@ -81,11 +75,6 @@ export function MyTopicsList({ workshop, gutter }: { workshop: ReturnType<typeof
           icon={PencilSimpleIcon}
           title={t('workshop.emptyTitle')}
           description={t('workshop.emptyText', { min: quota.minimumPlayableQuestions })}
-          action={
-            <Button full onPress={() => setCreateOpen(true)}>
-              {t('workshop.create')}
-            </Button>
-          }
         />
       )
     const waiting = new Set(first.todo.map((item) => item.topic.topicId))
@@ -110,9 +99,6 @@ export function MyTopicsList({ workshop, gutter }: { workshop: ReturnType<typeof
     )
     return (
       <View style={{ gap: tokens.space[6] }}>
-        <Button icon={PlusIcon} full onPress={() => setCreateOpen(true)}>
-          {t('workshop.create')}
-        </Button>
         {quota.frozen && <FrozenNotice quota={quota} />}
         {first.todo.length > 0 && (
           <View style={{ gap: tokens.space[3] }}>
@@ -137,22 +123,9 @@ export function MyTopicsList({ workshop, gutter }: { workshop: ReturnType<typeof
       loading={workshop.isFetchingNextPage}
       onLoadMore={() => workshop.fetchNextPage()}
     >
-      <TabLoadMoreScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: tokens.space[5], paddingBottom: tokens.space[7] }}>
+      <TabLoadMoreScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: tokens.space[5], paddingBottom: FLOATING_CLEARANCE }}>
         <View style={{ paddingHorizontal: gutter }}>{content()}</View>
       </TabLoadMoreScrollView>
-      <CreateTopicSheet
-        open={createOpen}
-        busy={create.pending}
-        onClose={() => setCreateOpen(false)}
-        onCreate={({ name, category }) =>
-          create.run(() =>
-            createTopic.mutateAsync({ body: { names: { fr: name }, description: null, category, bannerUrl: null } }).then(({ topicId }) => {
-              setCreateOpen(false)
-              openMyTopic({ topicId, name, category, bannerUrl: null })
-            }),
-          )
-        }
-      />
     </DragToLoadMore>
   )
 }

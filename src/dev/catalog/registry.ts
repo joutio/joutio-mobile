@@ -12,11 +12,11 @@ import {
   PlayerRowDemo,
   RadioGroupDemo,
   SearchFieldDemo,
-  JoutioTabsDemo,
+  SegmentedTabsDemo,
   SegmentedDemo,
   SwitchDemo,
 } from './row3'
-import { BannerDemo, DialogDemo, NoticeDemo, MenuDemo, MobileSheetDemo, MobileSheetInputDemo, SheetHeaderDemo, ToastDemo } from './row4'
+import { BannerDemo, DialogDemo, NoticeDemo, MenuDemo, MobileSheetDemo, MobileSheetInputDemo, ToastDemo } from './row4'
 import { CodeInputDemo, LogoDemo, PageDotsDemo, SocialButtonDemo, SplashLogoDemo, TopicCardDemo, TopicRowDemo, TopicTileDemo } from './entry'
 import { BadgeFamilyRowDemo, RankLadderDemo, RewardCardDemo, StreakCalendarDemo, StreakDemo, TopicsDonutDemo } from './profile'
 import { ChallengeListRowDemo, NotificationRowDemo } from './inbox'
@@ -54,14 +54,13 @@ export const CATALOG: CatalogEntry[] = [
   { id: 'match-row', title: 'MatchRow', row: 3, spec: 'components/listes.md', Demo: MatchRowDemo },
   { id: 'radio-group', title: 'RadioGroup', row: 3, spec: 'components/formulaires.md', Demo: RadioGroupDemo },
   { id: 'switch', title: 'Switch', row: 3, spec: 'components/formulaires.md', Demo: SwitchDemo },
-  { id: 'joutio-tabs', title: 'JoutioTabs', row: 3, spec: 'components/navigation.md', Demo: JoutioTabsDemo },
+  { id: 'segmented-tabs', title: 'Segmented (onglets)', row: 3, spec: 'components/navigation.md', Demo: SegmentedTabsDemo },
   { id: 'segmented', title: 'Segmented', row: 3, spec: 'components/formulaires.md', Demo: SegmentedDemo },
   { id: 'field', title: 'Field', row: 3, spec: 'components/formulaires.md', Demo: FieldDemo },
   { id: 'search-field', title: 'SearchField', row: 3, spec: 'components/formulaires.md', Demo: SearchFieldDemo },
   { id: 'chip', title: 'Chip', row: 3, spec: 'components/primitives.md', Demo: ChipDemo },
   { id: 'mobile-sheet', title: 'MobileSheet', row: 4, spec: 'components/navigation.md', Demo: MobileSheetDemo },
   { id: 'mobile-sheet-input', title: 'MobileSheet avec saisie', row: 4, spec: 'components/navigation.md', Demo: MobileSheetInputDemo },
-  { id: 'sheet-header', title: 'SheetHeader', row: 4, spec: 'components/navigation.md', Demo: SheetHeaderDemo },
   { id: 'dialog', title: 'Dialog', row: 4, spec: 'components/feedback.md', Demo: DialogDemo },
   { id: 'menu', title: 'Menu', row: 4, spec: 'components/feedback.md', Demo: MenuDemo },
   { id: 'toast', title: 'Toast', row: 4, spec: 'components/toast.md', Demo: ToastDemo },

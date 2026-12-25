@@ -50,7 +50,6 @@ export function SettingsFrame({
   const back = backLabel ?? (root ? (origin === 'home' ? t('nav.home') : t('nav.profile')) : t('profile.settings'))
   return (
     <Screen
-      inTabs
       header={<MobileTopBar variant="inline" back={back} onBack={() => router.back()} title={title} />}
       overlay={overlay}
       loadMore={loadMore}

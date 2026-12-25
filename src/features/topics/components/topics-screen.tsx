@@ -3,9 +3,10 @@ import { SettingsButton } from '@/features/settings/components/settings-button'
 import { useScrollToTop } from 'expo-router'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { FlashList, type FlashListRef } from '@shopify/flash-list'
-import { RefreshControl, ScrollView, useWindowDimensions, View } from 'react-native'
+import { ScrollView, useWindowDimensions, View } from 'react-native'
 import { useSharedValue } from 'react-native-reanimated'
 import {
+  PullToRefresh,
   ArrowsDownUpIcon,
   Button,
   Chip,
@@ -16,7 +17,6 @@ import {
   HeartIcon,
   PencilSimpleIcon,
   FeedFooter,
-  useGuardedRefresh,
   ListGroup,
   ListRow,
   LoadMoreScrollView,
@@ -35,8 +35,6 @@ import {
   tokens,
   useTheme,
   WarningCircleIcon,
-  tabBarScrollInsets,
-  useTabBarInset,
 } from '@/design-system'
 import { openTopic } from '@/features/topic'
 import { useTopicsScreen, type TopicCategory, type TopicItem, type TopicScope, type TopicSort } from '@joutio/client/topics'
@@ -99,8 +97,6 @@ function Loading({ animated = true, columns, tile }: { animated?: boolean; colum
  */
 export function TopicsScreen() {
   const t = useT()
-  // Fin de liste au-dessus de la tab bar native iOS (`useTabBarInset`).
-  const tabInset = useTabBarInset()
   const { colors } = useTheme()
   const { width } = useWindowDimensions()
   // Autant de colonnes que la largeur en permet (pliable ouvert compris) ; la place restante va aux colonnes.
@@ -154,8 +150,6 @@ export function TopicsScreen() {
     setSort(DEFAULT_SORT)
     setScope('ALL')
   }
-  // Tiré vers le bas en haut de la grille : l'écran (catalogue et univers) se relit.
-  const { refreshing, refresh } = useGuardedRefresh(() => topics.refetch())
 
   const remaining = first ? count - items.length : 0
   const remainingLabel = remaining > 0 ? `${remaining} ${remaining > 1 ? 'autres sujets' : 'autre sujet'}` : undefined
@@ -226,7 +220,6 @@ export function TopicsScreen() {
   return (
     <Screen
       scrollOffset={offset}
-      inTabs
       scroll={false}
       header={
         <SearchHeader
@@ -312,69 +305,65 @@ export function TopicsScreen() {
     >
       <View style={{ flex: 1 }}>
         {/* Suite : traction en bas de la grille (`DragToLoadMore`), loader sous la liste. */}
-        <DragToLoadMore
-          enabled={Boolean(topics.hasNextPage) && !topics.isFetchNextPageError}
-          loading={topics.isFetchingNextPage}
-          onLoadMore={() => topics.fetchNextPage()}
-        >
-          <FlashList
-            key={columns}
-            ref={list}
-            renderScrollComponent={LoadMoreScrollView}
-            // Activé par défaut en v2 : à un nouveau tri, il garderait en vue le sujet affiché avant, au lieu du haut.
-            maintainVisibleContentPosition={{ disabled: true }}
-            refreshControl={
-              <RefreshControl
-                refreshing={refreshing}
-                onRefresh={refresh}
-                tintColor={colors.muted}
-                colors={[colors.accent]}
-                progressBackgroundColor={colors.surface}
+        <PullToRefresh onRefresh={() => topics.refetch()}>
+          {(pull) => (
+            <DragToLoadMore
+              enabled={Boolean(topics.hasNextPage) && !topics.isFetchNextPageError}
+              loading={topics.isFetchingNextPage}
+              onLoadMore={() => topics.fetchNextPage()}
+            >
+              <FlashList
+                key={columns}
+                ref={list}
+                renderScrollComponent={LoadMoreScrollView}
+                // Activé par défaut en v2 : à un nouveau tri, il garderait en vue le sujet affiché avant, au lieu du haut.
+                maintainVisibleContentPosition={{ disabled: true }}
+                {...pull}
+                style={{ flex: 1, backgroundColor: colors.bg }}
+                data={items}
+                keyExtractor={(topic) => topic.topicId}
+                numColumns={columns}
+                contentContainerStyle={{ paddingTop: tokens.space[3], paddingBottom: tokens.space[7] }}
+                showsVerticalScrollIndicator={false}
+                keyboardDismissMode="on-drag"
+                keyboardShouldPersistTaps="handled"
+                onScroll={(event) => {
+                  pull.onScroll?.(event)
+                  offset.value = event.nativeEvent.contentOffset.y
+                }}
+                ListHeaderComponent={listHeader}
+                ListEmptyComponent={emptyState}
+                renderItem={({ item, index }) => {
+                  // Cellules de largeur égale (`width / columns`) : le décalage place chaque tuile sur la grille gouttière + écarts.
+                  const left = GUTTER + (index % columns) * (tile + GAP_X - cell)
+                  return (
+                    <View style={{ paddingLeft: left, paddingBottom: GAP_Y }}>
+                      <TopicTile
+                        style={{ width: tile }}
+                        official={item.official}
+                        title={item.name}
+                        category={item.category}
+                        pictogram={item.pictogramUrl ?? undefined}
+                        image={item.bannerUrl ?? undefined}
+                        onPress={() => openTopic('topics', item)}
+                      />
+                    </View>
+                  )
+                }}
+                ListFooterComponent={
+                  items.length > 0 ? (
+                    <FeedFooter
+                      style={{ marginHorizontal: GUTTER }}
+                      {...feedFooterProps(pagedQuery(topics))}
+                      endLabel={t('topics.end')}
+                      remainingLabel={remainingLabel}
+                    />
+                  ) : undefined
+                }
               />
-            }
-            style={{ flex: 1, backgroundColor: colors.bg }}
-            data={items}
-            keyExtractor={(topic) => topic.topicId}
-            numColumns={columns}
-            {...tabBarScrollInsets(tabInset)}
-            contentContainerStyle={{ paddingTop: tokens.space[3], paddingBottom: tokens.space[7] }}
-            showsVerticalScrollIndicator={false}
-            keyboardDismissMode="on-drag"
-            keyboardShouldPersistTaps="handled"
-            onScroll={(event) => {
-              offset.value = event.nativeEvent.contentOffset.y
-            }}
-            ListHeaderComponent={listHeader}
-            ListEmptyComponent={emptyState}
-            renderItem={({ item, index }) => {
-              // Cellules de largeur égale (`width / columns`) : le décalage place chaque tuile sur la grille gouttière + écarts.
-              const left = GUTTER + (index % columns) * (tile + GAP_X - cell)
-              return (
-                <View style={{ paddingLeft: left, paddingBottom: GAP_Y }}>
-                  <TopicTile
-                    style={{ width: tile }}
-                    official={item.official}
-                    title={item.name}
-                    category={item.category}
-                    pictogram={item.pictogramUrl ?? undefined}
-                    image={item.bannerUrl ?? undefined}
-                    onPress={() => openTopic('topics', item)}
-                  />
-                </View>
-              )
-            }}
-            ListFooterComponent={
-              items.length > 0 ? (
-                <FeedFooter
-                  style={{ marginHorizontal: GUTTER }}
-                  {...feedFooterProps(pagedQuery(topics))}
-                  endLabel={t('topics.end')}
-                  remainingLabel={remainingLabel}
-                />
-              ) : undefined
-            }
-          />
-        </DragToLoadMore>
+            </DragToLoadMore>
+          )}
+        </PullToRefresh>
         <ScrollToTopPill scroll={offset} onPress={() => list.current?.scrollToOffset({ offset: 0, animated: true })} />
       </View>
     </Screen>

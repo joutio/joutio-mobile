@@ -60,7 +60,7 @@ function BlockedRow({ player, last }: { player: PlayerCard; last: boolean }) {
       premium={player.premium}
       src={playerAvatar(player)}
       onPress={openPlayer(player.playerId)}
-      cta={{ label: t('player.unblock'), onPress: () => unblock.mutate(false) }}
+      cta={{ label: t('player.unblock'), onPress: () => void unblock.mutate(false), loading: unblock.isPending }}
       last={last}
     />
   )

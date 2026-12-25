@@ -8,7 +8,8 @@ import { PlayerName } from '../primitives/player-name'
 import { Button } from '../primitives/button'
 import { Text } from '../primitives/text'
 import { useTheme } from '../theme/theme-provider'
-import { tokens, type TierCode } from '../tokens.generated'
+import { tokens, type CategoryCode, type TierCode } from '../tokens.generated'
+import { TopicChip } from '../primitives/topic-chip'
 import { useT } from '@/lib/i18n'
 
 export interface RematchPromptProps {
@@ -17,6 +18,7 @@ export interface RematchPromptProps {
   tier?: TierCode
   src?: string
   topic: string
+  category: CategoryCode
   /** Secondes restantes, calculées par l'appelant. */
   seconds: number
   /** Délai de la proposition. */
@@ -42,6 +44,7 @@ export function RematchPrompt({
   tier,
   src,
   topic,
+  category,
   seconds,
   total = 10,
   lowAt = 3,
@@ -112,9 +115,12 @@ export function RematchPrompt({
           {t('ds.wantsRematch')}
         </Text>
       </View>
-      <Text variant="callout" color="muted" align="center">
-        {t('ds.sameTopic')} {topic}
-      </Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: tokens.space[3] }}>
+        <Text variant="callout" color="muted">
+          {t('ds.sameTopic')}
+        </Text>
+        <TopicChip topic={topic} category={category} />
+      </View>
       <View style={{ alignSelf: 'stretch', flexDirection: 'row', gap: tokens.space[3], marginTop: tokens.space[2] }}>
         <View style={{ flex: 1 }}>
           <Button variant="tinted" tone="destructive" full loading={declining} disabled={accepting} onPress={onDecline}>

@@ -16,13 +16,11 @@ import {
   showDialog,
   type DialogOptions,
   MobileSheet,
-  SheetHeader,
   Toast,
   TrashIcon,
   WarningIcon,
   toast,
   tokens,
-  useTheme,
   type ViewRef,
 } from '@/design-system'
 import { Specimen } from './kit'
@@ -69,37 +67,21 @@ export function MobileSheetDemo() {
         <Button full onPress={() => setStacked(true)}>
           Étape suivante
         </Button>
-        <MobileSheet open={stacked} onClose={() => setStacked(false)} title="Étape 2" onBack={() => setStacked(false)}>
+        <MobileSheet
+          open={stacked}
+          onClose={() => setStacked(false)}
+          title="Étape 2"
+          subtitle="3 choisies"
+          onBack={() => setStacked(false)}
+          action={
+            <Button variant="plain" size="S">
+              Réinitialiser
+            </Button>
+          }
+        >
           <ListRow label="Fermer ramène à l'étape 1" control="none" last />
         </MobileSheet>
       </MobileSheet>
-    </>
-  )
-}
-
-export function SheetHeaderDemo() {
-  const { colors, radius } = useTheme()
-  return (
-    <>
-      <Specimen label="Fermer par défaut">
-        <View style={{ backgroundColor: colors.surface, borderRadius: radius.xl }}>
-          <SheetHeader title="Filtres" onClose={() => undefined} />
-        </View>
-      </Specimen>
-      <Specimen label="Retour, sous-titre, action">
-        <View style={{ backgroundColor: colors.surface, borderRadius: radius.xl }}>
-          <SheetHeader
-            title="Catégories"
-            subtitle="3 choisies"
-            onBack={() => undefined}
-            action={
-              <Button variant="plain" size="S">
-                Réinitialiser
-              </Button>
-            }
-          />
-        </View>
-      </Specimen>
     </>
   )
 }
@@ -125,8 +107,7 @@ const DIALOGS = {
       { label: 'Rester', variant: 'plain' },
     ],
   },
-  sheet: {
-    sheet: true,
+  neutral: {
     icon: SignOutIcon,
     title: 'Se déconnecter ?',
     message: 'Tu pourras te reconnecter avec ton e-mail.',
@@ -137,7 +118,7 @@ const DIALOGS = {
   },
 } satisfies Record<string, DialogOptions>
 
-/** `?open=danger|accent|sheet` (dev) ouvre un dialog après le montage, pour le vérifier sans toucher l'écran. */
+/** `?open=danger|accent|neutral` (dev) ouvre un dialog après le montage, pour le vérifier sans toucher l'écran. */
 export function DialogDemo() {
   const { open } = useLocalSearchParams<{ open?: keyof typeof DIALOGS }>()
   useEffect(() => {
@@ -153,8 +134,8 @@ export function DialogDemo() {
       <Button full variant="tinted" onPress={() => showDialog(DIALOGS.accent)}>
         Quitter le salon (accent)
       </Button>
-      <Button full variant="gray" tone="neutral" onPress={() => showDialog(DIALOGS.sheet)}>
-        Se déconnecter (feuille)
+      <Button full variant="gray" tone="neutral" onPress={() => showDialog(DIALOGS.neutral)}>
+        Se déconnecter (neutre)
       </Button>
     </>
   )
@@ -249,7 +230,12 @@ export function NoticeDemo() {
   return (
     <>
       <Notice title="Hors connexion" message="Les données affichées peuvent dater." action={{ label: 'Réessayer' }} />
-      <Notice tone="warning" title="Un sujet porte déjà ce nom. Un titre plus original sera plus facile à retrouver." message="Rois de France" action={{ label: 'Voir ce sujet' }} />
+      <Notice
+        tone="warning"
+        title="Un sujet porte déjà ce nom. Un titre plus original sera plus facile à retrouver."
+        message="Rois de France"
+        action={{ label: 'Voir ce sujet' }}
+      />
       <Notice tone="info" title="Sujet complet" message="Retire une question pour en ajouter une autre." />
       <Notice tone="live" title="Sofia R. t'attend" message="Manche 3 sur 7" />
       <Notice tone="training" title="Entraînement" message="Sans Elo ni points d'expérience." />

@@ -20,6 +20,10 @@ export interface AnswerEditorRowProps extends Pick<TextInputProps, 'returnKeyTyp
   maxLength?: number
   /** Indication du champ vide, `Réponse N` par défaut : par exemple la réponse française à traduire. */
   placeholder?: string
+  /** Nom accessible du champ et indication par défaut, `Réponse N` sinon (par exemple avec la langue). */
+  label?: string
+  /** Nom accessible de « Juste ». */
+  correctLabel?: string
   last?: boolean
   style?: StyleProp<ViewStyle>
 }
@@ -33,6 +37,8 @@ export function AnswerEditorRow({
   index,
   maxLength = 60,
   placeholder,
+  label,
+  correctLabel,
   last = false,
   style,
   returnKeyType,
@@ -61,8 +67,8 @@ export function AnswerEditorRow({
       <TextInput
         value={value}
         maxLength={maxLength}
-        accessibilityLabel={t('ds.answerN', { index })}
-        placeholder={placeholder ?? t('ds.answerN', { index })}
+        accessibilityLabel={label ?? t('ds.answerN', { index })}
+        placeholder={placeholder ?? label ?? t('ds.answerN', { index })}
         placeholderTextColor={colors.muted}
         selectionColor={colors.accent}
         cursorColor={colors.accent}
@@ -80,7 +86,7 @@ export function AnswerEditorRow({
       <PressableScale
         accessibilityRole="radio"
         accessibilityState={{ checked: correct }}
-        accessibilityLabel={t('ds.answerCorrect', { index })}
+        accessibilityLabel={correctLabel ?? t('ds.answerCorrect', { index })}
         onPress={onMarkCorrect}
         style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: tokens.space[2] }}
       >

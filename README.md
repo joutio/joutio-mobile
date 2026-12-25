@@ -148,9 +148,9 @@ du workspace, créer `.env.local` (jamais commité) :
 ```bash
 # Simulateur iOS
 EXPO_PUBLIC_API_URL=http://localhost:8092
-EXPO_PUBLIC_OIDC_AUTHORITY=http://localhost:8085
-# Émulateur Android : http://10.0.2.2:8092 et http://10.0.2.2:8085
-# Téléphone physique : http://<IP de la machine>:8092 et :8085
+EXPO_PUBLIC_OIDC_AUTHORITY=http://localhost:8092
+# Émulateur Android : http://10.0.2.2:8092
+# Téléphone physique : http://<IP de la machine>:8092
 ```
 
 Les `EXPO_PUBLIC_*` sont figées dans le bundle : relancer `npx expo start -c` après chaque changement. Les autres

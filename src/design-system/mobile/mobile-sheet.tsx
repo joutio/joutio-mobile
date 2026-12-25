@@ -1,15 +1,27 @@
 import { TrueSheet, type SheetDetent } from '@lodev09/react-native-true-sheet'
-import { Fragment, useEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react'
 import { Dimensions, Platform, useWindowDimensions, View, type ScrollViewInstance } from 'react-native'
 import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useModalFocus, type ViewRef } from '../a11y'
+import { CaretLeftIcon, XIcon } from '../icons'
+import { IconButton } from '../primitives/icon-button'
+import { Text } from '../primitives/text'
 import { useTheme } from '../theme/theme-provider'
 import { tokens } from '../tokens.generated'
 import { DragToLoadMore, LoadMoreScrollView } from './drag-to-load-more'
+import { KeptWhileClosed } from './kept-while-closed'
 import type { LoadMoreOptions } from './screen'
 import { ScrollToTopPill } from './scroll-to-top-pill'
-import { SheetHeader } from './sheet-header'
+import { useT } from '@/lib/i18n'
+
+/** Poignée du lab (36 × 5, à 8 pt du bord), aussi donnée à la poignée native de TrueSheet. */
+export const SHEET_GRABBER = { width: 36, height: 5, topMargin: tokens.space[3], adaptive: false }
+/**
+ * iOS 26 et suivants : le système détache la feuille du bas et des côtés de l'écran ; la safe area basse n'est pas sous
+ * elle.
+ */
+export const FLOATING_SHEET = Platform.OS === 'ios' && Number.parseInt(String(Platform.Version), 10) >= 26
 
 /** Hauteur maximale d'une feuille ajustée à son contenu, et hauteur fixe d'une grande feuille. */
 const MAX_HEIGHT = 0.8
@@ -27,7 +39,9 @@ export interface MobileSheetProps {
   onClose: () => void
   title: string
   subtitle?: string
+  /** Retour, pour une feuille à plusieurs étapes. */
   onBack?: () => void
+  /** Remplace le bouton Fermer. */
   action?: ReactNode
   /** Hauteur fixe de 92 % : le contenu remplit l'espace (listes, recherche). */
   tall?: boolean
@@ -52,9 +66,6 @@ export interface MobileSheetProps {
   children?: ReactNode
 }
 
-/** Feuille flottante (iOS 26) : détachée du bas de l'écran, sans safe area basse à réserver. */
-const FLOATING = Platform.OS === 'ios'
-
 /** `rgba(r,g,b,a)` → couleur opaque et opacité, pour le voile natif. */
 const splitScrim = (scrim: string) => {
   const [r = 0, g = 0, b = 0, a = 1] = scrim.match(/[\d.]+/g)?.map(Number) ?? []
@@ -62,8 +73,10 @@ const splitScrim = (scrim: string) => {
 }
 
 /**
- * Feuille modale par le bas, native (TrueSheet). Ajustée au contenu jusqu'à 80 %, ou `tall` à 92 %.
- * Contenu démonté une fois fermée. Une étape suivante s'empile dans une nouvelle feuille (`foundations.md` § 11).
+ * Feuille modale par le bas (`MobileSheet` du lab). Le moteur est TrueSheet (feuille du système : gestes, clavier,
+ * empilement) ; Joutio l'habille : surface, rayon, voile, poignée, en-tête, pied. Ajustée au contenu jusqu'à 80 %,
+ * ou `tall` à 92 %. Contenu démonté une fois fermée. Une étape suivante s'empile dans une nouvelle feuille
+ * (`foundations.md` § 11).
  */
 export function MobileSheet({
   open,
@@ -81,6 +94,7 @@ export function MobileSheet({
   onDismissed,
   children,
 }: MobileSheetProps) {
+  const t = useT()
   const { colors, radius } = useTheme()
   const { height: windowHeight } = useWindowDimensions()
   const insets = useSafeAreaInsets()
@@ -119,7 +133,7 @@ export function MobileSheet({
     stickyHeaderIndices: stickyHeader ? [0] : undefined,
     contentContainerStyle: {
       paddingHorizontal: tokens.space[5],
-      paddingBottom: footer ? tokens.space[3] : tokens.space[5] + (FLOATING ? 0 : insets.bottom),
+      paddingBottom: footer ? tokens.space[3] : tokens.space[5] + (FLOATING_SHEET ? 0 : insets.bottom),
     },
   }
   // Tableau et non fragment : `stickyHeaderIndices` compte les enfants directs du défilement.
@@ -127,17 +141,45 @@ export function MobileSheet({
     stickyHeader ? (
       // `sticky top-0 bg-jo-surface pb-1` du lab ; l'espace sous la zone reprend le `gap-3` du contenu.
       <View key="sticky" style={{ backgroundColor: colors.surface, paddingBottom: tokens.space[4] }}>
-        {stickyHeader}
+        <KeptWhileClosed open={open}>{stickyHeader}</KeptWhileClosed>
       </View>
     ) : null,
-    <Fragment key="content">{children}</Fragment>,
+    <KeptWhileClosed key="content" open={open}>
+      {children}
+    </KeptWhileClosed>,
   ]
 
-  const sheetHeader = <SheetHeader title={title} subtitle={subtitle} onBack={onBack} action={action} onClose={onClose} titleRef={titleRef} handle={false} />
+  // Poignée 36 × 5, puis trois colonnes : retour, titre, action ou Fermer (`IconButton` gris, comme le lab et le web).
+  const sheetHeader = (
+    <View
+      style={{ alignSelf: 'stretch', gap: tokens.space[2], paddingHorizontal: tokens.space[3], paddingTop: tokens.space[3], paddingBottom: tokens.space[2] }}
+    >
+      {/* TrueSheet pose sa poignée à cette place (`SHEET_GRABBER`). */}
+      <View style={{ height: SHEET_GRABBER.height }} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.space[3] }}>
+        <View style={{ flex: 1, minWidth: 44, alignItems: 'flex-start' }}>
+          {onBack && <IconButton icon={CaretLeftIcon} label={t('topic.back')} variant="gray" onPress={onBack} />}
+        </View>
+        <View ref={titleRef} accessible accessibilityRole="header" style={{ minWidth: 0, flexShrink: 1, alignItems: 'center' }}>
+          <Text variant="headline" numberOfLines={1}>
+            {title}
+          </Text>
+          {subtitle && (
+            <Text variant="caption" color="muted">
+              {subtitle}
+            </Text>
+          )}
+        </View>
+        <View style={{ flex: 1, minWidth: 44, alignItems: 'flex-end' }}>
+          {action ?? <IconButton icon={XIcon} label={t('play.close')} variant="gray" onPress={onClose} />}
+        </View>
+      </View>
+    </View>
+  )
   const hasFooter = Boolean(footer)
   const footerOptions = useMemo(() => (hasFooter ? ABSOLUTE_FOOTER : undefined), [hasFooter])
   const footerStyle = useMemo(() => (hasFooter ? { backgroundColor: colors.surface } : undefined), [hasFooter, colors.surface])
-  const grabberOptions = useMemo(() => ({ color: colors.border }), [colors.border])
+  const grabberOptions = useMemo(() => ({ ...SHEET_GRABBER, color: colors.border }), [colors.border])
   const accessibilityOptions = useMemo(() => ({ paneTitle: title }), [title])
 
   return (
@@ -158,7 +200,7 @@ export function MobileSheet({
       // Contenu plus haut que la feuille (grand texte, petit écran) : la vue de contenu et le défilement rétrécissent à
       // la hauteur plafonnée, sinon ils gardent leur hauteur naturelle, ne défilent pas et poussent le pied hors écran.
       style={{ flexShrink: 1, minHeight: 0 }}
-      header={sheetHeader}
+      header={<KeptWhileClosed open={open}>{sheetHeader}</KeptWhileClosed>}
       // Actions dans leur propre zone, collée au bas de la feuille, comme l'en-tête en haut. Pied `absolute` (2026-11-06) :
       // un pied `relative` reste derrière le clavier, le bouton d'enregistrement disparaissait pendant la saisie ; en
       // `absolute`, il remonte au-dessus du clavier, et le défilement réserve sa hauteur (`contentInsetAdjustment`
@@ -173,7 +215,7 @@ export function MobileSheet({
       dismissThreshold="short"
       // iOS 26 : la feuille flotte au-dessus du bas de l'écran (coins arrondis, marges), la zone de l'indicateur
       // d'accueil n'est pas sous elle. Android : la feuille touche le bord, sa safe area reste sous le contenu.
-      insetAdjustment={FLOATING ? 'never' : 'automatic'}
+      insetAdjustment={FLOATING_SHEET ? 'never' : 'automatic'}
       footer={
         footer ? (
           <View
@@ -185,7 +227,7 @@ export function MobileSheet({
               backgroundColor: colors.surface,
             }}
           >
-            {footer}
+            <KeptWhileClosed open={open}>{footer}</KeptWhileClosed>
           </View>
         ) : undefined
       }

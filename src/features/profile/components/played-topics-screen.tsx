@@ -95,7 +95,6 @@ export function PlayedTopicsScreen() {
 
   return (
     <Screen
-      inTabs
       header={<MobileTopBar variant="inline" back={t('nav.profile')} onBack={() => router.back()} title={t('profile.playedTopics')} />}
       loadMore={loadMoreOptions(source)}
       onRefresh={() => topics.refetch()}

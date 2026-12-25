@@ -31,7 +31,7 @@ export function StreakUnlock({ days, nextRule }: StreakUnlockProps) {
       crumbFrom={t('profile.streak')}
       hero={
         <View style={{ width: 160, height: 160, borderRadius: radius.full, backgroundColor: colors.warm, alignItems: 'center', justifyContent: 'center' }}>
-          <FireIcon size={104} weight="fill" color={colors.accent} />
+          <FireIcon size={104} weight="fill" color={colors.accentInk} />
           <View
             style={{
               position: 'absolute',

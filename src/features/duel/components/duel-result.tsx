@@ -5,7 +5,6 @@ import { useState } from 'react'
 import { View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
-  AppTheme,
   BadgeUnlock,
   Button,
   ChatCircleIcon,
@@ -38,17 +37,14 @@ import { useOpenPlayer } from '@/features/me'
 import { useStartMatchmaking, useStartTraining, useBotDifficulty } from '@/features/play/hooks/use-play'
 import { badgeUnlockOf } from '@/features/profile/lib/badges'
 import { useShare } from '@/features/share'
-import { BlockPlayerDialog } from '@/features/social/components/block-player-dialog'
-import { useBlockPlayer } from '@/features/social/hooks/use-social'
 import { useWearTitle } from '@/features/topic/hooks/use-topic'
 import { formatNumber, tierLabel } from '@/features/topic/lib/format'
-import { t, useLanguage, useT } from '@/lib/i18n'
+import { useLanguage, useT } from '@/lib/i18n'
 import { router } from '@/shared/navigation/router'
 import { playerAvatar } from '@/shared/utils/avatar'
-import { tierOf } from '@/shared/utils/tier'
+import { botTier, tierOf } from '@/shared/utils/tier'
 import { useRematchRequest } from '../hooks/use-rematch-request'
 import { DuelReview } from './duel-review'
-import { ReportPlayerSheet } from './report-sheets'
 import { ResultPages } from './result-pages'
 
 /** Hauteur des pages sous laquelle le résultat passe en compact (`resultat.md` § 4 bis) : l'iPhone Duo plié y passe. */
@@ -94,7 +90,6 @@ function streakOf(rounds: readonly ReviewRound[], side: 'myAnswer' | 'opponentAn
   })
 }
 
-const BOT_LEVEL = (): Record<string, string> => ({ EASY: t('result.botEasy'), NORMAL: t('result.botNormal'), HARD: t('result.botHard') })
 
 interface DuelResultProps {
   gameId: string
@@ -106,19 +101,8 @@ interface DuelResultProps {
  * Résultat d'un duel (`resultat.md`) : la séquence de déblocages d'abord (série, rang, titres, badges), puis le résultat
  * classé (issue, Elo, maîtrise, revanche, nouvel adversaire, détails) ou d'entraînement. L'écran vient du BFF
  * (`useResultScreen`), relu à chaque part comptée de la récompense.
- *
- * <p>Le résultat suit le thème du joueur (décision du 2026-11-13), y compris quand il s'affiche dans l'arène, toujours
- * sombre : `AppTheme` lui rend le thème de l'app. Seule la séquence de déblocages reste sombre (`UnlockSequence`).</p>
  */
-export function DuelResult(props: DuelResultProps) {
-  return (
-    <AppTheme>
-      <DuelResultLoader {...props} />
-    </AppTheme>
-  )
-}
-
-function DuelResultLoader({ gameId, celebrate = true }: DuelResultProps) {
+export function DuelResult({ gameId, celebrate = true }: DuelResultProps) {
   const t = useT()
   const { colors } = useTheme()
   const result = useResultScreen(gameId)
@@ -159,15 +143,13 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
   const language = useLanguage()
   const openPlayer = useOpenPlayer()
   const wear = useWearTitle()
-  const training = useStartTraining()
-  const matchmaking = useStartMatchmaking()
+  const training = useStartTraining({ replace: true })
+  const matchmaking = useStartMatchmaking({ replace: true })
   const difficulty = useBotDifficulty((state) => state.difficulty)
   const shareLink = useShare()
   const [step, setStep] = useState(0)
   const [sequenceDone, setSequenceDone] = useState(!celebrate)
   const [wornTier, setWornTier] = useState<MasteryTier | null>(null)
-  const [reportOpen, setReportOpen] = useState(false)
-  const [blockOpen, setBlockOpen] = useState(false)
   // Deux pages verticales fixes (résultat, Détails du duel), hauteur mesurée sous la barre.
   const [pageHeight, setPageHeight] = useState(0)
   // Zone des pages trop courte (iPhone Duo plié) : résultat compact (`resultat.md` § 4 bis).
@@ -187,13 +169,14 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
   const theirScore = data.opponentScore
   const outcome: MatchOutcome = data.forfeiterId === myId ? 'forfeit' : data.outcome === 'WIN' ? 'win' : data.outcome === 'LOSS' ? 'loss' : 'draw'
   const rematch = useRematchRequest({ opponentId, topicId: topic.topicId, gameId })
-  const block = useBlockPlayer({ playerId: opponentId ?? '', pseudonym: opponentName })
   const myAvatar = playerAvatar(me.player)
   // Elo du bilan de la partie, à défaut l'Elo courant (le serveur choisit) ; le cadre de rang s'en déduit.
   const rating = data.elo?.rating ?? me.rating ?? 0
   const myTier = data.elo || me.rating !== null ? tierOf(rating) : undefined
   const opponentRating = data.elo?.opponentRated ? data.elo.opponentRating : null
-  const opponentTier = opponentRating === null ? undefined : tierOf(opponentRating)
+  const ratedTier = opponentRating === null ? undefined : tierOf(opponentRating)
+  // Le robot n'a pas d'Elo : son cadre suit sa difficulté.
+  const opponentTier = data.botDifficulty ? botTier(data.botDifficulty) : ratedTier
   const unlocks = celebrate && !sequenceDone ? unlocksOf(data) : []
   const mastery = data.mastery
 
@@ -328,7 +311,12 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
                       }
                     />
                   )}
-                  {opponentId && <IconButton icon={FlagIcon} label={t('result.reportPlayer', { name: opponentName })} onPress={() => setReportOpen(true)} />}
+                  {opponentId && <IconButton icon={FlagIcon} label={t('result.reportPlayer', { name: opponentName })} onPress={() =>
+                      router.push({
+                        pathname: '/report/player/[playerId]',
+                        params: { playerId: opponentId, name: opponentName, gameId, subtitle: t('result.reportContext', { topic: topicName }), canBlock: '1' },
+                      })
+                    } />}
                 </>
               )}
             </View>
@@ -338,11 +326,13 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
             {pageHeight > 0 && (
               <ResultPages height={pageHeight} page={page} onPageChange={setPage} enabled={hasReview}>
                 {/* Page 1 : le résultat, jamais de défilement ni de débordement (le geste vertical ouvre les détails). */}
-                <View style={{ flex: 1, overflow: 'hidden', paddingBottom: hasReview ? 0 : insets.bottom + tokens.space[3] }}>
-                  <View style={{ flex: 1, justifyContent: 'space-between', gap: tokens.space[5], paddingHorizontal: tokens.space[5] }}>
+                <View style={{ flex: 1, overflow: 'hidden' }}>
+                  {/* Trois zones à place fixe (`resultat.md` § 4) : en-tête en haut, actions en bas, progression dans le reste. */}
+                  <View style={{ flex: 1, paddingHorizontal: tokens.space[5] }}>
                     <ResultHeader
                       outcome={cancelled ? 'draw' : outcome}
                       topic={topicName}
+                      category={topic.category}
                       me={{
                         name: myName,
                         src: myAvatar,
@@ -358,12 +348,12 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
                         tier: opponentTier,
                         score: theirScore,
                         streak: streakOf(data.rounds, 'opponentAnswer'),
-                        meta: bot ? (BOT_LEVEL()[data.botDifficulty ?? ''] ?? t('topic.bot')) : undefined,
                         premium: !bot && (opponent?.player.premium ?? false),
                         // Le robot et un compte supprimé n'ont pas de fiche.
                         onOpen: bot ? undefined : openPlayer(opponentId),
                       }}
                     />
+                    <View style={{ flex: 1, justifyContent: 'space-evenly', gap: tokens.space[5], paddingVertical: tokens.space[5] }}>
                     {bot || cancelled ? (
                       <Notice
                         tone="training"
@@ -382,6 +372,7 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
                         {masteryRing}
                       </>
                     )}
+                    </View>
                     <View style={{ flexDirection: 'row', gap: tokens.space[3] }}>
                       <View style={{ flex: 1 }}>
                         {bot ? (
@@ -389,10 +380,8 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
                             full
                             icon={LightningIcon}
                             loading={training.isPending}
-                            onPress={() => {
-                              router.back()
-                              training.mutate({ topicId: topic.topicId, difficulty })
-                            }}
+                            disabled={matchmaking.isPending}
+                            onPress={() => training.mutate({ topicId: topic.topicId, difficulty })}
                           >
                             {t('result.replay')}
                           </Button>
@@ -411,28 +400,28 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
                           full
                           variant="gray"
                           tone="neutral"
+                          // Le libellé tient sur la demi-largeur en prenant sur la marge, comme au lab (`nowrap`).
+                          style={{ paddingHorizontal: tokens.space[3] }}
                           loading={matchmaking.isPending}
-                          onPress={() => {
-                            router.back()
-                            matchmaking.mutate(topic.topicId)
-                          }}
+                          disabled={training.isPending || rematch.sending}
+                          onPress={() => matchmaking.mutate(topic.topicId)}
                         >
                           {t('result.newOpponent')}
                         </Button>
                       </View>
                     </View>
                   </View>
-                  {hasReview && (
-                    <SwipeHint
-                      direction="up"
-                      title={t('result.details')}
-                      hint={t('result.swipeUp')}
-                      label={t('result.openDetails')}
-                      accessibilityHint={t('mobile.result.reviewA11y')}
-                      bottomInset={insets.bottom}
-                      onPress={() => setPage(1)}
-                    />
-                  )}
+                  {/* Sans manche à revoir, il garde sa place : les actions ne descendent pas. */}
+                  <SwipeHint
+                    direction="up"
+                    empty={!hasReview}
+                    title={t('result.details')}
+                    hint={t('result.swipeUp')}
+                    label={t('result.openDetails')}
+                    accessibilityHint={t('mobile.result.reviewA11y')}
+                    bottomInset={insets.bottom}
+                    onPress={() => setPage(1)}
+                  />
                 </View>
                 {/* Page 2 : Détails du duel. */}
                 {hasReview ? (
@@ -445,18 +434,6 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
           </View>
         </View>
       </TopBannerFrame>
-      {opponentId && (
-        <ReportPlayerSheet
-          open={reportOpen}
-          onClose={() => setReportOpen(false)}
-          userId={opponentId}
-          name={opponentName}
-          gameId={gameId}
-          subtitle={t('result.reportContext', { topic: topicName })}
-          onBlock={() => setBlockOpen(true)}
-        />
-      )}
-      <BlockPlayerDialog open={blockOpen} name={opponentName} onClose={() => setBlockOpen(false)} onConfirm={() => block.mutate(true)} />
     </>
   )
 }

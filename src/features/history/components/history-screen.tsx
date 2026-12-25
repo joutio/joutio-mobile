@@ -4,14 +4,14 @@ import { router } from '@/shared/navigation/router'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { View } from 'react-native'
 import {
-  ArrowsDownUpIcon,
-  Chip,
+  PullToRefresh,
   Button,
   DragToLoadMore,
   EmptyState,
   FeedFooter,
   IconButton,
   ListGroup,
+  ListSummary,
   LoadMoreScrollView,
   MatchRow,
   MobileTopBar,
@@ -22,8 +22,6 @@ import {
   Text,
   tokens,
   WarningCircleIcon,
-  tabBarScrollInsets,
-  useTabBarInset,
 } from '@/design-system'
 import { dayLabel, formatNumber } from '@/features/topic/lib/format'
 import { contentOfPages } from '@joutio/client/core'
@@ -69,8 +67,6 @@ type DayGroup = { day: string; items: MatchItem[] }
  */
 export function HistoryScreen() {
   const t = useT()
-  // Fin de liste au-dessus de la tab bar native iOS (`useTabBarInset`).
-  const tabInset = useTabBarInset()
   const params = useLocalSearchParams<HistoryRouteParams>()
   const [filterState, setFilterState] = useState<HistoryFilterState>(DEFAULT_HISTORY_FILTERS)
   const [sheetOpen, setSheetOpen] = useState(false)
@@ -114,7 +110,6 @@ export function HistoryScreen() {
 
   return (
     <Screen
-      inTabs
       scroll={false}
       header={
         <MobileTopBar
@@ -179,69 +174,60 @@ export function HistoryScreen() {
           />
         </View>
       ) : (
-        <DragToLoadMore
-          enabled={Boolean(list.hasNextPage) && !list.isFetchNextPageError}
-          loading={list.isFetchingNextPage}
-          onLoadMore={() => list.fetchNextPage()}
-        >
-          <FlashList
-            refreshing={pageRefresh.refreshing}
-            onRefresh={pageRefresh.onRefresh}
-            ref={listRef}
-            renderScrollComponent={LoadMoreScrollView}
-            maintainVisibleContentPosition={{ disabled: true }}
-            style={{ flex: 1 }}
-            data={groups}
-            keyExtractor={(group) => group.day}
-            showsVerticalScrollIndicator={false}
-            {...tabBarScrollInsets(tabInset)}
-            contentContainerStyle={{ paddingTop: tokens.space[3], paddingBottom: tokens.space[7] }}
-            ListHeaderComponent={
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: tokens.space[3],
-                  paddingHorizontal: GUTTER,
-                  paddingBottom: tokens.space[2],
-                }}
-              >
-                <Text variant="callout" color="muted">
-                  {countLabel(count)}
-                </Text>
-                <Chip icon={ArrowsDownUpIcon} onPress={() => setSheetOpen(true)}>
-                  {HISTORY_SORTS().find((option) => option.value === filterState.sort)?.label ?? ''}
-                </Chip>
-              </View>
-            }
-            ListFooterComponent={<FeedFooter style={{ marginHorizontal: GUTTER }} {...feedFooterProps(pagedQuery(list))} endLabel={t('history.end')} />}
-            renderItem={({ item: group }) => (
-              <View style={{ gap: tokens.space[3], paddingHorizontal: GUTTER, paddingBottom: tokens.space[4] }}>
-                <Text variant="caption" weight="600" color="muted">
-                  {group.day}
-                </Text>
-                <ListGroup surface="surface">
-                  {group.items.map((game, index) => (
-                    <MatchRow
-                      key={game.gameId}
-                      topic={game.topic?.name ?? t('common.topicGone')}
-                      category={game.topic?.category ?? 'GENERAL'}
-                      pictogram={game.topic?.pictogramUrl ?? undefined}
-                      image={game.topic?.bannerUrl ?? undefined}
-                      sub={game.opponentType === 'BOT' ? t('room.training') : (game.opponent?.pseudonym ?? t('topic.opponent'))}
-                      outcome={matchOutcome(game) ?? 'draw'}
-                      score={matchScore(game)}
-                      bot={game.opponentType === 'BOT'}
-                      last={index === group.items.length - 1}
-                      onPress={() => openMatchResult(game.gameId)}
-                    />
-                  ))}
-                </ListGroup>
-              </View>
-            )}
-          />
-        </DragToLoadMore>
+        <PullToRefresh onRefresh={pageRefresh.refresh}>
+          {(pull) => (
+            <DragToLoadMore
+              enabled={Boolean(list.hasNextPage) && !list.isFetchNextPageError}
+              loading={list.isFetchingNextPage}
+              onLoadMore={() => list.fetchNextPage()}
+            >
+              <FlashList
+                {...pull}
+                ref={listRef}
+                renderScrollComponent={LoadMoreScrollView}
+                maintainVisibleContentPosition={{ disabled: true }}
+                style={{ flex: 1 }}
+                data={groups}
+                keyExtractor={(group) => group.day}
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={{ paddingTop: tokens.space[3], paddingBottom: tokens.space[7] }}
+                ListHeaderComponent={
+                  <ListSummary
+                    style={{ paddingHorizontal: GUTTER, paddingBottom: tokens.space[2] }}
+                    count={countLabel(count)}
+                    sort={HISTORY_SORTS().find((option) => option.value === filterState.sort)?.label ?? ''}
+                    onSort={() => setSheetOpen(true)}
+                  />
+                }
+                ListFooterComponent={<FeedFooter style={{ marginHorizontal: GUTTER }} {...feedFooterProps(pagedQuery(list))} endLabel={t('history.end')} />}
+                renderItem={({ item: group }) => (
+                  <View style={{ gap: tokens.space[3], paddingHorizontal: GUTTER, paddingBottom: tokens.space[4] }}>
+                    <Text variant="caption" weight="600" color="muted">
+                      {group.day}
+                    </Text>
+                    <ListGroup surface="surface">
+                      {group.items.map((game, index) => (
+                        <MatchRow
+                          key={game.gameId}
+                          topic={game.topic?.name ?? t('common.topicGone')}
+                          category={game.topic?.category ?? 'GENERAL'}
+                          pictogram={game.topic?.pictogramUrl ?? undefined}
+                          image={game.topic?.bannerUrl ?? undefined}
+                          sub={game.opponentType === 'BOT' ? t('room.training') : (game.opponent?.pseudonym ?? t('topic.opponent'))}
+                          outcome={matchOutcome(game) ?? 'draw'}
+                          score={matchScore(game)}
+                          bot={game.opponentType === 'BOT'}
+                          last={index === group.items.length - 1}
+                          onPress={() => openMatchResult(game.gameId)}
+                        />
+                      ))}
+                    </ListGroup>
+                  </View>
+                )}
+              />
+            </DragToLoadMore>
+          )}
+        </PullToRefresh>
       )}
     </Screen>
   )

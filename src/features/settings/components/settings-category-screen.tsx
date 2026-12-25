@@ -1,14 +1,10 @@
 import { Redirect, useLocalSearchParams } from 'expo-router'
 import { router } from '@/shared/navigation/router'
 import * as WebBrowser from 'expo-web-browser'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { birthDateSchema, isoDay } from '@joutio/client/account'
 import { useState } from 'react'
-import { Controller, useForm, useFormState } from 'react-hook-form'
 import { Linking } from 'react-native'
 import {
   ArrowCounterClockwiseIcon,
-  Button,
   CakeIcon,
   CheckCircleIcon,
   CrownSimpleIcon,
@@ -41,7 +37,6 @@ import {
   useDisableNotificationCategory,
   useEnableNotificationCategory,
   useSettingsScreen,
-  useUpdateBirthDate,
   useUpdateLanguage,
   type SettingsScreen,
 } from '@joutio/client/account'
@@ -50,7 +45,7 @@ import { useAutoTrain } from '@/features/play/hooks/use-play'
 import { usePremiumSheet } from '@/features/premium/premium-store'
 import { config } from '@/lib/config'
 import { appVersion } from '@/shared/utils/app-info'
-import { BirthDatePicker, formatBirthDate } from '@/shared/components/birth-date-picker'
+import { formatBirthDate } from '@/shared/components/birth-date-picker'
 import { APPEARANCE, LANGUAGES } from '../lib/settings-options'
 import { Group, openBlockedPlayers, SettingsFrame, useSettingsOrigin, type SettingsPage } from './settings-frame'
 import { useT } from '@/lib/i18n'
@@ -84,61 +79,12 @@ export function SettingsCategoryScreen() {
   }
 }
 
-/** Date de naissance, modifiable ici seulement (`editer-profil.md` § 5) : enregistrée à la validation. */
-function BirthDateSheet({ open, value, onClose }: { open: boolean; value: string | null | undefined; onClose: () => void }) {
-  const t = useT()
-  const save = useUpdateBirthDate()
-  const form = useForm({ resolver: zodResolver(birthDateSchema(isoDay(new Date()))), mode: 'onChange', defaultValues: { birthDate: value ?? '' } })
-  const { isValid } = useFormState({ control: form.control })
-  const dismiss = () => {
-    form.reset({ birthDate: value ?? '' })
-    onClose()
-  }
-  return (
-    <MobileSheet
-      open={open}
-      onClose={dismiss}
-      title={t('account.birthDate')}
-      footer={
-        <Button
-          full
-          disabled={!form.formState.isDirty || !isValid}
-          loading={save.isPending}
-          onPress={() =>
-            void form.handleSubmit(({ birthDate }) =>
-              save.mutate(
-                { body: { birthDate } },
-                {
-                  onSuccess: () => {
-                    toast.success(t('account.birthDateSaved'))
-                    dismiss()
-                  },
-                  onError: () => toast.error(t('birth.error')),
-                },
-              ),
-            )()
-          }
-        >
-          {t('account.validate')}
-        </Button>
-      }
-    >
-      <Controller
-        control={form.control}
-        name="birthDate"
-        render={({ field }) => <BirthDatePicker value={field.value || null} onChange={(next) => field.onChange(next ?? '')} />}
-      />
-    </MobileSheet>
-  )
-}
-
 function AccountPage() {
   const t = useT()
   const data = useSettingsScreen().data
   const showPremium = usePremiumSheet((state) => state.show)
-  const [birthOpen, setBirthOpen] = useState(false)
   return (
-    <SettingsFrame title={t('settings.account')} overlay={<BirthDateSheet open={birthOpen} value={data?.birthDate} onClose={() => setBirthOpen(false)} />}>
+    <SettingsFrame title={t('settings.account')}>
       <Group title={t('onboarding.code.back')}>
         <ListRow icon={EnvelopeSimpleIcon} label="E-mail" value={data?.email} control="value" last />
       </Group>
@@ -148,7 +94,7 @@ function AccountPage() {
           label={t('account.birthDate')}
           value={formatBirthDate(data?.birthDate)}
           control="chevron"
-          onPress={() => setBirthOpen(true)}
+          onPress={() => router.push('/birth-date')}
           last
         />
       </Group>
@@ -200,9 +146,11 @@ function NotificationsPage() {
   const enable = useEnableNotificationCategory()
   const disable = useDisableNotificationCategory()
   // Préférences serveur, activées par défaut (`reglages.md` § 5), communes à tous les appareils.
+  const sending = (category: NotificationCategory) => [enable, disable].some((action) => action.isPending && action.variables?.path.category === category)
   const row = (category: NotificationCategory) => ({
     control: 'toggle' as const,
     on: !disabled.includes(category),
+    loading: sending(category),
     disabled: enable.isPending || disable.isPending,
     onToggle: (on: boolean) => (on ? enable : disable).mutate({ path: { category } }, { onError: () => toast.error(t('settings.preferenceError')) }),
   })
@@ -247,7 +195,7 @@ function GamePage() {
           sub={t('settings.autoTrainSub')}
           control="toggle"
           on={autoTrain.enabled}
-          disabled={autoTrain.pending}
+          loading={autoTrain.pending}
           onToggle={autoTrain.set}
           last
         />
@@ -277,6 +225,7 @@ function DisplayPage() {
                     label={option.label}
                     control="radio"
                     on={(data?.language ?? 'fr') === option.value}
+                    loading={language.isPending && language.variables?.body.language === option.value}
                     disabled={language.isPending}
                     last={index === LANGUAGES.length - 1}
                     onToggle={() => {

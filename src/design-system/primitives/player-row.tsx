@@ -27,8 +27,8 @@ export interface PlayerRowProps {
   rank?: number
   /** Valeur en mono à droite, par exemple un Elo. */
   trail?: string
-  cta?: { label: string; variant?: ButtonProps['variant']; onPress?: () => void }
-  ctaIcon?: { icon: Icon; label: string; onPress?: () => void }
+  cta?: { label: string; variant?: ButtonProps['variant']; onPress?: () => void; loading?: boolean; disabled?: boolean }
+  ctaIcon?: { icon: Icon; label: string; onPress?: () => void; loading?: boolean; disabled?: boolean }
   chevron?: boolean
   /** Ligne du joueur connecté. */
   highlight?: boolean
@@ -138,12 +138,14 @@ export function PlayerRow({
             variant={cta.variant ?? 'gray'}
             tone={(cta.variant ?? 'gray') === 'filled' ? 'accent' : 'neutral'}
             onPress={cta.onPress}
+            loading={cta.loading}
+            disabled={cta.disabled}
             accessibilityLabel={withName(cta.label, name)}
           >
             {cta.label}
           </Button>
         )}
-        {ctaIcon && !cta && <IconButton icon={ctaIcon.icon} label={withName(ctaIcon.label, name)} variant="tinted" tone="accent" onPress={ctaIcon.onPress} />}
+        {ctaIcon && !cta && <IconButton icon={ctaIcon.icon} label={withName(ctaIcon.label, name)} variant="tinted" tone="accent" onPress={ctaIcon.onPress} loading={ctaIcon.loading} disabled={ctaIcon.disabled} />}
       </View>
       {!last && <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: HAIRLINE, backgroundColor: colors.border }} />}
     </View>

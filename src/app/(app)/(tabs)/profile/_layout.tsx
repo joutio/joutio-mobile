@@ -7,7 +7,7 @@ import { useTheme } from '@/design-system'
  */
 export const unstable_settings = { anchor: 'index' }
 
-/** Pile de l'onglet Profil : Série, Réglages et les pages complètes s'ouvrent par-dessus, la barre d'onglets reste visible. */
+/** Pile de l'onglet Profil : Réglages et les pages complètes s'ouvrent par-dessus, la barre d'onglets reste visible. */
 export default function ProfileStack() {
   const { colors } = useTheme()
   return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />

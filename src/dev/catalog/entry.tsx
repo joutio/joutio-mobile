@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { View } from 'react-native'
-import { CodeInput, ForceDark, Logo, PageDots, RadioGroup, SocialButton, SplashLogo, tokens, TopicCard, TopicTile, TopicRow, useTheme } from '@/design-system'
+import { CodeInput, Logo, PageDots, RadioGroup, SocialButton, SplashLogo, tokens, TopicCard, TopicTile, TopicRow, useTheme } from '@/design-system'
 import { SAMPLE_BANNER, SAMPLE_IMAGE, Specimen } from './kit'
 
 export function LogoDemo() {
@@ -18,7 +18,7 @@ export function LogoDemo() {
   )
 }
 
-function DarkPanel({ children }: { children: ReactNode }) {
+function Panel({ children }: { children: ReactNode }) {
   const { colors, radius } = useTheme()
   return <View style={{ alignItems: 'center', paddingVertical: tokens.space[8], borderRadius: radius.lg, backgroundColor: colors.bg }}>{children}</View>
 }
@@ -26,12 +26,10 @@ function DarkPanel({ children }: { children: ReactNode }) {
 export function SplashLogoDemo() {
   return (
     <>
-      <Specimen label="launch (toujours sombre)">
-        <ForceDark>
-          <DarkPanel>
-            <SplashLogo />
-          </DarkPanel>
-        </ForceDark>
+      <Specimen label="launch">
+        <Panel>
+          <SplashLogo />
+        </Panel>
       </Specimen>
       <Specimen label="loading (respire)">
         <SplashLogo variant="loading" />

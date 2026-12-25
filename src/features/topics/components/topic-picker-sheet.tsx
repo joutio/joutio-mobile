@@ -41,6 +41,7 @@ export function TopicPickerSheet({
 }) {
   const t = useT()
   const [query, setQuery] = useState('')
+  const [picked, setPicked] = useState<string>()
   const search = useDebounced(query.trim())
   const topics = useTopicsScreen({ q: search || undefined })
   const list = contentOfPages(topics.data?.pages, (page) => page.topics)
@@ -92,7 +93,15 @@ export function TopicPickerSheet({
                 pictogram={topic.pictogramUrl ?? undefined}
                 image={topic.bannerUrl ?? undefined}
                 last={index === list.length - 1}
-                onPress={busy ? undefined : () => onPick(topic)}
+                loading={busy && picked === topic.topicId}
+                onPress={
+                  busy
+                    ? undefined
+                    : () => {
+                        setPicked(topic.topicId)
+                        onPick(topic)
+                      }
+                }
               />
             ))}
           </ListGroup>

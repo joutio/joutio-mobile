@@ -1,9 +1,10 @@
 import { View, type StyleProp, type ViewStyle } from 'react-native'
 import type { Icon } from '../icons'
-import { ThemeScope, useTheme } from '../theme/theme-provider'
+import { useTheme } from '../theme/theme-provider'
 import { tokens } from '../tokens.generated'
 import { buttonColors, type ButtonTone, type ButtonVariant } from './button-styles'
 import { PressableScale, slopFor, type PressableScaleProps } from './pressable-scale'
+import { Spinner } from './spinner'
 import { Text } from './text'
 
 export type IconButtonSize = 'L' | 'M' | 'S'
@@ -19,14 +20,16 @@ export interface IconButtonProps extends Omit<PressableScaleProps, 'children' | 
   tone?: ButtonTone
   size?: IconButtonSize
   badge?: number | 'dot'
-  /** Sur une image : pastille sombre et icône blanche, dans les deux thèmes. */
+  /** Sur une image : pastille `mediaScrim` et icône blanche (`onMedia`), dans les deux thèmes. */
   media?: boolean
   /** Icône pleine (état actif). */
   filled?: boolean
+  /** Action en cours : spinner à la place de l'icône, bouton désactivé. */
+  loading?: boolean
   style?: StyleProp<ViewStyle>
 }
 
-function IconButtonBody({
+export function IconButton({
   icon: IconComponent,
   label,
   variant = 'plain',
@@ -36,6 +39,7 @@ function IconButtonBody({
   media = false,
   filled = false,
   disabled,
+  loading = false,
   style,
   ...props
 }: IconButtonProps) {
@@ -48,7 +52,8 @@ function IconButtonBody({
       {...props}
       accessibilityRole="button"
       accessibilityLabel={badgeLabel ? `${label}, ${badgeLabel}` : label}
-      disabled={disabled}
+      accessibilityState={{ disabled: Boolean(disabled || loading), busy: loading }}
+      disabled={disabled || loading}
       hitSlop={slopFor(px, px)}
       pressedScale={0.94}
       style={({ pressed }) => [
@@ -58,18 +63,24 @@ function IconButtonBody({
           borderRadius: radius.full,
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: media ? colors.scrim : buttonColors(colors, variant, tone, pressed).background,
-          opacity: disabled ? 0.4 : 1,
+          backgroundColor: media ? colors.mediaScrim : buttonColors(colors, variant, tone, pressed).background,
+          opacity: disabled || loading ? 0.4 : 1,
         },
         style,
       ]}
     >
       {({ pressed }) => {
-        const { foreground, opacity } = buttonColors(colors, variant, tone, pressed)
+        const tinted = buttonColors(colors, variant, tone, pressed)
+        const foreground = media ? colors.onMedia : tinted.foreground
+        const { opacity } = tinted
         return (
           <>
             <View style={{ opacity }}>
-              <IconComponent size={ICON_SIZE[size]} color={foreground} weight={filled ? 'fill' : 'regular'} />
+              {loading ? (
+                <Spinner size={ICON_SIZE[size]} color={foreground} />
+              ) : (
+                <IconComponent size={ICON_SIZE[size]} color={foreground} weight={filled ? 'fill' : 'regular'} />
+              )}
             </View>
             {badge === 'dot' && (
               <View
@@ -121,16 +132,5 @@ export function CountBadge({ count, style }: { count: number; style?: StyleProp<
         {count > 9 ? '9+' : count}
       </Text>
     </View>
-  )
-}
-
-export function IconButton(props: IconButtonProps) {
-  // Sur image : thème sombre forcé, pour une icône blanche sur la pastille.
-  return props.media ? (
-    <ThemeScope scheme="dark">
-      <IconButtonBody {...props} />
-    </ThemeScope>
-  ) : (
-    <IconButtonBody {...props} />
   )
 }

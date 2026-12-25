@@ -7,6 +7,7 @@ import { useTheme } from '../theme/theme-provider'
 import { tokens, type TierCode } from '../tokens.generated'
 import { Avatar, type Presence } from './avatar'
 import { PressableScale } from './pressable-scale'
+import { Spinner } from './spinner'
 import { Text } from './text'
 import { useT } from '@/lib/i18n'
 
@@ -25,6 +26,8 @@ export interface NotificationRowProps {
   chevron?: boolean
   /** Révélée en balayant vers la gauche ; aussi proposée aux lecteurs d'écran (action « Supprimer »). */
   onDelete?: () => void
+  /** Suppression en cours : spinner à la place du chevron et dans le bouton, inactif. */
+  deleting?: boolean
   last?: boolean
   style?: StyleProp<ViewStyle>
 }
@@ -33,7 +36,7 @@ export interface NotificationRowProps {
  * Ligne de la boîte de réception : toucher ouvre l'écran qui propose l'action (défis, salon, fiche joueur), balayer
  * révèle Supprimer. **Aucun bouton d'action dans la ligne** (2026-11-07) : la notification ne fait que rediriger.
  */
-export function NotificationRow({ title, sub, icon: IconComponent, player, unread = false, onPress, chevron = true, onDelete, last = false, style }: NotificationRowProps) {
+export function NotificationRow({ title, sub, icon: IconComponent, player, unread = false, onPress, chevron = true, onDelete, deleting = false, last = false, style }: NotificationRowProps) {
   const t = useT()
   const { colors, radius } = useTheme()
   const [pressed, setPressed] = useState(false)
@@ -83,7 +86,11 @@ export function NotificationRow({ title, sub, icon: IconComponent, player, unrea
           </View>
           {unread && <View style={{ width: 8, height: 8, borderRadius: radius.full, backgroundColor: colors.accent }} />}
         </View>
-        {chevron && <CaretRightIcon size={16} color={colors.muted} style={{ alignSelf: 'center' }} />}
+        {deleting ? (
+          <Spinner size={16} color={colors.muted} />
+        ) : (
+          chevron && <CaretRightIcon size={16} color={colors.muted} style={{ alignSelf: 'center' }} />
+        )}
       </View>
       {!last && <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: HAIRLINE, backgroundColor: colors.border }} />}
     </View>
@@ -101,6 +108,8 @@ export function NotificationRow({ title, sub, icon: IconComponent, player, unrea
           accessibilityLabel={t('ds.deleteItem', { title })}
           pressedScale={1}
           onPress={onDelete}
+          disabled={deleting}
+          accessibilityState={{ disabled: deleting, busy: deleting }}
           style={({ pressed: down }) => ({
             width: DELETE_WIDTH,
             alignItems: 'center',
@@ -109,7 +118,7 @@ export function NotificationRow({ title, sub, icon: IconComponent, player, unrea
             opacity: down ? 0.85 : 1,
           })}
         >
-          <TrashIcon size={22} color={colors.onWrong} />
+          {deleting ? <Spinner size={22} color={colors.onWrong} /> : <TrashIcon size={22} color={colors.onWrong} />}
         </PressableScale>
       )}
     >

@@ -1,8 +1,18 @@
-import { useEffect } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
-import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withTiming, ZoomIn } from 'react-native-reanimated'
+import Animated, {
+  Easing,
+  ReduceMotion,
+  useAnimatedReaction,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withRepeat,
+  withTiming,
+  ZoomIn,
+} from 'react-native-reanimated'
+import { scheduleOnRN } from 'react-native-worklets'
 import WorldMap from '../../../assets/brand/world-map.svg'
-import { UserIcon } from '../icons'
 import { useReducedMotion } from '../motion'
 import { Avatar } from '../primitives/avatar'
 import { Text } from '../primitives/text'
@@ -10,24 +20,22 @@ import { alpha } from '../theme/color'
 import { useTheme } from '../theme/theme-provider'
 import { keyframe } from '../timeline'
 import { tokens, type TierCode } from '../tokens.generated'
+import { PIN_CYCLE_MS, PIN_SLOTS, PIN_STAGGER_MS, pickSpot, pickSpots, type MapSpot } from './map-spots'
 import { useT } from '@/lib/i18n'
 
 export interface MapPlayer {
   name: string
-  lon: number
-  lat: number
   tier?: TierCode
+  /** Avatar illustré. Absent : avatar de base, les initiales. */
   src?: string
-  /** Fond de l'avatar de base. */
-  color?: string
 }
 
 export interface MatchmakingMapProps {
   state?: 'search' | 'found'
-  /** Joueurs qui apparaissent pendant la recherche. */
+  /** Joueurs qui apparaissent pendant la recherche, chacun à un point de terre tiré à chaque apparition. 16 au plus. */
   pins?: readonly MapPlayer[]
   /** Adversaire trouvé : la carte s'arrête sur lui. */
-  opponent?: MapPlayer & { label?: string }
+  opponent?: MapPlayer & MapSpot & { label?: string }
   /** Vitesse : 1 fait le tour de la carte en 90 s. */
   speed?: number
   /** Hauteur de la zone (la carte fait deux fois sa hauteur en largeur). */
@@ -39,51 +47,70 @@ export interface MatchmakingMapProps {
 const LOOP_MS = 90_000
 /** Démarre sur l'Amérique plutôt que sur le Pacifique. */
 const START = 0.25
-const PIN_CYCLE_MS = 3360
-const PIN_STAGGER_MS = 210
 
 const longitude = (lon: number) => (lon + 180) / 360
 const latitude = (lat: number) => (90 - lat) / 180
 
-function Pin({ player, mapWidth, height, delay, found }: { player: MapPlayer; mapWidth: number; height: number; delay?: number; found?: boolean }) {
-  const { colors, radius } = useTheme()
+interface PinProps {
+  player: MapPlayer
+  spot: MapSpot
+  mapWidth: number
+  height: number
+  index?: number
+  found?: boolean
+  /** Fin d'un cycle, épingle invisible : le moment de changer de place. */
+  onCycle?: (index: number) => void
+}
+
+function Pin({ player, spot, mapWidth, height, index = 0, found, onCycle }: PinProps) {
+  const { colors } = useTheme()
   const reduced = useReducedMotion()
   const cycle = useSharedValue(found || reduced ? 0.5 : 0)
 
   useEffect(() => {
     if (found || reduced) return
     cycle.value = withDelay(
-      delay ?? 0,
+      index * PIN_STAGGER_MS,
       withRepeat(withTiming(1, { duration: PIN_CYCLE_MS, easing: Easing.linear, reduceMotion: ReduceMotion.Never }), -1, false),
     )
-  }, [cycle, delay, found, reduced])
+  }, [cycle, index, found, reduced])
 
-  // `jo-map-pin` : surgit (15 %), tient, rétrécit et s'efface (70 → 85 %).
+  useAnimatedReaction(
+    () => cycle.value,
+    (current, previous) => {
+      if (onCycle && previous !== null && current < previous) scheduleOnRN(onCycle, index)
+    },
+    [onCycle, index],
+  )
+
+  // `jo-map-pin` : invisible le temps de changer de place (0 → 15 %), surgit (30 %), tient, rétrécit et s'efface (85 → 100 %).
   const pop = useAnimatedStyle(() => {
     const scale = keyframe(cycle.value, [
       [0, 0],
-      [0.15, 1],
-      [0.7, 1],
-      [0.85, 0.6],
-      [1, 0],
+      [0.15, 0],
+      [0.3, 1],
+      [0.85, 1],
+      [1, 0.6],
     ])
     const opacity = keyframe(cycle.value, [
       [0, 0],
-      [0.15, 1],
-      [0.7, 1],
-      [0.85, 0],
+      [0.15, 0],
+      [0.3, 1],
+      [0.85, 1],
+      [1, 0],
     ])
     return { opacity, transform: [{ scale }] }
   })
 
   return (
     <Animated.View
+      renderToHardwareTextureAndroid
       entering={found && !reduced ? ZoomIn.springify() : undefined}
       style={[
         {
           position: 'absolute',
-          left: longitude(player.lon) * mapWidth - 24,
-          top: latitude(player.lat) * height - 60,
+          left: longitude(spot.lon) * mapWidth - 24,
+          top: latitude(spot.lat) * height - 60,
           width: 48,
           height: 60,
           transformOrigin: 'bottom',
@@ -104,26 +131,10 @@ function Pin({ player, mapWidth, height, delay, found }: { player: MapPlayer; ma
           borderBottomLeftRadius: 4,
           transform: [{ rotate: '-45deg' }],
           backgroundColor: player.tier ? tokens.tier[player.tier].hex : colors.accent,
-          boxShadow: colors.shadow,
         }}
       />
       <View style={{ position: 'absolute', left: 5, top: 5 }}>
-        {player.src ? (
-          <Avatar name={player.name} src={player.src} size="md" decorative style={{ width: 38, height: 38 }} />
-        ) : (
-          <View
-            style={{
-              width: 38,
-              height: 38,
-              borderRadius: radius.full,
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: player.color ?? colors.raised,
-            }}
-          >
-            <UserIcon size={22} weight="fill" color={colors.onAccent} />
-          </View>
-        )}
+        <Avatar name={player.name} src={player.src} size="md" decorative style={{ width: 38, height: 38 }} />
       </View>
     </Animated.View>
   )
@@ -137,6 +148,8 @@ export function MatchmakingMap({ state = 'search', pins = [], opponent, speed = 
   const mapWidth = height * 2
   const found = state === 'found' && opponent
   const offset = useSharedValue(-START * mapWidth)
+  const [spots, setSpots] = useState(() => pickSpots(PIN_SLOTS))
+  const move = useCallback((index: number) => setSpots((current) => current.map((spot, at) => (at === index ? pickSpot(current) : spot))), [])
 
   useEffect(() => {
     if (found) {
@@ -168,22 +181,33 @@ export function MatchmakingMap({ state = 'search', pins = [], opponent, speed = 
       <Animated.View style={[{ position: 'absolute', top: 0, bottom: 0, left: 0, width: mapWidth * 2, flexDirection: 'row' }, strip]}>
         {[0, 1].map((copy) => (
           <View key={copy} style={{ width: mapWidth, height }}>
-            <WorldMap width={mapWidth} height={height} color={colors.raised} />
+            <WorldMap width={mapWidth} height={height} color={colors.mapLand} />
             {found ? (
-              <Pin player={opponent} mapWidth={mapWidth} height={height} found />
+              <Pin player={opponent} spot={opponent} mapWidth={mapWidth} height={height} found />
             ) : (
-              pins.map((player, index) => <Pin key={player.name} player={player} mapWidth={mapWidth} height={height} delay={index * PIN_STAGGER_MS} />)
+              pins.slice(0, PIN_SLOTS).map((player, index) => (
+                // Les deux copies défilent ensemble : la première seule commande le changement de place.
+                <Pin
+                  key={player.name}
+                  player={player}
+                  spot={spots[index]!}
+                  mapWidth={mapWidth}
+                  height={height}
+                  index={index}
+                  onCycle={copy === 0 ? move : undefined}
+                />
+              ))
             )}
           </View>
         ))}
       </Animated.View>
-      {/* Bords fondus vers le fond (masque radial du lab). */}
+      {/* Bords fondus vers le fond (masque radial du lab). Le départ est le fond transparent, pas `transparent` (noir), qui cernait la carte d'un halo sombre en thème clair. */}
       <View
         pointerEvents="none"
         style={[
           StyleSheet.absoluteFill,
           {
-            experimental_backgroundImage: `radial-gradient(ellipse at center, transparent 35%, ${alpha(colors.bg, 0.1)} 50%, ${alpha(colors.bg, 0.4)} 68%, ${alpha(colors.bg, 0.75)} 86%, ${colors.bg} 100%)`,
+            experimental_backgroundImage: `radial-gradient(ellipse at center, ${alpha(colors.bg, 0)} 35%, ${alpha(colors.bg, 0.1)} 50%, ${alpha(colors.bg, 0.4)} 68%, ${alpha(colors.bg, 0.75)} 86%, ${colors.bg} 100%)`,
           },
         ]}
       />

@@ -13,7 +13,7 @@ import {
   roomRefusalText,
   useCancelRoom,
   useRemindRoom,
-  useRoomRefusal,
+  useRoomPresence,
   useRoomScreen,
   waitingDetail,
   type DuelPlayerCard,
@@ -22,7 +22,7 @@ import {
   type RoomScreen as RoomScreenData,
 } from '@joutio/client/game'
 import { useIsFocused, useLocalSearchParams } from 'expo-router'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { View } from 'react-native'
 import {
   Button,
@@ -40,6 +40,7 @@ import {
   Spinner,
   SwordIcon,
   Text,
+  TopicChip,
   toast,
   tokens,
   useTheme,
@@ -52,7 +53,7 @@ import { useT } from '@/lib/i18n'
 import { useServerClock } from '@/lib/realtime/server-clock'
 import { router } from '@/shared/navigation/router'
 import { playerAvatar } from '@/shared/utils/avatar'
-import { tierOf } from '@/shared/utils/tier'
+import { botTier, tierOf } from '@/shared/utils/tier'
 import { useServerNow } from '../lib/countdown'
 
 type RoomStatus = RoomScreenData['state']['status']
@@ -68,42 +69,38 @@ const FAILURE_TEXT = {
 
 /**
  * Salon de préparation (`defis.md` § 2) : **un seul écran pour toute salle** (partagée, défi, revanche, appariement,
- * bot). L'écran vient du BFF (`useRoomScreen`) et son état du canal du salon, dont l'abonnement vaut présence : le
- * joueur est dans le salon tant que l'écran est monté. « Réessayer » après un refus d'entrée remonte le salon, ce qui
- * rouvre son canal, donc une nouvelle entrée.
+ * bot). L'écran vient du BFF (`useRoomScreen`) ; le joueur est
+ * dans le salon tant que l'écran est ouvert (`useRoomPresence`).
  */
 export function RoomScreen() {
   const { roomId, fromPush } = useLocalSearchParams<{ roomId: string; fromPush?: string }>()
-  const [attempt, setAttempt] = useState(0)
-  return <Room key={attempt} roomId={roomId} fromPush={fromPush === '1'} onRetry={() => setAttempt((count) => count + 1)} />
-}
-
-function Room({ roomId, fromPush, onRetry }: { roomId: string; fromPush: boolean; onRetry: () => void }) {
   const t = useT()
   const { colors } = useTheme()
   const screen = useRoomScreen(roomId)
-  const [refusal, setRefusal] = useState<RoomRefusal | null>(null)
-  useRoomRefusal(roomId, setRefusal)
+  const { refusal, retry } = useRoomPresence(roomId)
+  // Portée par l'écran : le salon annulé se relit avant le départ, la commande doit survivre à cette relecture.
+  const cancel = useCancelRoom()
+  const closing = cancel.isPending || cancel.isSuccess
   useServerClock()
 
   const status = screen.data?.state.status
-  const gone = refusal === 'GONE' || (screen.error !== null && roomRefusalOf(screen.error.type ?? null) === 'GONE')
+  const gone = refusal === 'GONE' || (screen.error !== null && roomRefusalOf(screen.error.type) === 'GONE')
   const ended = gone || (status !== undefined && TERMINAL.includes(status))
 
   // Ouvert depuis une notification sur un salon déjà fini : retour aux Défis plutôt qu'un écran de fin.
   useEffect(() => {
-    if (!fromPush || !ended) return
+    if (fromPush !== '1' || !ended || closing) return
     toast.info(t('mobile.room.unavailable'))
     router.replace('/challenges')
-  }, [fromPush, ended, t])
+  }, [fromPush, ended, closing, t])
 
-  if (gone) return <Ended title={t('room.notFoundTitle')} description={t('room.notFoundText')} />
+  if (gone && !closing) return <Ended title={t('room.notFoundTitle')} description={t('room.notFoundText')} />
   if (screen.data) {
     const { state } = screen.data
     if (state.status === 'FAILED') return <Ended title={t('room.failedTitle')} description={t(FAILURE_TEXT[roomFailureKind(state.failureReason)])} />
-    if (state.status === 'CANCELLED') return <Ended title={t('room.cancelledTitle')} description={t('room.cancelledText')} />
+    if (state.status === 'CANCELLED' && !closing) return <Ended title={t('room.cancelledTitle')} description={t('room.cancelledText')} />
     if (state.status === 'EXPIRED') return <Ended title={t('room.expiredTitle')} description={t('room.expiredText')} />
-    return <Salon room={screen.data} refusal={refusal} onRetry={onRetry} />
+    return <Salon room={screen.data} refusal={refusal} onRetry={retry} cancel={cancel} />
   }
   return (
     <Frame>
@@ -128,14 +125,23 @@ function Room({ roomId, fromPush, onRetry }: { roomId: string; fromPush: boolean
 }
 
 /** Le salon ouvert : face-à-face, étapes de préparation, puis l'arène dès que la partie existe. */
-function Salon({ room, refusal, onRetry }: { room: RoomScreenData; refusal: RoomRefusal | null; onRetry: () => void }) {
+function Salon({
+  room,
+  refusal,
+  onRetry,
+  cancel,
+}: {
+  room: RoomScreenData
+  refusal: RoomRefusal | null
+  onRetry: () => void
+  cancel: ReturnType<typeof useCancelRoom>
+}) {
   const t = useT()
   const playerId = useSessionUserId() ?? ''
   const self = useSessionScreen().data?.player
   const now = useServerNow()
   const focused = useIsFocused()
   const share = useShare()
-  const cancel = useCancelRoom()
   const remind = useRemindRoom()
   const { roomId, origin, topic, players, state } = room
 
@@ -163,7 +169,7 @@ function Salon({ room, refusal, onRetry }: { room: RoomScreenData; refusal: Room
     status: mine?.present ? t('room.inRoom') : t('room.connecting'),
   }
   const opponentSeat: RoomPlayer | undefined = bot
-    ? { name: t('topic.bot'), status: t('room.ready') }
+    ? { name: t('topic.bot'), tier: room.botDifficulty ? botTier(room.botDifficulty) : undefined, status: t('room.ready') }
     : opponentPlace
       ? { ...seatOf(opponentCard), name: opponentName ?? t('topic.opponent'), away: !opponentPlace.present }
       : undefined
@@ -178,10 +184,12 @@ function Salon({ room, refusal, onRetry }: { room: RoomScreenData; refusal: Room
       : { icon: SwordIcon, label: t('room.challenge'), cancel: t('room.cancelChallenge') }
   const remindLabel = t('room.wizz', { name: opponentName ?? t('room.opponentFallback') })
 
-  // Annuler est une intention : la commande part et l'écran se ferme aussitôt.
+  // Le bouton attend la réponse, puis l'écran se ferme ; il reste en attente jusqu'à son départ.
   const close = () => {
-    cancel.mutate({ path: { roomId } }, { onError: () => toast.error(t('play.closeError'), { description: t('home.errorText') }) })
-    router.back()
+    cancel.mutate(
+      { path: { roomId } },
+      { onSuccess: () => router.back(), onError: () => toast.error(t('play.closeError'), { description: t('home.errorText') }) },
+    )
   }
 
   return (
@@ -221,7 +229,7 @@ function Salon({ room, refusal, onRetry }: { room: RoomScreenData; refusal: Room
             </Button>
           )}
           {isInitiator(state, playerId) && (
-            <Button full size="L" variant="tinted" tone="destructive" loading={cancel.isPending} disabled={cancel.isPending} onPress={close}>
+            <Button full size="L" variant="tinted" tone="destructive" loading={cancel.isPending || cancel.isSuccess} onPress={close}>
               {kind.cancel}
             </Button>
           )}
@@ -232,9 +240,9 @@ function Salon({ room, refusal, onRetry }: { room: RoomScreenData; refusal: Room
         <Pill icon={kind.icon} style={{ alignSelf: 'center' }}>
           {kind.label}
         </Pill>
-        <Text variant="title1" align="center" accessibilityRole="header">
-          {topic.name}
-        </Text>
+        <View accessible accessibilityRole="header" accessibilityLabel={topic.name} style={{ maxWidth: '100%' }}>
+          <TopicChip topic={topic.name} category={topic.category} />
+        </View>
         {countdown && (
           <Text variant="callout" color="muted" accessibilityLabel={t('room.expiresA11y', { countdown })}>
             {t('room.expiresIn')}{' '}

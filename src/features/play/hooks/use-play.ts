@@ -6,6 +6,7 @@ import { toast } from '@/design-system'
 import { showQuotaDialog } from '@/features/challenges/lib/quota'
 import { t } from '@/lib/i18n'
 import { getItem, setItem } from '@/lib/storage'
+import { useResetOnReturn } from '@/shared/hooks/use-reset-on-return'
 import { router } from '@/shared/navigation/router'
 
 /** Le sujet d'un lancement : son identifiant, et son nom pour les feuilles et les toasts. */
@@ -60,20 +61,24 @@ export const botRoomError = (error: unknown) =>
   quotaProblemOf(error) === 'rooms' ? toast.error(t('play.botQuotaError'), { description: t('play.botQuotaText') }) : launchError(t('play.trainingError'))
 
 /** Ouvre un salon ; l'écran lit son sujet et ses joueurs. */
-export const openRoom = (roomId: string) => router.push({ pathname: '/room/[roomId]', params: { roomId } })
+export const openRoom = (roomId: string, replace = false) => router[replace ? 'replace' : 'push']({ pathname: '/room/[roomId]', params: { roomId } })
 
 /** Entraînement contre le robot : le salon bot se prépare, puis le duel s'ouvre. */
-export function useStartTraining() {
+/** Remplacer l'écran courant (« Rejouer » depuis un résultat) au lieu d'empiler : le bouton charge jusque-là. */
+type LaunchOptions = { replace?: boolean }
+
+export function useStartTraining({ replace = false }: LaunchOptions = {}) {
   const create = useCreateRoom()
+  useResetOnReturn(create.reset)
   return {
-    isPending: create.isPending,
+    isPending: create.isPending || create.isSuccess,
     mutate: ({ topicId, difficulty }: { topicId: string; difficulty: BotDifficulty }, then?: Then) =>
       create.mutate(
         { body: { topicId, type: 'BOT', difficulty } },
         {
           onSuccess: ({ roomId }) => {
             then?.onSuccess?.()
-            openRoom(roomId)
+            openRoom(roomId, replace)
           },
           onError: botRoomError,
         },
@@ -82,17 +87,18 @@ export function useStartTraining() {
 }
 
 /** « Défier le monde » : la recherche démarre, puis son écran s'ouvre. */
-export function useStartMatchmaking() {
+export function useStartMatchmaking({ replace = false }: LaunchOptions = {}) {
   const start = useStartMatchmakingAction()
+  useResetOnReturn(start.reset)
   return {
-    isPending: start.isPending,
+    isPending: start.isPending || start.isSuccess,
     mutate: (topicId: string, then?: Then) =>
       start.mutate(
         { body: { topicId } },
         {
           onSuccess: ({ matchmakingId }) => {
             then?.onSuccess?.()
-            router.push({ pathname: '/matchmaking/[matchmakingId]', params: { matchmakingId } })
+            router[replace ? 'replace' : 'push']({ pathname: '/matchmaking/[matchmakingId]', params: { matchmakingId } })
           },
           onError: () => launchError(t('play.matchmakingError')),
         },
@@ -103,8 +109,9 @@ export function useStartMatchmaking() {
 /** Salon partagé par lien : il s'ouvre dès que le serveur renvoie son identifiant. */
 export function useCreatePrivateRoom() {
   const create = useCreateRoom()
+  useResetOnReturn(create.reset)
   return {
-    isPending: create.isPending,
+    isPending: create.isPending || create.isSuccess,
     mutate: (topicId: string, then?: Then) =>
       create.mutate(
         { body: { topicId, type: 'SHARED', difficulty: null } },

@@ -17,6 +17,8 @@ export interface SwipeHintProps {
   /** Complète le nom accessible : ce que le toucher ouvre. */
   accessibilityHint?: string
   onPress?: () => void
+  /** Aucune page à annoncer : le bandeau tient sa place, invisible et inerte, pour que les actions ne bougent pas. */
+  empty?: boolean
   /** Marge basse du bandeau (safe area), ajoutée au 12 pt du lab. */
   bottomInset?: number
 }
@@ -27,7 +29,7 @@ export interface SwipeHintProps {
  * glissé. Port de `SwipeHint` du lab : `gap-0.5 px-4`, bandeau `pt-3` collé en bas (`pb` = safe area, 8 pt au moins,
  * 2026-11-14), miroir `pt-1 pb-1`.
  */
-export function SwipeHint({ direction, title, hint, label, accessibilityHint, onPress, bottomInset = 0 }: SwipeHintProps) {
+export function SwipeHint({ direction, title, hint, label, accessibilityHint, onPress, empty = false, bottomInset = 0 }: SwipeHintProps) {
   const { colors } = useTheme()
   const Caret = direction === 'up' ? CaretUpIcon : CaretDownIcon
   const banner = direction === 'up'
@@ -37,10 +39,14 @@ export function SwipeHint({ direction, title, hint, label, accessibilityHint, on
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
       onPress={onPress}
+      disabled={empty}
+      accessibilityElementsHidden={empty}
+      importantForAccessibility={empty ? 'no-hide-descendants' : 'auto'}
       hitSlop={banner ? undefined : slopFor(20 + tokens.space[2] * 2)}
       style={{
         alignSelf: 'stretch',
         alignItems: 'center',
+        opacity: empty ? 0 : 1,
         gap: tokens.space[1],
         paddingHorizontal: tokens.space[5],
         paddingTop: banner ? tokens.space[4] : tokens.space[2],

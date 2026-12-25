@@ -4,9 +4,10 @@ import { useSyncExternalStore } from 'react'
 import { AppState } from 'react-native'
 
 // Le premier plan de l'app, source unique : TanStack Query relit les écrans au retour (`refetchOnWindowFocus`) et
-// `@joutio/client` en déduit la visibilité de chaque écran.
+// `@joutio/client` en déduit la visibilité de chaque écran. `inactive` (iOS : centre de notifications, appel entrant) reste au premier
+// plan : la connexion ne doit pas s'y couper.
 focusManager.setEventListener((setFocused) => {
-  const subscription = AppState.addEventListener('change', (state) => setFocused(state === 'active'))
+  const subscription = AppState.addEventListener('change', (state) => setFocused(state !== 'background'))
   return () => subscription.remove()
 })
 

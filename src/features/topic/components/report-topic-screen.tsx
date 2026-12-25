@@ -9,30 +9,25 @@ import {
   useSubmitContentNotice,
 } from '@joutio/client/account'
 import { buildShareUrl } from '@joutio/client/core/share'
-import { useEffect, useState } from 'react'
+import { useLocalSearchParams } from 'expo-router'
+import { useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
-import { View } from 'react-native'
-import { Button, Field, ListGroup, ListRow, MobileSheet, Text, toast, tokens } from '@/design-system'
+import { Button, Field, FormScreen, ListGroup, ListRow, Text, toast } from '@/design-system'
 import { useT, type MessageKey } from '@/lib/i18n'
+import { router } from '@/shared/navigation/router'
 
 /**
  * Signaler un sujet depuis sa fiche (2026-11-15) : notification de contenu illicite (LCEN/DSA), traitée par la
- * modération dans la console. Lien du sujet, pseudonyme et e-mail du joueur sont remplis d'office ; le formulaire
- * repart à zéro à chaque ouverture.
+ * modération dans la console. Lien du sujet, pseudonyme et e-mail du joueur sont remplis d'office.
  */
-export function ReportTopicSheet({ open, onClose, topicId, name }: { open: boolean; onClose: () => void; topicId: string; name: string }) {
+export function ReportTopicScreen() {
   const t = useT()
+  const { topicId, name = '' } = useLocalSearchParams<{ topicId: string; name?: string }>()
+  const onClose = () => router.back()
   const pseudonym = useSessionScreen().data?.player?.pseudonym ?? ''
-  // L'e-mail du compte n'est lu qu'à l'ouverture de la feuille.
-  const email = useSettingsScreen({ enabled: open }).data?.email ?? ''
+  const email = useSettingsScreen().data?.email ?? ''
   const form = useForm({ resolver: zodResolver(contentNoticeSchema), mode: 'onChange', defaultValues: { description: '', goodFaith: false } })
   const [sent, setSent] = useState(false)
-  const { reset } = form
-  useEffect(() => {
-    if (!open) return
-    reset()
-    setSent(false)
-  }, [open, reset])
   const notice = useSubmitContentNotice()
   const report = {
     isPending: notice.isPending,
@@ -56,18 +51,18 @@ export function ReportTopicSheet({ open, onClose, topicId, name }: { open: boole
   }
   const ready = form.formState.isValid && email !== ''
   return (
-    <MobileSheet
-      open={open}
-      onClose={onClose}
+    <FormScreen
       title={sent ? t('report.sent') : t('topicReport.title')}
       subtitle={sent ? undefined : name}
+      back={t('pending.topic')}
+      onBack={onClose}
       footer={
         sent ? (
           <Button full variant="gray" tone="neutral" onPress={onClose}>
             {t('play.close')}
           </Button>
         ) : (
-          <Button full disabled={!ready} loading={report.isPending} onPress={() => void form.handleSubmit((values) => report.mutate(values))()}>
+          <Button full size="L" disabled={!ready} loading={report.isPending} onPress={() => void form.handleSubmit((values) => report.mutate(values))()}>
             {t('report.send')}
           </Button>
         )
@@ -78,12 +73,12 @@ export function ReportTopicSheet({ open, onClose, topicId, name }: { open: boole
           {t('topicReport.thanks')}
         </Text>
       ) : (
-        <View style={{ gap: tokens.space[4] }}>
+        <>
           <Controller
             control={form.control}
             name="category"
             render={({ field }) => (
-              <ListGroup surface="raised">
+              <ListGroup surface="surface">
                 {CONTENT_NOTICE_CATEGORIES.map((item, index) => (
                   <ListRow
                     key={item}
@@ -116,13 +111,13 @@ export function ReportTopicSheet({ open, onClose, topicId, name }: { open: boole
             control={form.control}
             name="goodFaith"
             render={({ field }) => (
-              <ListGroup surface="raised">
+              <ListGroup surface="surface">
                 <ListRow label={t('topicReport.goodFaith')} control="check" on={field.value} onToggle={field.onChange} last />
               </ListGroup>
             )}
           />
-        </View>
+        </>
       )}
-    </MobileSheet>
+    </FormScreen>
   )
 }

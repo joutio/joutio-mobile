@@ -166,6 +166,7 @@ export function DuelSheet({ open, onClose, topic }: { open: boolean; onClose: ()
               label={mode.label}
               sub={mode.sub}
               control="chevron"
+              loading={(mode.value === 'world' && matchmaking.isPending) || (mode.value === 'room' && room.isPending)}
               disabled={busy}
               last={index === MODES().length - 1}
               onPress={() => choose(mode.value)}

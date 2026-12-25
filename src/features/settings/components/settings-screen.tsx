@@ -40,7 +40,6 @@ export function SettingsScreen() {
       title: t('settings.logoutTitle'),
       message: t('settings.logoutText'),
       icon: SignOutIcon,
-      sheet: true,
       actions: [
         { label: t('onboarding.ended.logout'), variant: 'tinted', tone: 'destructive', onPress: () => logout.mutateAsync() },
         { label: t('topic.cancel'), variant: 'plain', tone: 'neutral' },

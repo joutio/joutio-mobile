@@ -2,10 +2,12 @@ import { ScrollEdgeContext } from './scroll-edge'
 import { haptic } from '../haptics'
 import { requireNativeViewManager } from 'expo-modules-core'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
-import { findNodeHandle, ScrollView, View, type ScrollViewInstance, type ScrollViewProps, type StyleProp, type ViewProps, type ViewStyle } from 'react-native'
+import { findNodeHandle, ScrollView, useWindowDimensions, View, type ScrollViewInstance, type ScrollViewProps, type StyleProp, type ViewProps, type ViewStyle } from 'react-native'
 import { createTabList } from 'react-native-collapsible-tabs-native'
 import { useSharedValue, type SharedValue } from 'react-native-reanimated'
-import { useTheme } from '../theme/theme-provider'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import type { ViewRef } from '../a11y'
+import { PullIndicator } from './pull-to-refresh'
 import { withActivePageScrollsToTop } from './tab-page'
 import { useT } from '@/lib/i18n'
 
@@ -14,8 +16,6 @@ interface NativeProps extends ViewProps {
   scrollTag: number
   enabled: boolean
   loading: boolean
-  color: string
-  surface: string
   onLoad: () => void
   onPull: (event: { nativeEvent: { pull: number } }) => void
 }
@@ -39,10 +39,14 @@ export interface DragToLoadMoreProps {
   children: ReactNode
 }
 
-/** Native gesture/indicator; React only coordinates the request. Appending never scrolls the list. */
+/** Native gesture, Joutio indicator; React only coordinates the request. Appending never scrolls the list. */
 export function DragToLoadMore({ enabled, loading = false, onLoadMore, style, overlay = false, resetKey, children }: DragToLoadMoreProps) {
   const t = useT()
-  const { colors } = useTheme()
+  const insets = useSafeAreaInsets()
+  const { height: windowHeight } = useWindowDimensions()
+  const frame = useRef<ViewRef>(null)
+  // Part de la zone sûre basse qui recouvre la liste : l'indicateur se pose au-dessus.
+  const [covered, setCovered] = useState(0)
   const pull = useSharedValue(0)
   const [tag, register] = useState(0)
   const [busy, setBusy] = useState(false)
@@ -107,6 +111,7 @@ export function DragToLoadMore({ enabled, loading = false, onLoadMore, style, ov
   const content = (
     <>
       {children}
+      <PullIndicator pull={pull} refreshing={busy} bottom={overlay ? 0 : covered} threshold={LOAD_MORE_THRESHOLD} />
       {tag > 0 && (
         <NativeControl
           pointerEvents="none"
@@ -116,8 +121,6 @@ export function DragToLoadMore({ enabled, loading = false, onLoadMore, style, ov
           // Only the initiating surface owns the indicator. A shared query may
           // also update a screen underneath the sheet.
           loading={busy}
-          color={colors.muted}
-          surface={colors.surface}
           onLoad={load}
           onPull={(event) => {
             pull.value = event.nativeEvent.pull
@@ -128,7 +131,21 @@ export function DragToLoadMore({ enabled, loading = false, onLoadMore, style, ov
       )}
     </>
   )
-  return <Context.Provider value={value}>{overlay ? content : <View style={[{ flex: 1 }, style]}>{content}</View>}</Context.Provider>
+  return (
+    <Context.Provider value={value}>
+      {overlay ? (
+        content
+      ) : (
+        <View
+          ref={frame}
+          onLayout={() => frame.current?.measureInWindow((_x, y, _width, height) => setCovered(Math.max(0, insets.bottom - (windowHeight - y - height))))}
+          style={[{ flex: 1 }, style]}
+        >
+          {content}
+        </View>
+      )}
+    </Context.Provider>
+  )
 }
 
 /** The same native scroll node is shared with FlashList, tabs and TrueSheet. */

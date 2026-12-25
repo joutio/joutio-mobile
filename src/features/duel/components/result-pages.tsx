@@ -46,6 +46,8 @@ export function ResultPages({ height, page, onPageChange, enabled, children }: R
 
   const pan = usePanGesture({
     enabled,
+    // iPad et simulateur : le défilement à deux doigts change aussi de page.
+    enableTrackpadTwoFingerGesture: true,
     activeOffsetY: [-8, 8],
     failOffsetX: [-12, 12],
     onActivate: () => {

@@ -1,16 +1,18 @@
+import { useState } from 'react'
 import { StyleSheet, View, useWindowDimensions } from 'react-native'
 import { useScreenTopInset } from '../mobile/top-banner'
 import Animated, { useAnimatedStyle } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { CategoryIcon } from '../brand/category-icon'
 import { useReducedMotion } from '../motion'
 import { PlayerName } from '../primitives/player-name'
+import { TitleRibbon } from '../brand/title-ribbon'
 import { Avatar } from '../primitives/avatar'
 import { Badge } from '../primitives/badge'
 import { Pill } from '../primitives/pill'
 import { Text } from '../primitives/text'
+import { TopicChip } from '../primitives/topic-chip'
 import { alpha } from '../theme/color'
-import { ForceDark, useTheme } from '../theme/theme-provider'
+import { useTheme } from '../theme/theme-provider'
 import { keyframe, useTimeline } from '../timeline'
 import { tokens, type CategoryCode, type TierCode } from '../tokens.generated'
 import { currentLanguage, tierKey, translate, useT } from '@/lib/i18n'
@@ -20,9 +22,9 @@ export interface VersusPlayer {
   premium?: boolean
   tier?: TierCode
   src?: string
-  /** Titre porté. */
-  title?: string
-  /** Elo : avec `tier`, pastille de palier « Or · 867 » comme sur Profil ; sans palier (robot, profil en chargement), rien. */
+  /** Titre porté, en ruban à la couleur de **son** palier. Sans titre porté : rien. */
+  title?: { tier: TierCode; text: string }
+  /** Elo : avec `tier`, pastille de palier « Or · 867 » comme sur Profil ; sans palier (profil en chargement), rien. */
   rating?: number
   /** Pays déjà formaté (« 🇫🇷 France »), en pastille neutre comme sur Profil. */
   country?: string
@@ -44,13 +46,23 @@ export interface VersusIntroProps {
   onComplete?: () => void
 }
 
+/** Ruban du titre porté à la largeur de la colonne (260 pt au plus) : un long titre est tronqué, jamais coupé par l'écran. */
+function WornTitle({ title }: { title: NonNullable<VersusPlayer['title']> }) {
+  const [width, setWidth] = useState(220)
+  return (
+    <View onLayout={(event) => setWidth(Math.min(event.nativeEvent.layout.width, 260))} style={{ alignSelf: 'stretch', alignItems: 'center' }}>
+      <TitleRibbon tier={title.tier} text={title.text} width={width} style={{ alignSelf: 'center' }} />
+    </View>
+  )
+}
+
 function Panel({ player, side, t, height }: { player: VersusPlayer; side: 'top' | 'bottom'; t: ReturnType<typeof useTimeline>; height: number }) {
   const tr = useT()
   const { colors } = useTheme()
   const insets = useSafeAreaInsets()
   const screenTop = useScreenTopInset()
   const top = side === 'top'
-  // Halo du palier ; sans palier (robot, profil en chargement) : halo gris neutre, jamais l'accent doré.
+  // Halo du palier ; sans palier (profil en chargement) : halo gris neutre, jamais l'accent doré.
   const glow = player.tier ? tokens.tier[player.tier].hex : colors.muted
   const panel = useAnimatedStyle(() => {
     const y = keyframe(t.value, [
@@ -94,45 +106,44 @@ function Panel({ player, side, t, height }: { player: VersusPlayer; side: 'top' 
       />
       <Animated.View
         style={[
+          // Pile verticale centrée dans la place libre : de la zone sûre au disque « VS » en haut, de la pastille du sujet à
+          // la zone sûre en bas.
           {
             position: 'absolute',
             left: tokens.space[6],
             right: tokens.space[6],
-            flexDirection: top ? 'row' : 'row-reverse',
             alignItems: 'center',
-            gap: tokens.space[5],
+            justifyContent: 'center',
+            gap: tokens.space[3],
           },
-          top ? { top: screenTop + 40 } : { bottom: insets.bottom + 40 },
+          top ? { top: screenTop + tokens.space[3], bottom: 54 } : { top: 94, bottom: insets.bottom + tokens.space[3] },
           content,
         ]}
       >
         <Avatar name={player.name} src={player.src} tier={player.tier} size="xxl" decorative />
-        <View style={{ flexShrink: 1, minWidth: 0, gap: tokens.space[2], alignItems: top ? 'flex-start' : 'flex-end' }}>
-          <PlayerName name={player.name} premium={player.premium} badgeSize={22} variant="title2" weight="700" justify={top ? 'flex-start' : 'flex-end'} />
-          {player.title && (
-            <Text variant="caption" color="muted" numberOfLines={1}>
-              {player.title}
-            </Text>
-          )}
-          {(player.rating !== undefined || player.country || player.detail) && (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tokens.space[3], justifyContent: top ? 'flex-start' : 'flex-end' }}>
-              {player.rating !== undefined && player.tier && (
-                <Badge variant="tier" tier={player.tier}>
-                  {tr('common.dotPair', { a: tr(tierKey(player.tier)), b: player.rating })}
-                </Badge>
-              )}
-              {player.country && <Pill>{player.country}</Pill>}
-              {player.detail && <Pill>{player.detail}</Pill>}
-            </View>
-          )}
+        <View style={{ alignSelf: 'stretch', alignItems: 'center' }}>
+          <PlayerName name={player.name} premium={player.premium} badgeSize={22} variant="title2" weight="700" justify="center" />
         </View>
+        {player.title && <WornTitle title={player.title} />}
+        {(player.rating !== undefined || player.country || player.detail) && (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tokens.space[3], justifyContent: 'center' }}>
+            {player.rating !== undefined && player.tier && (
+              <Badge variant="tier" tier={player.tier}>
+                {tr('common.dotPair', { a: tr(tierKey(player.tier)), b: player.rating })}
+              </Badge>
+            )}
+            {player.country && <Pill>{player.country}</Pill>}
+            {player.detail && <Pill>{player.detail}</Pill>}
+          </View>
+        )}
       </Animated.View>
     </Animated.View>
   )
 }
 
-function Body({ me, opponent, topic, category, rounds, animated = false, duration = 4000, elapsedMs, onComplete }: VersusIntroProps) {
-  const { colors, radius, categoryColor } = useTheme()
+/** Face-à-face plein écran avant la première manche. */
+export function VersusIntro({ me, opponent, topic, category, rounds, animated = false, duration = 4000, elapsedMs, onComplete }: VersusIntroProps) {
+  const { colors, radius } = useTheme()
   const reduced = useReducedMotion()
   const { height } = useWindowDimensions()
   // État tenu : volets fermés, joueurs, VS et puce visibles (≈ 45 % de la séquence).
@@ -140,12 +151,6 @@ function Body({ me, opponent, topic, category, rounds, animated = false, duratio
 
   const cover = useAnimatedStyle(() => ({ opacity: t.value < 0.7401 ? 1 : 0 }))
   const seam = useAnimatedStyle(() => ({
-    opacity: keyframe(t.value, [
-      [0.14, 1],
-      [0.24, 0],
-      [0.64, 0],
-      [0.7, 1],
-    ]),
     transform: [
       {
         scaleX: keyframe(t.value, [
@@ -243,44 +248,8 @@ function Body({ me, opponent, topic, category, rounds, animated = false, duratio
         </Animated.View>
       </View>
       <Animated.View style={[{ position: 'absolute', left: 0, right: 0, top: height / 2 + 54, alignItems: 'center' }, chip]}>
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: tokens.space[3],
-            paddingVertical: tokens.space[2],
-            paddingLeft: tokens.space[2],
-            paddingRight: tokens.space[4],
-            borderRadius: radius.full,
-            backgroundColor: colors.raised,
-          }}
-        >
-          <View
-            style={{
-              width: 24,
-              height: 24,
-              borderRadius: radius.full,
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: categoryColor(category),
-            }}
-          >
-            <CategoryIcon category={category} size={12} weight="fill" color={colors.onAccent} />
-          </View>
-          <Text variant="caption" weight="600">
-            {topic} · {rounds} manches
-          </Text>
-        </View>
+        <TopicChip topic={topic} category={category} detail={`${rounds} manches`} />
       </Animated.View>
     </View>
-  )
-}
-
-/** Face-à-face plein écran avant la première manche. Toujours sombre. */
-export function VersusIntro(props: VersusIntroProps) {
-  return (
-    <ForceDark>
-      <Body {...props} />
-    </ForceDark>
   )
 }

@@ -11,10 +11,12 @@ import {
   EmptyState,
   FeedFooter,
   FireIcon,
+  FloatingButton,
   IconButton,
   Logo,
   GearSixIcon,
   MagnifyingGlassIcon,
+  PlusIcon,
   Pill,
   PremiumBadge,
   Rail,
@@ -41,7 +43,7 @@ import {
   TOP_BAR_HEIGHT,
 } from '@/design-system'
 import { contentOfPages } from '@joutio/client/core'
-import { useFollowedTopicsScreen, useHomeScreen } from '@joutio/client/home'
+import { useFollowedTopicsScreen, useHomeScreen, useShellScreen } from '@joutio/client/home'
 import type { TopicCategory, TopicItem } from '@joutio/client/topics'
 import { useWorkshopScreen } from '@joutio/client/workshop'
 import { MyTopicsList } from '@/features/authoring'
@@ -330,6 +332,7 @@ const BAR_SHIFT = 10
 export function HomeScreen() {
   const t = useT()
   const home = useHomeScreen()
+  const moderation = useShellScreen().data?.moderationBadge
   const [selected, setSelected] = useState<TopicCategory[]>([])
   const followedList = useFollowedTopicsScreen({ categories: selected })
   // Onglet Création : Mes sujets (`creation.md` § 1), entrée unique depuis le 2026-11-13.
@@ -397,13 +400,21 @@ export function HomeScreen() {
   )
 
   return (
-    <Screen inTabs scroll={false} header={header}>
+    <Screen scroll={false} header={header}>
       <TabsScrollView
         tabsRef={tabsRef}
         label={t('home.tabs')}
         initialValue="for-you"
         scroll={scroll}
         onStuckChange={setStuck}
+        floating={(tab) =>
+          tab === 'creation' &&
+          workshop.data && (
+            <FloatingButton icon={PlusIcon} onPress={() => router.push('/workshop/new')}>
+              {t('workshop.create')}
+            </FloatingButton>
+          )
+        }
         // Tiré vers le bas : les écrans de l'Accueil se relisent (en-tête et rails, sujets suivis, mes sujets).
         onRefresh={() => Promise.all([home.refetch(), followedList.refetch(), workshop.refetch()])}
         header={
@@ -434,6 +445,7 @@ export function HomeScreen() {
         pages={TABS.map((page) => ({
           ...page,
           label: t(page.label),
+          badge: page.value === 'creation' ? moderation : undefined,
           content: <TabPage tab={page.value} home={home} followed={{ list: followedList, selected, onSelect: setSelected }} workshop={workshop} />,
         }))}
       />

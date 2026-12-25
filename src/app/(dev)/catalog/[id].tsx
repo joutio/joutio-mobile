@@ -1,31 +1,24 @@
-import { Stack, useLocalSearchParams } from 'expo-router'
-import { EmptyState, Screen, tokens, WarningIcon } from '@/design-system'
+import { useLocalSearchParams } from 'expo-router'
+import { EmptyState, MobileTopBar, Screen, tokens, WarningIcon } from '@/design-system'
 import { ThemeSwitch } from '@/dev/catalog/kit'
 import { CATALOG } from '@/dev/catalog/registry'
+import { router } from '@/shared/navigation/router'
 
 export default function CatalogEntryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const entry = CATALOG.find((candidate) => candidate.id === id)
-  const header = <Stack.Screen options={{ title: entry?.title ?? 'Introuvable', headerShown: !entry?.fullscreen }} />
+  const header = <MobileTopBar variant="inline" back="Catalogue" onBack={() => router.back()} title={entry?.title ?? 'Introuvable'} />
 
   if (!entry) {
     return (
-      <Screen nativeHeader scroll={false}>
-        {header}
+      <Screen header={header} scroll={false}>
         <EmptyState fill icon={WarningIcon} title="Composant introuvable" />
       </Screen>
     )
   }
-  if (entry.fullscreen)
-    return (
-      <>
-        {header}
-        <entry.Demo />
-      </>
-    )
+  if (entry.fullscreen) return <entry.Demo />
   return (
-    <Screen nativeHeader contentStyle={{ padding: tokens.space[5], gap: tokens.space[6] }} scrollProps={{ keyboardShouldPersistTaps: 'handled' }}>
-      {header}
+    <Screen header={header} contentStyle={{ padding: tokens.space[5], gap: tokens.space[6] }} scrollProps={{ keyboardShouldPersistTaps: 'handled' }}>
       <ThemeSwitch />
       <entry.Demo />
     </Screen>

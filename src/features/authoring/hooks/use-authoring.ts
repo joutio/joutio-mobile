@@ -41,11 +41,14 @@ function offerPremium(error: unknown): boolean {
  */
 export function useWorkshopCommand(feedback: CommandFeedback) {
   const [pending, setPending] = useState(false)
-  const run = (work: () => Promise<unknown>, then?: () => void) => {
+  /** La promesse ne rejette jamais, le refus est annoncé ici : un dialog sans contrôle d'origine la rend (`confirm`, `leave`). */
+  const send = (work: () => Promise<unknown>, then: (() => void) | undefined, leaving: boolean) => {
     setPending(true)
-    work()
+    let accepted = false
+    return work()
       .then(
         () => {
+          accepted = true
           if (feedback.success) toast.success(t(feedback.success))
           then?.()
         },
@@ -54,9 +57,15 @@ export function useWorkshopCommand(feedback: CommandFeedback) {
           toast.error(t(feedback.error), { description: t(feedback.description ?? 'home.errorText') })
         },
       )
-      .finally(() => setPending(false))
+      .finally(() => {
+        if (!(leaving && accepted)) setPending(false)
+      })
   }
-  return { pending, run }
+  const confirm = (work: () => Promise<unknown>, then?: () => void) => send(work, then, false)
+  const run = (work: () => Promise<unknown>, then?: () => void) => void confirm(work, then)
+  /** Comme `confirm`, pour une commande dont le succès quitte l'écran : il reste en attente jusqu'à son départ. */
+  const leave = (work: () => Promise<unknown>, then: () => void) => send(work, then, true)
+  return { pending, run, confirm, leave }
 }
 
 /**

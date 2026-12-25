@@ -22,7 +22,7 @@ import {
   tokens,
   WarningCircleIcon,
 } from '@/design-system'
-import { streakHint, useProfileScreen, useStreakScreen, weekOf } from '@joutio/client/player'
+import { useProfileScreen, useStreakScreen } from '@joutio/client/player'
 import { ProfileNotificationButton } from '@/features/notifications/components/profile-notification-button'
 import { formatNumber, tierLabel } from '@/features/topic/lib/format'
 import { useShare } from '@/features/share'
@@ -31,15 +31,16 @@ import { tierOf } from '@/shared/utils/tier'
 import { badgesSummary, familiesOf, type BadgeFamilySummary } from '../lib/badges'
 import { titleLabel } from '../lib/format'
 import { BadgeFamilySheet, RanksSheet } from './profile-sheets'
-import { BadgesTab, HistoryTab, StatsTab, TitlesTab } from './profile-tabs'
+import { BadgesTab, GamesTab, StatsTab, TitlesTab } from './profile-tabs'
+import { StreakTab } from './streak-tab'
 import { currentLanguage, useLanguage, useT } from '@/lib/i18n'
 
-type Tab = 'stats' | 'badges' | 'titles' | 'history'
+type Tab = 'games' | 'stats' | 'streak' | 'badges' | 'titles'
 
 /**
  * Profil (`design/specs/screens/profil.md`) : bannière en parallaxe avec avatar et pseudonyme centrés, titre porté,
- * rang, pays et compteurs, puis onglets Statistiques, Badges, Titres et Historique, tous lus sur `ProfileScreen` (la
- * semaine de série vient de l'écran Série, partagé avec le calendrier). C'est un onglet : pas de retour.
+ * rang, pays et compteurs, puis onglets Parties, Statistiques, Série, Badges et Titres, lus sur `ProfileScreen` sauf la Série (écran
+ * Série). C'est un onglet : pas de retour.
  */
 export function ProfileScreen() {
   const t = useT()
@@ -157,31 +158,35 @@ export function ProfileScreen() {
           </View>
         }
         tabsLabel={t('profile.tabs')}
-        initialTab="stats"
+        initialTab="games"
         tabs={[
+          {
+            value: 'games',
+            label: t('profile.tabGames'),
+            content: <GamesTab games={data?.recentGames} />,
+          },
           {
             value: 'stats',
             label: t('profile.tabStats'),
             content: stats ? (
               <StatsTab
-                streak={
-                  activity.data
-                    ? { count: activity.data.currentStreak, hint: streakHint(activity.data, t, new Date()), week: weekOf(activity.data, new Date()) }
-                    : undefined
-                }
                 tier={tier}
                 rating={rating ?? 0}
                 wins={stats.wins}
                 draws={stats.draws}
                 losses={stats.losses}
                 topics={stats.topics}
-                onStreak={() => router.push('/profile/streak')}
                 onRanks={() => setRanksOpen(true)}
                 onPlayed={() => router.push('/profile/played')}
               />
             ) : (
               <TabSkeleton />
             ),
+          },
+          {
+            value: 'streak',
+            label: t('profile.streak'),
+            content: <StreakTab activity={activity} />,
           },
           {
             value: 'badges',
@@ -193,13 +198,8 @@ export function ProfileScreen() {
             label: t('workshop.titles'),
             content: <TitlesTab titles={data?.recentTitles} equipped={worn} onAll={() => router.push('/profile/titles')} />,
           },
-          {
-            value: 'history',
-            label: t('profile.tabHistory'),
-            content: <HistoryTab games={data?.recentGames} />,
-          },
         ]}
-        // Tout ce que la page affiche : l'écran du profil et la semaine de série.
+        // Tout ce que la page affiche : l'écran du profil et celui de la série.
         onRefresh={() => Promise.all([screen.refetch(), activity.refetch()])}
       />
       <RanksSheet open={ranksOpen} onClose={() => setRanksOpen(false)} name={name} avatar={avatar} tier={tier} />

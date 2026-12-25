@@ -39,7 +39,7 @@ export function RoundDots({ results, size = 24, style }: RoundDotsProps) {
       case 'current':
         return { borderWidth: 2, borderColor: colors.text }
       case 'upcoming':
-        return { backgroundColor: colors.raised }
+        return { backgroundColor: colors.border }
       case 'unplayed':
         return { borderWidth: 1, borderColor: colors.border }
       case 'bonus':

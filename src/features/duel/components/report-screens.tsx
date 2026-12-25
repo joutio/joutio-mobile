@@ -2,10 +2,15 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { playerReportSchema, useReportPlayer, type PlayerReportReason } from '@joutio/client/player'
 import { MAX_REPORT_COMMENT, questionReportSchema, useReportQuestion, type QuestionReportReason } from '@joutio/client/workshop'
 import { Controller, useForm } from 'react-hook-form'
-import { useEffect, useRef, useState } from 'react'
+import { useLocalSearchParams } from 'expo-router'
+import { useState } from 'react'
 import { View } from 'react-native'
-import { Button, Field, ListGroup, ListRow, MobileSheet, Text, toast, tokens } from '@/design-system'
+import { Button, Field, FormScreen, ListGroup, ListRow, Text, toast, tokens } from '@/design-system'
+import { BlockPlayerDialog } from '@/features/social/components/block-player-dialog'
+import { useBlockPlayer } from '@/features/social/hooks/use-social'
 import { currentLanguage, t, useT } from '@/lib/i18n'
+import { router } from '@/shared/navigation/router'
+import { useReportedQuestions } from '../reported-store'
 
 const PLAYER_REASONS = (): { value: PlayerReportReason; label: string; sub: string }[] => [
   { value: 'HARASSMENT', label: t('report.player.HARASSMENT'), sub: t('report.player.HARASSMENT.sub') },
@@ -32,7 +37,7 @@ function Reasons<T extends string>({
   onChange: (next: T[]) => void
 }) {
   return (
-    <ListGroup>
+    <ListGroup surface="surface">
       {items.map((item, index) => (
         <ListRow
           key={item.value}
@@ -48,96 +53,74 @@ function Reasons<T extends string>({
   )
 }
 
-/** Remet le formulaire à zéro à chaque ouverture. */
-function useReset(open: boolean, reset: () => void) {
-  useEffect(() => {
-    if (open) reset()
-    // Seule l'ouverture compte.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open])
-}
+const back = () => router.back()
 
-/**
- * Signaler un joueur depuis le résultat d'un duel ou sa fiche (`POST /api/players/{id}/reports`, motifs
- * `PlayerReportReason`, le duel en contexte). Après l'envoi : « Bloquer {pseudo} » ou « Fermer » (`resultat.md`
- * § Signalements) ; seulement « Fermer » si le joueur est déjà bloqué.
- */
-export function ReportPlayerSheet({
-  open,
-  onClose,
-  userId,
-  name,
-  gameId,
-  subtitle,
-  onBlock,
-}: {
-  open: boolean
-  onClose: () => void
-  userId: string
+export interface ReportPlayerParams {
+  playerId: string
   name: string
   /** Duel de contexte, absent depuis une fiche joueur. */
   gameId?: string
   subtitle?: string
-  /** Proposé après l'envoi : ferme la feuille puis ouvre la confirmation de blocage. Absent si déjà bloqué. */
-  onBlock?: () => void
-}) {
+  /** Propose « Bloquer » après l'envoi (absent si le joueur l'est déjà). */
+  canBlock?: string
+  [key: string]: string | undefined
+}
+
+/**
+ * Signaler un joueur depuis le résultat d'un duel ou sa fiche (`POST /api/players/{id}/reports`, motifs
+ * `PlayerReportReason`, le duel en contexte), sur son écran. Après l'envoi : « Bloquer {pseudo} » ou « Fermer »
+ * (`resultat.md` § Signalements) ; seulement « Fermer » si le joueur est déjà bloqué.
+ */
+export function ReportPlayerScreen() {
   const t = useT()
+  const { playerId, name, gameId, subtitle, canBlock } = useLocalSearchParams<ReportPlayerParams>()
   const form = useForm({ resolver: zodResolver(playerReportSchema), mode: 'onChange', defaultValues: { reasons: [] as PlayerReportReason[], comment: '' } })
-  // « Bloquer » : la confirmation (un `Modal`) s'ouvre une fois la feuille retirée, pas pendant sa fermeture.
-  const blockAfterClose = useRef(false)
   const [sent, setSent] = useState(false)
-  useReset(open, () => {
-    form.reset()
-    setSent(false)
-  })
+  const [blockOpen, setBlockOpen] = useState(false)
+  const block = useBlockPlayer({ playerId, pseudonym: name })
   const command = useReportPlayer()
   const report = {
     isPending: command.isPending,
     mutate: ({ reasons, comment }: { reasons: PlayerReportReason[]; comment: string }) => {
       command.mutate(
-        { path: { playerId: userId }, body: { reasons, comment: comment || null, gameId: gameId || null } },
+        { path: { playerId: playerId }, body: { reasons, comment: comment || null, gameId: gameId || null } },
         { onSuccess: () => setSent(true), onError: () => toast.error(t('report.error'), { description: t('home.errorText') }) },
       )
     },
   }
   return (
-    <MobileSheet
-      open={open}
-      onClose={onClose}
-      onDismissed={() => {
-        if (!blockAfterClose.current) return
-        blockAfterClose.current = false
-        onBlock?.()
-      }}
+    <FormScreen
       title={sent ? t('report.sent') : t('report.playerTitle', { name })}
       subtitle={sent ? undefined : subtitle}
+      back={gameId ? t('result.details') : t('player.title')}
+      onBack={back}
+      overlay={<BlockPlayerDialog open={blockOpen} name={name} onClose={() => setBlockOpen(false)} onConfirm={() => block.mutate(true, back)} />}
       footer={
         sent ? (
-          onBlock ? (
+          canBlock ? (
             <View style={{ gap: tokens.space[3] }}>
               <Button
                 full
                 variant="tinted"
                 tone="destructive"
-                onPress={() => {
-                  blockAfterClose.current = true
-                  onClose()
-                }}
+                loading={block.isPending || block.isSuccess}
+                onPress={() => setBlockOpen(true)}
               >
                 {t('report.block', { name })}
               </Button>
-              <Button full variant="plain" tone="neutral" onPress={onClose}>
+              <Button full variant="plain" tone="neutral" onPress={back}>
                 {t('play.close')}
               </Button>
             </View>
           ) : (
-            <Button full variant="gray" tone="neutral" onPress={onClose}>
+            <Button full variant="gray" tone="neutral" onPress={back}>
               {t('play.close')}
             </Button>
           )
         ) : (
           <Button
             full
+            size="L"
             disabled={!form.formState.isValid}
             loading={report.isPending}
             onPress={() => void form.handleSubmit((values) => report.mutate(values))()}
@@ -149,10 +132,10 @@ export function ReportPlayerSheet({
     >
       {sent ? (
         <Text variant="callout" color="muted" align="center">
-          {onBlock ? t('report.thanksBlock') : t('report.playerThanks')}
+          {canBlock ? t('report.thanksBlock') : t('report.playerThanks')}
         </Text>
       ) : (
-        <View style={{ gap: tokens.space[4] }}>
+        <>
           <Controller
             control={form.control}
             name="reasons"
@@ -174,42 +157,32 @@ export function ReportPlayerSheet({
             )}
           />
           <Text variant="caption" color="muted" align="center">
-            {t('report.playerAnonymous', { name })}
+            {t('report.anonymous', { name })}
           </Text>
-        </View>
+        </>
       )}
-    </MobileSheet>
+    </FormScreen>
   )
 }
 
-/**
- * Signaler la question d'une manche (`POST /api/questions/{id}/reports`), empilé sur Détails du duel. Plusieurs motifs ;
- * « L'image » seulement si la question en a une.
- */
-export function ReportQuestionSheet({
-  open,
-  onClose,
-  questionId,
-  gameId,
-  hasImage,
-  subtitle,
-  onSent,
-}: {
-  open: boolean
-  onClose: () => void
-  questionId: string | null
+export interface ReportQuestionParams {
+  questionId: string
   gameId: string
-  hasImage: boolean
+  hasImage?: string
   subtitle: string
-  onSent: () => void
-}) {
+  [key: string]: string | undefined
+}
+
+/**
+ * Signaler la question d'une manche (`POST /api/questions/{id}/reports`), ouvert depuis Détails du duel. Plusieurs
+ * motifs ; « L'image » seulement si la question en a une.
+ */
+export function ReportQuestionScreen() {
   const t = useT()
+  const { questionId, gameId, hasImage, subtitle } = useLocalSearchParams<ReportQuestionParams>()
+  const markReported = useReportedQuestions((state) => state.add)
   const form = useForm({ resolver: zodResolver(questionReportSchema), mode: 'onChange', defaultValues: { reasons: [] as QuestionReportReason[], comment: '' } })
   const [sent, setSent] = useState(false)
-  useReset(open, () => {
-    form.reset()
-    setSent(false)
-  })
   const command = useReportQuestion()
   const report = {
     isPending: command.isPending,
@@ -219,7 +192,7 @@ export function ReportQuestionSheet({
         {
           onSuccess: () => {
             setSent(true)
-            onSent()
+            markReported(questionId)
           },
           onError: () => toast.error(t('report.error'), { description: t('home.errorText') }),
         },
@@ -228,22 +201,23 @@ export function ReportQuestionSheet({
   }
   const items = QUESTION_REASONS().filter((item) => hasImage || item.value !== 'IMAGE')
   return (
-    <MobileSheet
-      open={open}
-      onClose={onClose}
+    <FormScreen
       title={sent ? t('report.sent') : t('result.reportQuestion')}
       subtitle={sent ? undefined : subtitle}
+      back={t('result.details')}
+      onBack={back}
       footer={
         sent ? (
-          <Button full variant="gray" tone="neutral" onPress={onClose}>
+          <Button full variant="gray" tone="neutral" onPress={back}>
             {t('play.close')}
           </Button>
         ) : (
           <Button
             full
-            disabled={!form.formState.isValid || !questionId}
+            size="L"
+            disabled={!form.formState.isValid}
             loading={report.isPending}
-            onPress={() => void form.handleSubmit((values) => questionId && report.mutate({ question: questionId, ...values }))()}
+            onPress={() => void form.handleSubmit((values) => report.mutate({ question: questionId, ...values }))()}
           >
             {t('report.send')}
           </Button>
@@ -255,7 +229,7 @@ export function ReportQuestionSheet({
           {t('report.questionThanks')}
         </Text>
       ) : (
-        <View style={{ gap: tokens.space[4] }}>
+        <>
           <Text variant="callout" color="muted" align="center">
             {t('report.questionIntro')}
           </Text>
@@ -266,7 +240,7 @@ export function ReportQuestionSheet({
             render={({ field }) => (
               <Field
                 label={t('report.details')}
-                placeholder={t('mobile.common.optional')}
+                placeholder={t('report.questionPlaceholder')}
                 multiline
                 value={field.value}
                 maxLength={MAX_REPORT_COMMENT}
@@ -275,8 +249,8 @@ export function ReportQuestionSheet({
               />
             )}
           />
-        </View>
+        </>
       )}
-    </MobileSheet>
+    </FormScreen>
   )
 }

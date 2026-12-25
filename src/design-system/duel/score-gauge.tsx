@@ -29,7 +29,7 @@ export function ScoreGauge({ value, max, state = 'rest', label = t('ds.score'), 
   }, [bounded, max, reduced, height])
 
   const fill = useAnimatedStyle(() => ({ transform: [{ scaleY: height.value }] }))
-  const color = state === 'correct' ? colors.correct : state === 'wrong' ? colors.wrong : colors.accent
+  const color = state === 'correct' ? colors.correct : state === 'wrong' ? colors.wrong : colors.accentInk
   return (
     <View
       accessible

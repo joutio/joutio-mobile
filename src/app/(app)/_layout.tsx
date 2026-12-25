@@ -3,7 +3,7 @@ import { IncomingRematch } from '@/features/play/components/incoming-rematch'
 import { Stack } from 'expo-router'
 import { useRef, useState } from 'react'
 import { View } from 'react-native'
-import { nativeHeaderOptions, TopBannerProvider, useTheme } from '@/design-system'
+import { TopBannerProvider, useTheme } from '@/design-system'
 import { AcceptedChallengeRuntime } from '@/features/challenges/accepted-challenge'
 import { NotificationsRuntime } from '@/features/notifications/components/notifications-runtime'
 import { PremiumHost } from '@/features/premium/premium-host'
@@ -36,25 +36,23 @@ export default function AppLayout() {
           )
         }
       >
-        <Stack screenOptions={nativeHeaderOptions(theme)}>
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.bg } }}>
+          <Stack.Screen name="(tabs)" />
           {/* Tâches ciblées (`navigation.md`) : atelier d'un sujet et suppression de compte, sans barre d'onglets. */}
-          <Stack.Screen name="workshop" options={{ headerShown: false }} />
-          <Stack.Screen name="delete-account" options={{ headerShown: false }} />
+          <Stack.Screen name="workshop" />
+          <Stack.Screen name="delete-account" />
           {/* Salon : page classique avec retour. Matchmaking et duel gardent leur présentation immersive. */}
-          <Stack.Screen name="room/[roomId]" options={{ headerShown: false, presentation: 'card' }} />
-          <Stack.Screen name="matchmaking/[matchmakingId]" options={{ headerShown: false, animation: 'fade', gestureEnabled: false }} />
-          <Stack.Screen name="duel/[gameId]" options={{ headerShown: false, animation: 'fade', gestureEnabled: false }} />
+          <Stack.Screen name="room/[roomId]" options={{ presentation: 'card' }} />
+          <Stack.Screen name="matchmaking/[matchmakingId]" options={{ animation: 'fade', gestureEnabled: false }} />
+          <Stack.Screen name="duel/[gameId]" options={{ animation: 'fade', gestureEnabled: false }} />
           {/* Résultat d'une partie passée, ouvert depuis l'historique : le retour ramène à la liste. */}
-          <Stack.Screen name="result/[gameId]/index" options={{ headerShown: false, animation: 'fade' }} />
+          <Stack.Screen name="result/[gameId]/index" options={{ animation: 'fade' }} />
           {/* Chat d'après-duel : écran poussé, le retour retrouve le résultat. */}
-          <Stack.Screen name="result/[gameId]/chat" options={{ headerShown: false, animation: 'slide_from_right' }} />
-          {/* Éditeur d'avatar : modale plein écran, sans barre d'onglets (Annuler / Enregistrer). */}
-          <Stack.Screen name="avatar" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
-          {/* Éditer le profil (editer-profil.md) : tâche ciblée, Annuler / Enregistrer, sans barre d'onglets. */}
-          <Stack.Screen name="edit-profile" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
-          {/* Éditeur de question (Mes sujets) : modale plein écran, Annuler / Enregistrer. */}
-          <Stack.Screen name="question-editor" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
+          <Stack.Screen name="result/[gameId]/chat" options={{ animation: 'slide_from_right' }} />
+          {/* Écrans de formulaire (`FormScreen`), sans barre d'onglets : avatar, profil, éditeur de question. */}
+          <Stack.Screen name="avatar" />
+          <Stack.Screen name="edit-profile" />
+          <Stack.Screen name="question-editor" />
         </Stack>
       </TopBannerProvider>
       <BannerGameWatch onChange={setBannerGame} />

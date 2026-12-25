@@ -5,6 +5,7 @@ import { HAIRLINE } from '../theme/hairline'
 import { useTheme } from '../theme/theme-provider'
 import { tokens, type CategoryCode } from '../tokens.generated'
 import { PressableScale } from './pressable-scale'
+import { Spinner } from './spinner'
 import { Text } from './text'
 import { TopicVisual } from './topic-visual'
 import { categoryKey, t } from '@/lib/i18n'
@@ -31,6 +32,8 @@ export interface TopicRowProps {
   onPress?: () => void
   /** Actions en attente (Mes sujets › À traiter) : pastille `accent`, `9+` au-delà de 9 ; la sous-ligne ne change pas. */
   badge?: number
+  /** Envoi déclenché par la ligne : spinner à la place du chevron, ligne désactivée. */
+  loading?: boolean
   style?: StyleProp<ViewStyle>
 }
 
@@ -48,6 +51,7 @@ export function TopicRow({
   onPress,
   disabled = false,
   badge,
+  loading = false,
   style,
 }: TopicRowProps) {
   const { colors } = useTheme()
@@ -57,8 +61,8 @@ export function TopicRow({
     <PressableScale
       accessibilityRole={radio ? 'radio' : 'link'}
       accessibilityLabel={`${title}, ${sub}${badge ? t('ds.toHandleSuffix', { count: badge }) : ''}`}
-      accessibilityState={radio ? { checked: on } : undefined}
-      disabled={disabled}
+      accessibilityState={{ ...(radio && { checked: on }), busy: loading }}
+      disabled={disabled || loading}
       pressedScale={1}
       ripple
       haptic={radio ? 'selection' : undefined}
@@ -89,7 +93,9 @@ export function TopicRow({
         </Text>
       </View>
       {badge !== undefined && badge > 0 && <CountBadge count={badge} />}
-      {radio ? (
+      {loading ? (
+        <Spinner size={20} color={colors.muted} />
+      ) : radio ? (
         <SelectIcon size={24} weight={on ? 'fill' : 'regular'} color={on ? colors.accentInk : colors.muted} />
       ) : (
         <CaretRightIcon size={20} color={colors.muted} />

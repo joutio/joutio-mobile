@@ -22,8 +22,8 @@ export function Badge({ variant = 'neutral', tier = 'OR', style, children }: Bad
     correct: { background: alpha(colors.correct, 0.16), foreground: colors.correct },
     wrong: { background: alpha(colors.wrong, 0.16), foreground: colors.wrong },
     outline: { background: 'transparent', foreground: colors.muted, border: colors.border },
-    // Le Fer est sombre : son texte prend le blanc du thème dark.
-    tier: { background: tokens.tier[tier].hex, foreground: tier === 'FER' ? tokens.color.dark.text : colors.onAccent },
+    // Le Fer est sombre : son texte est blanc dans les deux thèmes.
+    tier: { background: tokens.tier[tier].hex, foreground: tier === 'FER' ? colors.onMedia : colors.onAccent },
   }
   const { background, foreground, border } = styles[variant]
   return (

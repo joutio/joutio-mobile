@@ -28,7 +28,7 @@ function toAnswerList(record: Partial<Record<QuestionChoice, string>> | undefine
 
 export interface UseDuelArenaParams {
   gameId: string
-  /** État du duel vu par le joueur (écran, puis canal de la partie). */
+  /** État du duel vu par le joueur (écran, puis états poussés). */
   game: DuelState
   /** Horloge serveur corrigée (ms epoch), rafraîchie par le tick de l'arène. */
   now: number

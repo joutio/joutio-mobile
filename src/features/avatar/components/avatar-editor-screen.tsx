@@ -1,11 +1,11 @@
 import { router } from '@/shared/navigation/router'
 import { useMemo, useState, type ReactNode } from 'react'
 import { useWindowDimensions, View } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
   Avatar,
+  Button,
   ColorSwatch,
-  MobileTopBar,
+  FormScreen,
   OptionTile,
   RadioGroup,
   RewardCard,
@@ -13,11 +13,8 @@ import {
   TabScrollView,
   TabsScrollView,
   tokens,
-  useTheme,
   type TabsScrollPage,
-  TopBannerFrame,
   toast,
-  useScreenTopInset,
 } from '@/design-system'
 import { useSessionScreen } from '@joutio/client/account'
 import { useAvatarScreen, useWearAvatar, type PlayerAvatar } from '@joutio/client/player'
@@ -67,9 +64,6 @@ function Section({ title, children }: { title?: string; children: ReactNode }) {
  */
 export function AvatarEditorScreen() {
   const t = useT()
-  const { colors } = useTheme()
-  const insets = useSafeAreaInsets()
-  const screenTop = useScreenTopInset()
   const { width: screenWidth } = useWindowDimensions()
   const tile = { width: tileWidth(screenWidth) }
   const pseudonym = useSessionScreen().data?.player?.pseudonym
@@ -175,23 +169,28 @@ export function AvatarEditorScreen() {
   const pages = [stylePage, ...sectionPages]
 
   return (
-    <TopBannerFrame style={{ backgroundColor: colors.bg }}>
-      <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: screenTop, paddingBottom: insets.bottom }}>
-        <MobileTopBar
-          variant="modal"
-          title={t('avatar.title')}
-          cancel={t('topic.cancel')}
-          confirm={t('settings.save')}
-          confirmLoading={save.isPending}
-          confirmDisabled={!changed || save.isPending}
-          onCancel={() => router.back()}
-          onConfirm={() => {
+    <FormScreen
+      title={t('avatar.title')}
+      back={t('profile.edit')}
+      onBack={() => router.back()}
+      fill
+      footer={
+        <Button
+          full
+          size="L"
+          loading={save.isPending || save.isSuccess}
+          disabled={!changed || save.isPending || save.isSuccess}
+          onPress={() => {
             save.mutate(
               { body: choice },
               { onSuccess: () => router.back(), onError: () => toast.error(t('settings.saveError'), { description: t('home.errorText') }) },
             )
           }}
-        />
+        >
+          {t('settings.save')}
+        </Button>
+      }
+    >
         <View style={{ alignItems: 'center', gap: tokens.space[3], paddingVertical: tokens.space[4] }}>
           <Avatar name={pseudonym ?? t('common.me')} src={render(choice)} size="preview" />
         </View>
@@ -206,7 +205,6 @@ export function AvatarEditorScreen() {
             scrollableTabs={pages.length > 4}
           />
         </View>
-      </View>
-    </TopBannerFrame>
+    </FormScreen>
   )
 }

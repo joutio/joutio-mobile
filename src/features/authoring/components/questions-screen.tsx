@@ -62,7 +62,7 @@ const SORTS: readonly { value: QuestionSort; label: MessageKey }[] = [
   { value: 'ALPHABETICAL', label: 'workshop.sortAlpha' },
 ]
 
-/** « Tous les statuts » laisse de côté les archivées : on les retrouve par leur filtre. */
+/** « Tous les statuts » montre aussi les archivées, reconnaissables à leur pastille. */
 const STATUS_FILTERS: readonly { value: StatusFilter; label: MessageKey }[] = [
   { value: 'ALL', label: 'workshop.statusAll' },
   { value: 'APPROVED', label: STATUS_LABEL.APPROVED },
@@ -106,7 +106,7 @@ export interface QuestionsRouteParams {
   [key: string]: string | undefined
 }
 
-/** Ouvre l'éditeur de question en modale (création sans `questionId`). */
+/** Ouvre l'éditeur de question (création sans `questionId`). */
 export function openQuestionEditor(topicId: string, questionId?: string, resolveReports = false) {
   router.push({
     pathname: '/question-editor',

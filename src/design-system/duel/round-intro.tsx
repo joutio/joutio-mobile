@@ -1,10 +1,10 @@
-import { StyleSheet, View } from 'react-native'
-import Animated, { useAnimatedStyle } from 'react-native-reanimated'
-import { CategoryIcon } from '../brand/category-icon'
+import { StyleSheet, useWindowDimensions, View } from 'react-native'
+import Animated, { useAnimatedStyle, useDerivedValue } from 'react-native-reanimated'
 import { LightningIcon } from '../icons'
 import { useReducedMotion } from '../motion'
 import { Text } from '../primitives/text'
-import { ForceDark, useTheme } from '../theme/theme-provider'
+import { TopicChip } from '../primitives/topic-chip'
+import { useTheme } from '../theme/theme-provider'
 import { keyframe, useTimeline } from '../timeline'
 import { tokens, type CategoryCode } from '../tokens.generated'
 import { RoundDots, type RoundResult } from './round-dots'
@@ -24,24 +24,43 @@ export interface RoundIntroProps {
   onComplete?: () => void
 }
 
-function Body({ round, total, topic, category, results, bonus = false, animated = false, duration = 1900, elapsedMs, onComplete }: RoundIntroProps) {
+/** Annonce plein écran d'une manche. */
+export function RoundIntro({
+  round,
+  total,
+  topic,
+  category,
+  results,
+  bonus = false,
+  animated = false,
+  duration = 1900,
+  elapsedMs,
+  onComplete,
+}: RoundIntroProps) {
   const tr = useT()
-  const { colors, radius, categoryColor } = useTheme()
+  const { colors, radius } = useTheme()
   const reduced = useReducedMotion()
+  const { width } = useWindowDimensions()
   const t = useTimeline({ duration, elapsedMs, animated: animated && !reduced, held: 0.5, onComplete })
 
-  // Bandeau : s'ouvre depuis la gauche, tient, se referme vers la droite (`clip-path: inset` du lab).
-  const band = useAnimatedStyle(() => {
-    const open = keyframe(t.value, [
+  // Bandeau : s'ouvre depuis la gauche, tient, se referme vers la droite, en découvrant puis recouvrant son contenu
+  // (`clip-path: inset` du lab). Deux fenêtres à `overflow` masqué, chacune contrebalancée : `transform` seulement.
+  const opened = useDerivedValue(() =>
+    keyframe(t.value, [
       [0, 0],
       [0.14, 1],
-    ])
-    const close = keyframe(t.value, [
+    ]),
+  )
+  const closed = useDerivedValue(() =>
+    keyframe(t.value, [
       [0.82, 0],
       [0.96, 1],
-    ])
-    return { transform: [{ scaleX: open - close }], transformOrigin: close > 0 ? 'right' : 'left' }
-  })
+    ]),
+  )
+  const right = useAnimatedStyle(() => ({ transform: [{ translateX: (opened.value - 1) * width }] }))
+  const rightBack = useAnimatedStyle(() => ({ transform: [{ translateX: (1 - opened.value) * width }] }))
+  const left = useAnimatedStyle(() => ({ transform: [{ translateX: closed.value * width }] }))
+  const leftBack = useAnimatedStyle(() => ({ transform: [{ translateX: -closed.value * width }] }))
   const number = useAnimatedStyle(() => ({
     opacity: keyframe(t.value, [
       [0.06, 0],
@@ -103,40 +122,39 @@ function Body({ round, total, topic, category, results, bonus = false, animated 
       accessibilityLabel={`Manche ${round} sur ${total}${bonus ? ', question bonus, points doublés' : ''}`}
       style={[StyleSheet.absoluteFill, { justifyContent: 'center', gap: tokens.space[6], backgroundColor: colors.bg }]}
     >
-      <Animated.View style={[{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: tokens.space[3] }, rise]}>
-        <View
-          style={{
-            width: 24,
-            height: 24,
-            borderRadius: radius.sm,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: categoryColor(category),
-          }}
-        >
-          <CategoryIcon category={category} size={14} weight="fill" color={colors.onAccent} />
-        </View>
-        <Text variant="callout" weight="600" color="muted">
-          {topic}
-        </Text>
+      <Animated.View style={[{ alignItems: 'center', paddingHorizontal: tokens.space[5] }, rise]}>
+        <TopicChip topic={topic} category={category} />
       </Animated.View>
-      <View style={{ height: 136, justifyContent: 'center' }}>
-        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.accent }, band]} />
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: tokens.space[5] }}>
-          <Animated.View style={number}>
-            <Text variant="numericGiant" color="onAccent">
-              {round}
-            </Text>
+      <View style={{ height: 136 }}>
+        <Animated.View style={[StyleSheet.absoluteFill, { overflow: 'hidden' }, right]}>
+          <Animated.View style={[StyleSheet.absoluteFill, rightBack]}>
+            <Animated.View style={[StyleSheet.absoluteFill, { overflow: 'hidden' }, left]}>
+              <Animated.View style={[StyleSheet.absoluteFill, { justifyContent: 'center', backgroundColor: colors.accent }, leftBack]}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: tokens.space[5] }}>
+                  <Animated.View style={number}>
+                    {/* Une marge pour le dernier chiffre, que le crénage négatif couperait. Taille fixe : le bandeau l'est. */}
+                    <Text
+                      variant="numericGiant"
+                      color="onAccent"
+                      maxFontSizeMultiplier={1}
+                      style={{ paddingHorizontal: tokens.space[2], marginHorizontal: -tokens.space[2] }}
+                    >
+                      {round}
+                    </Text>
+                  </Animated.View>
+                  <Animated.View style={word}>
+                    <Text variant="title2" weight="700" color="onAccent">
+                      {tr('ds.round')}
+                    </Text>
+                    <Text variant="callout" weight="600" color="onAccent" style={{ opacity: 0.7 }}>
+                      de {total}
+                    </Text>
+                  </Animated.View>
+                </View>
+              </Animated.View>
+            </Animated.View>
           </Animated.View>
-          <Animated.View style={word}>
-            <Text variant="title2" weight="700" color="onAccent">
-              {tr('ds.round')}
-            </Text>
-            <Text variant="callout" weight="600" color="onAccent" style={{ opacity: 0.7 }}>
-              de {total}
-            </Text>
-          </Animated.View>
-        </View>
+        </Animated.View>
       </View>
       <Animated.View style={[{ alignItems: 'center', gap: tokens.space[4] }, rise]}>
         <RoundDots results={results} size={12} />
@@ -165,14 +183,5 @@ function Body({ round, total, topic, category, results, bonus = false, animated 
         </View>
       </Animated.View>
     </View>
-  )
-}
-
-/** Annonce plein écran d'une manche. Toujours sombre. */
-export function RoundIntro(props: RoundIntroProps) {
-  return (
-    <ForceDark>
-      <Body {...props} />
-    </ForceDark>
   )
 }

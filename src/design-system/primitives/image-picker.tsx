@@ -67,7 +67,7 @@ export function ImagePicker({
           )}
           <View style={{ position: 'absolute', top: tokens.space[3], right: tokens.space[3], flexDirection: 'row', gap: tokens.space[3] }}>
             <IconButton icon={ImageIcon} label={t('ds.changeImage')} variant="gray" size="S" onPress={onPick} disabled={busy} />
-            <IconButton icon={TrashIcon} label={t('ds.removeImage')} variant="gray" size="S" onPress={onRemove} disabled={busy} />
+            <IconButton icon={TrashIcon} label={t('ds.removeImage')} variant="gray" size="S" onPress={onRemove} disabled={busy} loading={busyProp && !uploading} />
           </View>
         </View>
       ) : (

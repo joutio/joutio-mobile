@@ -63,6 +63,7 @@ export function NotificationItem({ notification, last }: { notification: Notific
       unread={!notification.read}
       chevron={opensScreen(notification.type)}
       onPress={() => void open(notification)}
+      deleting={remove.isPending && remove.variables?.path.notificationId === notification.notificationId}
       onDelete={() =>
         remove.mutate(
           { path: { notificationId: notification.notificationId } },

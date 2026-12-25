@@ -17,7 +17,8 @@ import {
   type ReviewRoundTab,
 } from '@/design-system'
 import type { AnswerView, QuestionChoice, ReviewRound } from '@joutio/client/game'
-import { ReportQuestionSheet } from './report-sheets'
+import { router } from '@/shared/navigation/router'
+import { useReportedQuestions } from '../reported-store'
 import { useT } from '@/lib/i18n'
 
 const GUTTER = tokens.space[5]
@@ -105,8 +106,7 @@ export const DuelReview = memo(function DuelReview({
     shown.current = next
     setIndex(next)
   }, [])
-  const [reportOpen, setReportOpen] = useState(false)
-  const [reported, setReported] = useState<readonly number[]>([])
+  const reported = useReportedQuestions((state) => state.ids)
   const pager = useRef<PagerViewRef>(null)
 
   useEffect(() => {
@@ -142,7 +142,15 @@ export const DuelReview = memo(function DuelReview({
   if (count === 0) return null
 
   const round = rounds[index]
-  const done = reported.includes(index)
+  const questionId = round?.question.questionId ?? null
+  const done = questionId !== null && reported.includes(questionId)
+  const report = () => {
+    if (!questionId) return
+    router.push({
+      pathname: '/report/question/[questionId]',
+      params: { questionId, gameId, hasImage: round?.question.imageUrl ? '1' : '', subtitle: t('result.questionOf', { index: index + 1, total: count }) },
+    })
+  }
 
   return (
     <>
@@ -164,21 +172,12 @@ export const DuelReview = memo(function DuelReview({
         </PagerView>
         {canReport && (
           <View style={{ paddingHorizontal: GUTTER }}>
-            <Button variant="plain" tone="neutral" size="M" full icon={done ? CheckIcon : FlagIcon} disabled={done} onPress={() => setReportOpen(true)}>
+            <Button variant="plain" tone="neutral" size="M" full icon={done ? CheckIcon : FlagIcon} disabled={done || !questionId} onPress={report}>
               {done ? t('result.questionReported') : t('result.reportQuestion')}
             </Button>
           </View>
         )}
       </View>
-      <ReportQuestionSheet
-        open={reportOpen}
-        onClose={() => setReportOpen(false)}
-        questionId={round?.question.questionId ?? null}
-        gameId={gameId}
-        hasImage={Boolean(round?.question.imageUrl)}
-        subtitle={t('result.questionOf', { index: index + 1, total: count })}
-        onSent={() => setReported([...reported, index])}
-      />
     </>
   )
 })

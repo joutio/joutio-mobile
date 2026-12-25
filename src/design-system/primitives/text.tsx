@@ -15,6 +15,9 @@ export interface TextProps extends RNTextProps {
   align?: TextStyle['textAlign']
 }
 
+/** Hauteur de ligne qui contient entièrement des chiffres Geist Mono de cette taille. */
+export const glyphLine = (fontSize: number) => Math.round(fontSize * 1.3)
+
 /** Style natif d'un token typographique. */
 export function typeStyle(variant: TypographyName, options: { weight?: FontWeight; mono?: boolean } = {}): TextStyle {
   const token = tokens.typography[variant]
@@ -23,7 +26,8 @@ export function typeStyle(variant: TypographyName, options: { weight?: FontWeigh
   return {
     fontFamily: fontFace(family, options.weight ?? token.fontWeight),
     fontSize: token.fontSize,
-    lineHeight: token.lineHeight,
+    // Les grands chiffres ont un interlignage égal à leur taille : iOS les rogne et les remonte dans cette boîte.
+    lineHeight: family === 'GeistMono' && token.lineHeight <= token.fontSize ? glyphLine(token.fontSize) : token.lineHeight,
     letterSpacing: token.letterSpacing,
     // Android ajoute sinon une marge de police : le texte ne se centre plus sur ses icônes.
     includeFontPadding: false,

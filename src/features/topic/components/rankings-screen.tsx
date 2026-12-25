@@ -5,6 +5,7 @@ import { router } from '@/shared/navigation/router'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { View } from 'react-native'
 import {
+  PullToRefresh,
   Button,
   DragToLoadMore,
   EmptyState,
@@ -22,8 +23,6 @@ import {
   TrophyIcon,
   useTheme,
   WarningCircleIcon,
-  tabBarScrollInsets,
-  useTabBarInset,
 } from '@/design-system'
 import { contentOfPages } from '@joutio/client/core'
 import { useLeaderboardScreen, type LeaderboardRowItem } from '@joutio/client/topics'
@@ -66,8 +65,6 @@ function Loading() {
 export function RankingsScreen() {
   const t = useT()
   const openPlayer = useOpenPlayer()
-  // Fin de liste au-dessus de la tab bar native iOS (`useTabBarInset`).
-  const tabInset = useTabBarInset()
   const params = useLocalSearchParams<RankingsRouteParams>()
   const topicId = params.topicId
   const { colors, radius } = useTheme()
@@ -119,7 +116,6 @@ export function RankingsScreen() {
 
   return (
     <Screen
-      inTabs
       scroll={false}
       header={
         <MobileTopBar
@@ -188,73 +184,75 @@ export function RankingsScreen() {
           <EmptyState icon={TrophyIcon} title={t('mobile.rankings.noneForPeriod')} description={t('mobile.rankings.noneForPeriodText')} />
         </View>
       ) : (
-        <DragToLoadMore
-          enabled={Boolean(list.hasNextPage) && !list.isFetchNextPageError}
-          loading={list.isFetchingNextPage}
-          onLoadMore={() => list.fetchNextPage()}
-        >
-          <FlashList
-            refreshing={pageRefresh.refreshing}
-            onRefresh={pageRefresh.onRefresh}
-            ref={listRef}
-            renderScrollComponent={LoadMoreScrollView}
-            maintainVisibleContentPosition={{ disabled: true }}
-            style={{ flex: 1 }}
-            data={rest}
-            keyExtractor={(entry) => entry.player.playerId}
-            showsVerticalScrollIndicator={false}
-            {...tabBarScrollInsets(tabInset)}
-            contentContainerStyle={{ paddingTop: tokens.space[3], paddingBottom: tokens.space[7] }}
-            ListHeaderComponent={
-              <View style={{ gap: tokens.space[4], paddingHorizontal: GUTTER, paddingBottom: tokens.space[3] }}>
-                <Text variant="caption" color="muted">
-                  {legend}
-                </Text>
-                {podium.length > 0 && (
-                  <Podium
-                    players={podium.map((entry) => ({
-                      name: entry.player.pseudonym,
-                      src: playerAvatar(entry.player),
-                      value: formatNumber(entry.xp),
-                      premium: entry.player.premium,
-                      onPress: openPlayer(entry.player.playerId),
-                    }))}
-                  />
-                )}
-              </View>
-            }
-            ListFooterComponent={<FeedFooter style={{ marginHorizontal: GUTTER }} {...feedFooterProps(pagedQuery(list))} endLabel={t('board.end')} />}
-            renderItem={({ item: entry, index }) => {
-              const first = index === 0
-              const last = index === rest.length - 1
-              return (
-                <View
-                  style={{
-                    marginHorizontal: GUTTER,
-                    backgroundColor: colors.surface,
-                    borderTopLeftRadius: first ? radius.lg : 0,
-                    borderTopRightRadius: first ? radius.lg : 0,
-                    borderBottomLeftRadius: last ? radius.lg : 0,
-                    borderBottomRightRadius: last ? radius.lg : 0,
-                    overflow: 'hidden',
-                  }}
-                >
-                  <PlayerRow
-                    rank={entry.rank}
-                    name={entry.player.pseudonym}
-                    premium={entry.player.premium}
-                    onPress={openPlayer(entry.player.playerId)}
-                    chevron
-                    src={playerAvatar(entry.player)}
-                    trail={formatNumber(entry.xp)}
-                    highlight={entry.player.playerId === meEntry?.player.playerId}
-                    last={last}
-                  />
-                </View>
-              )
-            }}
-          />
-        </DragToLoadMore>
+        <PullToRefresh onRefresh={pageRefresh.refresh}>
+          {(pull) => (
+            <DragToLoadMore
+              enabled={Boolean(list.hasNextPage) && !list.isFetchNextPageError}
+              loading={list.isFetchingNextPage}
+              onLoadMore={() => list.fetchNextPage()}
+            >
+              <FlashList
+                {...pull}
+                ref={listRef}
+                renderScrollComponent={LoadMoreScrollView}
+                maintainVisibleContentPosition={{ disabled: true }}
+                style={{ flex: 1 }}
+                data={rest}
+                keyExtractor={(entry) => entry.player.playerId}
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={{ paddingTop: tokens.space[3], paddingBottom: tokens.space[7] }}
+                ListHeaderComponent={
+                  <View style={{ gap: tokens.space[4], paddingHorizontal: GUTTER, paddingBottom: tokens.space[3] }}>
+                    <Text variant="caption" color="muted">
+                      {legend}
+                    </Text>
+                    {podium.length > 0 && (
+                      <Podium
+                        players={podium.map((entry) => ({
+                          name: entry.player.pseudonym,
+                          src: playerAvatar(entry.player),
+                          value: formatNumber(entry.xp),
+                          premium: entry.player.premium,
+                          onPress: openPlayer(entry.player.playerId),
+                        }))}
+                      />
+                    )}
+                  </View>
+                }
+                ListFooterComponent={<FeedFooter style={{ marginHorizontal: GUTTER }} {...feedFooterProps(pagedQuery(list))} endLabel={t('board.end')} />}
+                renderItem={({ item: entry, index }) => {
+                  const first = index === 0
+                  const last = index === rest.length - 1
+                  return (
+                    <View
+                      style={{
+                        marginHorizontal: GUTTER,
+                        backgroundColor: colors.surface,
+                        borderTopLeftRadius: first ? radius.lg : 0,
+                        borderTopRightRadius: first ? radius.lg : 0,
+                        borderBottomLeftRadius: last ? radius.lg : 0,
+                        borderBottomRightRadius: last ? radius.lg : 0,
+                        overflow: 'hidden',
+                      }}
+                    >
+                      <PlayerRow
+                        rank={entry.rank}
+                        name={entry.player.pseudonym}
+                        premium={entry.player.premium}
+                        onPress={openPlayer(entry.player.playerId)}
+                        chevron
+                        src={playerAvatar(entry.player)}
+                        trail={formatNumber(entry.xp)}
+                        highlight={entry.player.playerId === meEntry?.player.playerId}
+                        last={last}
+                      />
+                    </View>
+                  )
+                }}
+              />
+            </DragToLoadMore>
+          )}
+        </PullToRefresh>
       )}
     </Screen>
   )

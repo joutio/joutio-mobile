@@ -88,7 +88,9 @@ export function Avatar({ name, src, size = 'md', tier, locked = false, presence,
         opacity: locked ? 0.55 : 1,
       }}
     >
-      <Text color="muted" weight="600" style={{ fontSize: Math.max(12, px * 0.36), lineHeight: Math.max(12, px * 0.36) * 1.1 }}>
+      {/* Sans interlignage : iOS remonte le glyphe dans une ligne plus basse que les métriques Geist (1,3 em), et la
+          ligne naturelle centre les capitales. Corps fixe comme le disque (pas de Dynamic Type). */}
+      <Text color="muted" weight="600" allowFontScaling={false} style={{ fontSize: Math.max(12, px * 0.36), lineHeight: undefined, letterSpacing: 0 }}>
         {initials(name)}
       </Text>
     </View>

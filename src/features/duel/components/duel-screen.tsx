@@ -20,7 +20,6 @@ import { View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
   DuelHeader,
-  ForceDark,
   haptic,
   QuestionBlock,
   RoundIntro,
@@ -44,7 +43,7 @@ import { useLanguage, useT } from '@/lib/i18n'
 import { readServerNow, useServerClock } from '@/lib/realtime/server-clock'
 import { router } from '@/shared/navigation/router'
 import { playerAvatar } from '@/shared/utils/avatar'
-import { tierOf } from '@/shared/utils/tier'
+import { botTier, tierOf } from '@/shared/utils/tier'
 import { useDuelArena } from '../hooks/use-duel-arena'
 import { usePrefetchQuestionImages, useServerNow } from '../hooks/use-game'
 import { DuelCancelled } from './duel-cancelled'
@@ -52,6 +51,7 @@ import { DuelResult } from './duel-result'
 
 /** État vide le temps que l'écran arrive : l'arène attend sur sa scène `waiting`. */
 const EMPTY_DUEL: DuelState = {
+  gameId: '',
   status: 'IN_PROGRESS',
   startedAt: null,
   firstRoundAt: null,
@@ -81,19 +81,10 @@ function roundResults(game: DuelState, current: number): RoundResult[] {
 }
 
 /**
- * Duel (`duel.md`) : toujours sombre, sans onglets ni toasts. Le fil est piloté par les seuls instants serveur
+ * Duel (`duel.md`) : sans onglets ni toasts. Le fil est piloté par les seuls instants serveur
  * (`sceneAt`) : face-à-face → manche → question → révélation → … → résultat. Le retour système ouvre l'abandon.
- * Le contenu est sous `ForceDark` pour que ses couleurs soient calculées en sombre, même si le système est clair.
  */
 export function DuelScreen() {
-  return (
-    <ForceDark>
-      <DuelScreenContent />
-    </ForceDark>
-  )
-}
-
-function DuelScreenContent() {
   const t = useT()
   const language = useLanguage()
   const { gameId } = useLocalSearchParams<{ gameId: string }>()
@@ -151,19 +142,14 @@ function DuelScreenContent() {
       message: t('mobile.duel.abandonTextShort'),
       icon: WarningIcon,
       tone: 'danger',
-      sheet: true,
-      forceDark: true,
       actions: [
         {
           label: t('duel.abandon'),
           tone: 'destructive',
           onPress: () =>
-            forfeit.mutate(
-              { path: { gameId } },
-              {
-                onSuccess: () => setAbandoned(true),
-                onError: () => toast.error(t('duel.abandonError')),
-              },
+            forfeit.mutateAsync({ path: { gameId } }).then(
+              () => setAbandoned(true),
+              () => void toast.error(t('duel.abandonError')),
             ),
         },
         { label: t('common.continue'), variant: 'plain' },
@@ -185,18 +171,17 @@ function DuelScreenContent() {
     tier: card?.rating == null ? undefined : tierOf(card.rating),
   })
   const mySeat = seatOf(duel?.me)
-  const opponentSeat = seatOf(duel?.opponent)
+  const opponentCardSeat = seatOf(duel?.opponent)
+  const opponentSeat = duel?.botDifficulty ? { ...opponentCardSeat, tier: botTier(duel.botDifficulty) } : opponentCardSeat
   const titleOf = (title: NonNullable<typeof duel>['myTitle'] | undefined) =>
-    title ? titleLabel({ tier: title.tier, topicName: title.topic?.name }, language) : undefined
+    title ? { tier: title.tier, text: titleLabel({ tier: title.tier, topicName: title.topic?.name }, language) } : undefined
   const countryLabel = (code?: string | null) => (code ? `${countryFlag(code)} ${countryName(code, language)}` : undefined)
 
   if (!duel || !game) {
     return (
-      <ForceDark>
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg }}>
-          <SplashLogo variant="loading" />
-        </View>
-      </ForceDark>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg }}>
+        <SplashLogo variant="loading" />
+      </View>
     )
   }
 
@@ -244,115 +229,112 @@ function DuelScreenContent() {
   const timerState = scene.kind === 'question' && scene.timerRunning ? 'running' : 'frozen'
 
   return (
-    <ForceDark>
-      <TopBannerFrame style={{ backgroundColor: colors.bg }}>
-        <View style={{ flex: 1, backgroundColor: colors.bg }}>
-          {playing && (
-            <View style={{ flex: 1, paddingTop: screenTop }}>
-              <TimerBar
-                seconds={arena.timeLeftDisplay}
-                state={timerState}
-                first={arena.firstAnswerPctValue === null ? undefined : (arena.firstAnswerPctValue / 100) * 10}
-                deadline={timerState === 'running' && arena.answerDeadlineAt ? { at: arena.answerDeadlineAt, now: readServerNow } : undefined}
-              />
-              <DuelHeader
-                me={{
-                  name: myName,
-                  ...mySeat,
-                  score: arena.myScore,
-                  scoreState: arena.gauge.you === 'idle' ? 'rest' : arena.gauge.you,
-                }}
-                opponent={{
-                  name: opponentName,
-                  src: opponentSeat.src,
-                  premium: opponentSeat.premium,
-                  score: arena.theirScore,
-                  scoreState: arena.gauge.them === 'idle' ? 'rest' : arena.gauge.them,
-                }}
-                seconds={seconds}
-                timerState={timerState}
-              />
-              {/* Comme le lab : jauges posées sur les bords, bloc avec ses marges (16 côtés, 8 haut, zone sûre + 16 bas). */}
-              <View style={{ flex: 1, minHeight: 0 }}>
-                <ScoreGauge
-                  style={{ position: 'absolute', top: 0, bottom: 0, left: 0 }}
-                  value={arena.myScore}
-                  max={MAX_SCORE}
-                  label={t('duel.score', { name: myName })}
-                  state={arena.gauge.you !== 'idle' ? arena.gauge.you : 'rest'}
-                />
-                <ScoreGauge
-                  style={{ position: 'absolute', top: 0, bottom: 0, right: 0 }}
-                  value={arena.theirScore}
-                  max={MAX_SCORE}
-                  label={t('duel.score', { name: opponentName })}
-                  state={arena.gauge.them !== 'idle' ? arena.gauge.them : 'rest'}
-                />
-                <View style={{ flex: 1, paddingHorizontal: tokens.space[5], paddingTop: tokens.space[3], paddingBottom: insets.bottom + tokens.space[5] }}>
-                  <QuestionBlock
-                    // Remonté à la fin de l'intro pour rejouer l'énoncé et les réponses à la première frame visible.
-                    key={`question-${arena.roundIndex}-${questionReady ? 'ready' : 'intro'}`}
-                    text={arena.questionText}
-                    meta={t('duel.meta', { topic, round: roundNumber, total: ROUNDS })}
-                    image={arena.imageUrl ?? undefined}
-                    imageAlt={arena.imageAlt ?? undefined}
-                    answers={answers}
-                    answersShown={answersShown}
-                    animated={animateQuestion}
-                    details={answerDetails}
-                  />
-                </View>
-              </View>
-            </View>
-          )}
-          {scene.kind === 'roundIntro' && introDone !== scene.round && (
-            <RoundIntro
-              key={`intro-${scene.round}`}
-              round={scene.round + 1}
-              total={ROUNDS}
-              topic={topic}
-              category={category}
-              results={results}
-              bonus={scene.bonus}
-              animated
-              duration={ROUND_INTRO_MS}
-              elapsedMs={scene.elapsedMs > LATE_JOIN_MS ? scene.elapsedMs : 0}
-              onComplete={() => setIntroDone(scene.round)}
+    <TopBannerFrame style={{ backgroundColor: colors.bg }}>
+      <View style={{ flex: 1, backgroundColor: colors.bg }}>
+        {playing && (
+          <View style={{ flex: 1, paddingTop: screenTop }}>
+            <TimerBar
+              seconds={arena.timeLeftDisplay}
+              state={timerState}
+              first={arena.firstAnswerPctValue === null ? undefined : (arena.firstAnswerPctValue / 100) * 10}
+              deadline={timerState === 'running' && arena.answerDeadlineAt ? { at: arena.answerDeadlineAt, now: readServerNow } : undefined}
             />
-          )}
-          {versus && (
-            <VersusIntro
-              key="versus"
+            <DuelHeader
               me={{
                 name: myName,
                 ...mySeat,
-                title: titleOf(duel?.myTitle),
-                rating: duel?.me.rating ?? undefined,
-                country: countryLabel(duel?.me.country),
+                score: arena.myScore,
+                scoreState: arena.gauge.you === 'idle' ? 'rest' : arena.gauge.you,
               }}
               opponent={{
                 name: opponentName,
                 ...opponentSeat,
-                title: titleOf(duel?.opponentTitle),
-                rating: duel?.opponent?.rating ?? undefined,
-                country: countryLabel(duel?.opponent?.country),
-                detail: bot ? t('room.training') : undefined,
+                score: arena.theirScore,
+                scoreState: arena.gauge.them === 'idle' ? 'rest' : arena.gauge.them,
               }}
-              topic={topic}
-              category={category}
-              rounds={ROUNDS}
-              animated
-              duration={VS_DURATION_MS + SWOOSH_DURATION_MS}
-              elapsedMs={versusElapsed}
+              seconds={seconds}
+              timerState={timerState}
             />
-          )}
-          {scene.kind === 'waiting' && (
-            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-              <SplashLogo variant="loading" />
+            {/* Comme le lab : jauges posées sur les bords, bloc avec ses marges (16 côtés, 8 haut, zone sûre + 16 bas). */}
+            <View style={{ flex: 1, minHeight: 0 }}>
+              <ScoreGauge
+                style={{ position: 'absolute', top: 0, bottom: 0, left: 0 }}
+                value={arena.myScore}
+                max={MAX_SCORE}
+                label={t('duel.score', { name: myName })}
+                state={arena.gauge.you !== 'idle' ? arena.gauge.you : 'rest'}
+              />
+              <ScoreGauge
+                style={{ position: 'absolute', top: 0, bottom: 0, right: 0 }}
+                value={arena.theirScore}
+                max={MAX_SCORE}
+                label={t('duel.score', { name: opponentName })}
+                state={arena.gauge.them !== 'idle' ? arena.gauge.them : 'rest'}
+              />
+              <View style={{ flex: 1, paddingHorizontal: tokens.space[5], paddingTop: tokens.space[3], paddingBottom: insets.bottom + tokens.space[5] }}>
+                <QuestionBlock
+                  // Remonté à la fin de l'intro pour rejouer l'énoncé et les réponses à la première frame visible.
+                  key={`question-${arena.roundIndex}-${questionReady ? 'ready' : 'intro'}`}
+                  text={arena.questionText}
+                  meta={t('duel.meta', { topic, round: roundNumber, total: ROUNDS })}
+                  image={arena.imageUrl ?? undefined}
+                  imageAlt={arena.imageAlt ?? undefined}
+                  answers={answers}
+                  answersShown={answersShown}
+                  animated={animateQuestion}
+                  details={answerDetails}
+                />
+              </View>
             </View>
-          )}
-        </View>
-      </TopBannerFrame>
-    </ForceDark>
+          </View>
+        )}
+        {scene.kind === 'roundIntro' && introDone !== scene.round && (
+          <RoundIntro
+            key={`intro-${scene.round}`}
+            round={scene.round + 1}
+            total={ROUNDS}
+            topic={topic}
+            category={category}
+            results={results}
+            bonus={scene.bonus}
+            animated
+            duration={ROUND_INTRO_MS}
+            elapsedMs={scene.elapsedMs > LATE_JOIN_MS ? scene.elapsedMs : 0}
+            onComplete={() => setIntroDone(scene.round)}
+          />
+        )}
+        {versus && (
+          <VersusIntro
+            key="versus"
+            me={{
+              name: myName,
+              ...mySeat,
+              title: titleOf(duel?.myTitle),
+              rating: duel?.me.rating ?? undefined,
+              country: countryLabel(duel?.me.country),
+            }}
+            opponent={{
+              name: opponentName,
+              ...opponentSeat,
+              title: titleOf(duel?.opponentTitle),
+              rating: duel?.opponent?.rating ?? undefined,
+              country: countryLabel(duel?.opponent?.country),
+              detail: bot ? t('room.training') : undefined,
+            }}
+            topic={topic}
+            category={category}
+            rounds={ROUNDS}
+            animated
+            duration={VS_DURATION_MS + SWOOSH_DURATION_MS}
+            elapsedMs={versusElapsed}
+          />
+        )}
+        {scene.kind === 'waiting' && (
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+            <SplashLogo variant="loading" />
+          </View>
+        )}
+      </View>
+    </TopBannerFrame>
   )
 }

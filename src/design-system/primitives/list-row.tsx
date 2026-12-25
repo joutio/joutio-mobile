@@ -6,6 +6,7 @@ import { useTheme } from '../theme/theme-provider'
 import { tokens } from '../tokens.generated'
 import { CountBadge } from './icon-button'
 import { PressableScale } from './pressable-scale'
+import { Spinner } from './spinner'
 import { Switch } from './switch'
 import { Text } from './text'
 import { useT } from '@/lib/i18n'
@@ -28,6 +29,8 @@ export interface ListRowProps {
   /** Dernière ligne de la liste : sans filet. */
   last?: boolean
   disabled?: boolean
+  /** Action de la ligne en cours : spinner à droite (avec `toggle`, dans l'interrupteur), ligne désactivée. */
+  loading?: boolean
   /** Pour `chevron`, `value` et `none`. */
   onPress?: () => void
   /** Requis avec `toggle`, `check` et `radio` : toute la ligne pilote l'état. */
@@ -53,6 +56,7 @@ export function ListRow({
   strong = false,
   last = false,
   disabled = false,
+  loading = false,
   onPress,
   onToggle,
   forcePressed,
@@ -62,6 +66,8 @@ export function ListRow({
   const { colors } = useTheme()
   const stateRole = STATE_ROLES[control]
   const SelectIcon = control === 'radio' ? (on ? RadioButtonIcon : CircleIcon) : on ? CheckCircleIcon : CircleIcon
+  // Un choix (case, radio) se lit en entier : son libellé et son aide passent à la ligne.
+  const lines = control === 'check' || control === 'radio' ? undefined : 1
   const textColor = destructive ? colors.wrong : colors.text
   // Sans action ni état : ligne d'information, lue comme du texte.
   const interactive = Boolean(stateRole || onPress)
@@ -70,8 +76,8 @@ export function ListRow({
     <PressableScale
       accessibilityRole={interactive ? (stateRole ?? (control === 'chevron' ? 'link' : 'button')) : 'text'}
       accessibilityLabel={[label, sub, value, badge ? t('ds.toHandle', { count: badge }) : undefined].filter(Boolean).join(', ')}
-      accessibilityState={stateRole ? { checked: on, disabled } : { disabled }}
-      disabled={disabled || !interactive}
+      accessibilityState={{ ...(stateRole && { checked: on }), disabled: disabled || loading, busy: loading }}
+      disabled={disabled || loading || !interactive}
       pressedScale={1}
       ripple
       haptic={stateRole ? 'selection' : undefined}
@@ -86,7 +92,7 @@ export function ListRow({
           paddingHorizontal: tokens.space[5],
           paddingVertical: tokens.space[3],
           backgroundColor: pressed ? colors.hover : 'transparent',
-          opacity: disabled ? 0.4 : 1,
+          opacity: disabled || loading ? 0.4 : 1,
         },
         style,
       ]}
@@ -98,25 +104,26 @@ export function ListRow({
       )}
       {IconComponent && <IconComponent size={20} color={destructive ? colors.wrong : colors.muted} />}
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text numberOfLines={1} color={textColor} weight={strong ? '600' : undefined}>
+        <Text numberOfLines={lines} color={textColor} weight={strong ? '600' : undefined}>
           {label}
         </Text>
         {!!sub && (
-          <Text variant="caption" color="muted" numberOfLines={1}>
+          <Text variant="caption" color="muted" numberOfLines={lines}>
             {sub}
           </Text>
         )}
       </View>
-      {control === 'toggle' && <Switch embedded label={label} checked={on} disabled={disabled} onChange={(value) => onToggle?.(value)} />}
-      {control === 'chevron' && (
+      {loading && control !== 'toggle' && <Spinner size={20} color={colors.muted} />}
+      {control === 'toggle' && <Switch embedded label={label} checked={on} disabled={disabled} loading={loading} onChange={(value) => onToggle?.(value)} />}
+      {!loading && control === 'chevron' && (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.space[2] }}>
           {!!value && <Text color="muted">{value}</Text>}
           {badge !== undefined && badge > 0 && <CountBadge count={badge} />}
           <CaretRightIcon size={14} color={colors.muted} />
         </View>
       )}
-      {control === 'value' && <Text color="muted">{value}</Text>}
-      {(control === 'check' || control === 'radio') && <SelectIcon size={24} weight={on ? 'fill' : 'regular'} color={on ? colors.accentInk : colors.muted} />}
+      {!loading && control === 'value' && <Text color="muted">{value}</Text>}
+      {!loading && (control === 'check' || control === 'radio') && <SelectIcon size={24} weight={on ? 'fill' : 'regular'} color={on ? colors.accentInk : colors.muted} />}
       {!last && (
         <View
           pointerEvents="none"

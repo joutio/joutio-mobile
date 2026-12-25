@@ -44,7 +44,7 @@ export function ProgressTab({
             progress={progressOf(title, index)}
             locked={title.unlockedAt === null}
             worn={title.worn}
-            wearing={wear.wearing?.topicId === topicId && wear.wearing.tier === title.tier}
+            wearing={(title.worn && wear.takingOff) || (wear.wearing?.topicId === topicId && wear.wearing.tier === title.tier)}
             disabled={wear.isPending}
             onWear={() => wear.mutate(title.worn ? null : { topicId, tier: title.tier })}
             last={index === titles.length - 1}

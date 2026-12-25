@@ -1,8 +1,8 @@
 import { Image } from 'expo-image'
 import { BottomBarBackground } from './glass'
-import { TopBannerFrame, useScreenTopInset } from './top-banner'
-import { memo, useContext, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react'
-import { SectionList, StyleSheet, View } from 'react-native'
+import { TopBannerAnchor, TopBannerFrame, useScreenTopInset } from './top-banner'
+import { memo, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react'
+import { Platform, SectionList, StyleSheet, View } from 'react-native'
 import {
   CollapsibleTabView,
   createTabList,
@@ -11,12 +11,10 @@ import {
   type CollapsibleTabsRef,
   type Route,
 } from 'react-native-collapsible-tabs-native'
-import { BottomTabBarHeightContext } from 'expo-router/js-tabs'
 import Animated, { useAnimatedReaction, useAnimatedStyle, useDerivedValue, useEvent, useSharedValue, type SharedValue } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useReducedMotion } from '../motion'
-import { JoutioTabs } from '../primitives/joutio-tabs'
+import { Segmented } from '../primitives/segmented'
 import { Text } from '../primitives/text'
 import { OfficialBadge } from '../brand/premium-badge'
 import { PlayerName } from '../primitives/player-name'
@@ -28,11 +26,16 @@ import { TOP_BAR_HEIGHT } from './mobile-top-bar'
 import { compactHeaderEdge, headerSeparators } from './header-geometry'
 import { HeaderSeparator } from './header-separator'
 import { usePageRefresh } from './page-refresh'
+import { useBottomInset } from './tab-bar-inset'
+import { dockHaptic } from './dock-haptic'
+import { FloatingSlot } from './floating-slot'
+import { PullIndicator, useRefreshHold } from './pull-to-refresh'
 import { useTransitionDone } from './use-transition-done'
 import { ScrollToTopPill } from './scroll-to-top-pill'
 import { Skeleton } from '../primitives/skeleton'
-import { TabPageActiveContext, withActivePageScrollsToTop } from './tab-page'
+import { PullDragContext, TabPageActiveContext, withActivePageScrollsToTop } from './tab-page'
 import { CompactBarRow, compactBarProgress, HERO_HEIGHT, heroImageTransform, heroTitleOpacity, ParallaxProgressProvider } from './parallax-screen'
+import { heroHold } from './hero-transform'
 
 export type { CollapsibleTabsRef }
 
@@ -107,7 +110,12 @@ export interface CollapsibleTabsScreenProps<T extends string> {
   onRefresh?: () => Promise<unknown> | void
 }
 
+/** Fondu de l'image vers le fond, en bas de la bannière. */
+const fadeOf = (bg: string) => `linear-gradient(to top, ${bg}, ${alpha(bg, 0.4)}, transparent)`
+
 const INTRO_PADDING_TOP = tokens.space[2]
+/** Bord adouci par iOS sous la place retenue : le haut de l'écran recouvert pendant la lecture couvre les deux. */
+const EDGE_SOFTNESS = 34
 
 interface HeroProps {
   heroHeight: number
@@ -121,8 +129,10 @@ interface HeroProps {
   intro?: ReactNode
   /** Défilement de la liste active (négatif au tiré), lu sur le thread UI. */
   scroll: SharedValue<number>
-  /** Android : traction en haut de page (`useOverscrollStretch`), lue comme un défilement négatif pour le zoom. */
-  pull: SharedValue<number>
+  /** Tiré d'Android, qui ne déplace pas le contenu (iOS le rend en défilement négatif). */
+  stretch: SharedValue<number>
+  /** Place retenue par le contenu pendant la lecture. */
+  hold: SharedValue<number>
   /** Début et durée du passage du titre sous la barre compacte, mesurés. */
   titleStart: SharedValue<number>
   titleLength: SharedValue<number>
@@ -143,14 +153,15 @@ const Hero = memo(function Hero({
   centered,
   intro,
   scroll,
-  pull,
+  stretch,
+  hold,
   titleStart,
   titleLength,
   barHeight,
 }: HeroProps) {
   const { colors } = useTheme()
   const reduced = useReducedMotion()
-  const imageStyle = useAnimatedStyle(() => ({ transform: heroImageTransform(scroll.value - pull.value, reduced, heroHeight) }))
+  const imageStyle = useAnimatedStyle(() => ({ transform: heroImageTransform(scroll.value - hold.value, reduced, heroHeight, stretch.value) }))
   const titleStyle = useAnimatedStyle(() => ({ opacity: heroTitleOpacity(scroll.value, titleStart.value, titleLength.value) }))
 
   return (
@@ -159,14 +170,16 @@ const Hero = memo(function Hero({
           zoomée couvre l'espace libéré au-dessus, au lieu d'être coupée au bord de la bannière. */}
       <View style={{ marginTop: -heroHeight * 4, paddingTop: heroHeight * 4, overflow: 'hidden' }}>
         <View style={{ height: heroHeight, backgroundColor: colors.surface }} accessible accessibilityRole="header" accessibilityLabel={title}>
+          {/* Sans image, le fond uni continue au-dessus : descendu, il ne laisse pas de bande à la couleur de la page. */}
+          {image === undefined && (
+            <View style={{ position: 'absolute', left: 0, right: 0, bottom: '100%', height: heroHeight, backgroundColor: colors.surface }} />
+          )}
           {image !== undefined && (
             <Animated.View style={[StyleSheet.absoluteFill, imageStyle]}>
               <Image source={image} contentFit="cover" style={StyleSheet.absoluteFill} />
             </Animated.View>
           )}
-          <View
-            style={[StyleSheet.absoluteFill, { experimental_backgroundImage: `linear-gradient(to top, ${colors.bg}, ${alpha(colors.bg, 0.4)}, transparent)` }]}
-          />
+          <View style={[StyleSheet.absoluteFill, { experimental_backgroundImage: fadeOf(colors.bg) }]} />
           <Animated.View
             onLayout={(event) => {
               const { y, height } = event.nativeEvent.layout
@@ -242,10 +255,8 @@ export function CollapsibleTabsScreen<T extends string>({
   ...hero
 }: CollapsibleTabsScreenProps<T>) {
   const { colors } = useTheme()
-  const insets = useSafeAreaInsets()
   // Dans un onglet, la barre d'onglets porte déjà la zone sûre du bas.
-  const inTabs = useContext(BottomTabBarHeightContext) !== undefined
-  const bottomInset = inTabs ? 0 : insets.bottom
+  const bottomInset = useBottomInset()
   // Sous la bande du haut, la barre compacte n'a plus de safe area à couvrir.
   const barHeight = useScreenTopInset() + TOP_BAR_HEIGHT
   const refresh = usePageRefresh(onRefresh)
@@ -272,6 +283,23 @@ export function CollapsibleTabsScreen<T extends string>({
 
   // Défilement de la liste active et position du pager, lus depuis le callback natif, sur le thread UI.
   const scroll = useSharedValue(0)
+  const held = useRefreshHold(refresh.refreshing, scroll, heroHold(heroHeight))
+  const bounces = Platform.OS === 'ios'
+  // iOS : le natif freine le rebond et retient le contenu (`heroHold`), `scroll` est déjà la position visible. Android :
+  // le contenu ne bouge pas sous le doigt, la place s'ouvre ici.
+  const none = useSharedValue(0)
+  const hold = bounces ? none : held.hold
+  const shown = useDerivedValue(() => scroll.value - hold.value)
+  // La valeur seule : capturer `refresh` entier entraînerait son gestionnaire d'événements dans le worklet.
+  const { pull } = refresh
+  const stretch = useDerivedValue(() => (bounces ? 0 : pull.value))
+  // Le conteneur natif découpe à son bord : la bande qu'il libère en descendant est couverte par la même image, placée
+  // et zoomée comme celle de l'en-tête.
+  const reduced = useReducedMotion()
+  const heroFade = fadeOf(colors.bg)
+  const cover = useAnimatedStyle(() => ({ opacity: hold.value > 0 ? 1 : 0 }))
+  const coverOffset = useAnimatedStyle(() => ({ transform: [{ translateY: hold.value - scroll.value }] }))
+  const coverImage = useAnimatedStyle(() => ({ transform: heroImageTransform(scroll.value - hold.value, reduced, heroHeight, stretch.value) }))
   // Android : le tiré en haut de page zoome l'image (le natif borne le défilement à 0).
   const position = useSharedValue(index)
   const onScrollOffsetChange = useEvent<{ offset: number }>(
@@ -334,7 +362,8 @@ export function CollapsibleTabsScreen<T extends string>({
         paddingBottom: tokens.space[3],
       }}
     >
-      <JoutioTabs
+      <Segmented
+        tabs
         scrollable
         label={tabsLabel}
         options={tabs}
@@ -353,35 +382,68 @@ export function CollapsibleTabsScreen<T extends string>({
 
   return (
     <TopBannerFrame style={{ backgroundColor: colors.bg }}>
-      <CollapsibleTabView
-        ref={inner}
-        navigationState={{ index, routes }}
-        onIndexChange={changeIndex}
-        renderScene={({ route }) => (
-          <TabScene active={route.key === routes[index]?.key} ready={ready} content={tabs.find((tab) => tab.value === route.key)?.content ?? null} />
-        )}
-        renderHeader={() => (
-          <Hero
-            {...hero}
-            heroHeight={heroHeight}
-            title={title}
-            scroll={scroll}
-            pull={refresh.pull}
-            titleStart={titleStart}
-            titleLength={titleLength}
-            barHeight={barHeight}
+      <PullDragContext.Provider value={refresh.dragging}>
+        <Animated.View style={[{ flex: 1 }, !bounces && held.style]}>
+          <CollapsibleTabView
+            ref={inner}
+            navigationState={{ index, routes }}
+            onIndexChange={changeIndex}
+            renderScene={({ route }) => (
+              <TabScene active={route.key === routes[index]?.key} ready={ready} content={tabs.find((tab) => tab.value === route.key)?.content ?? null} />
+            )}
+            renderHeader={() => (
+              <Hero
+                {...hero}
+                heroHeight={heroHeight}
+                title={title}
+                scroll={scroll}
+                stretch={stretch}
+                hold={hold}
+                titleStart={titleStart}
+                titleLength={titleLength}
+                barHeight={barHeight}
+              />
+            )}
+            renderTabBar={renderTabBar}
+            // Le bas de l'en-tête reste sous la barre compacte, qui le recouvre : les onglets se collent sous elle.
+            headerMinHeight={barHeight}
+            onScrollOffsetChange={onScrollOffsetChange}
+            onPageScroll={onPageScroll}
+            {...refresh.tabProps}
+            refreshIndicatorOffset={barHeight + tokens.space[5]}
+            heroHold={heroHold(heroHeight)}
+            onDockSnap={dockHaptic}
+            lazy
           />
-        )}
-        renderTabBar={renderTabBar}
-        // Le bas de l'en-tête reste sous la barre compacte, qui le recouvre : les onglets se collent sous elle.
-        headerMinHeight={barHeight}
-        onScrollOffsetChange={onScrollOffsetChange}
-        onPageScroll={onPageScroll}
-        {...refresh.tabProps}
-        // Sous la barre compacte, au-dessus de l'image qui zoome.
-        refreshIndicatorOffset={barHeight + tokens.space[5]}
-        lazy
-      />
+        </Animated.View>
+        {/* Posée par-dessus, débordant un peu sous le bord : iOS adoucit le haut du conteneur natif. */}
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            {
+              position: 'absolute',
+              left: 0,
+              right: 0,
+              top: 0,
+              height: heroHold(heroHeight) + EDGE_SOFTNESS,
+              overflow: 'hidden',
+              backgroundColor: hero.image === undefined ? colors.surface : undefined,
+            },
+            cover,
+          ]}
+        >
+          <Animated.View style={[{ height: heroHeight }, coverOffset]}>
+            {hero.image !== undefined && (
+              <Animated.View style={[StyleSheet.absoluteFill, coverImage]}>
+                <Image source={hero.image} contentFit="cover" style={StyleSheet.absoluteFill} />
+              </Animated.View>
+            )}
+            <View style={[StyleSheet.absoluteFill, { experimental_backgroundImage: heroFade }]} />
+          </Animated.View>
+        </Animated.View>
+      </PullDragContext.Provider>
+
+      {onRefresh && <PullIndicator pull={refresh.pull} refreshing={refresh.refreshing} top={barHeight} scroll={shown} />}
 
       {/* « Haut de page » sous les onglets collés, comme sur l'Accueil : toute page longue (Mur, Parties…) en profite. */}
       <ScrollToTopPill scroll={scroll} top={barHeight + tabBarHeight + tokens.space[2]} onPress={() => inner.current?.scrollToTop({ animated: true })} />
@@ -416,13 +478,9 @@ export function CollapsibleTabsScreen<T extends string>({
         </View>
       </ParallaxProgressProvider>
 
-      {floatingContent && (
-        <View style={{ position: 'absolute', right: tokens.space[5], bottom: tokens.space[5] + bottomInset + (bottomBarContent ? bottomBarHeight : 0) }}>
-          {floatingContent}
-        </View>
-      )}
+      <FloatingSlot bottom={bottomInset + (bottomBarContent ? bottomBarHeight : 0)}>{floatingContent}</FloatingSlot>
       {bottomBarContent && (
-        <View
+        <TopBannerAnchor
           onLayout={(event) => setBottomBarHeight(event.nativeEvent.layout.height)}
           style={{
             position: 'absolute',
@@ -436,7 +494,7 @@ export function CollapsibleTabsScreen<T extends string>({
         >
           <BottomBarBackground />
           {bottomBarContent}
-        </View>
+        </TopBannerAnchor>
       )}
     </TopBannerFrame>
   )

@@ -8,7 +8,7 @@ import { Button } from '../primitives/button'
 import { TOP_BAR_HEIGHT } from '../mobile/mobile-top-bar'
 import { IconButton } from '../primitives/icon-button'
 import { PageDots } from '../primitives/page-dots'
-import { ForceDark, useTheme } from '../theme/theme-provider'
+import { useTheme } from '../theme/theme-provider'
 import { tokens } from '../tokens.generated'
 import { UnlockActiveContext } from './unlock-content'
 import { useT } from '@/lib/i18n'
@@ -26,7 +26,8 @@ export interface UnlockSequenceProps {
   onShare?: () => void
 }
 
-function Body({ pages, step, onStepChange, onDone, onShare }: UnlockSequenceProps) {
+/** Plein écran de la séquence de déblocages après un duel : une page par déblocage, balayables. */
+export function UnlockSequence({ pages, step, onStepChange, onDone, onShare }: UnlockSequenceProps) {
   const t = useT()
   const { colors, radius } = useTheme()
   const insets = useSafeAreaInsets()
@@ -85,14 +86,5 @@ function Body({ pages, step, onStepChange, onDone, onShare }: UnlockSequenceProp
         </View>
       </View>
     </View>
-  )
-}
-
-/** Plein écran de la séquence de déblocages après un duel : une page par déblocage, balayables. Toujours sombre. */
-export function UnlockSequence(props: UnlockSequenceProps) {
-  return (
-    <ForceDark>
-      <Body {...props} />
-    </ForceDark>
   )
 }
