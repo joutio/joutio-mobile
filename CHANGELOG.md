@@ -1,3 +1,13 @@
+## [0.13.0](https://github.com/joutio/joutio-mobile/compare/v0.12.0...v0.13.0) (2026-12-25)
+
+### Features
+
+* keep the duel details reachable and add questions from a floating button ([d9d54fb](https://github.com/joutio/joutio-mobile/commit/d9d54fb4075e30265ff34a57367b1f0e22162475))
+
+### Bug Fixes
+
+* follow the finger on android pull to refresh and keep fields and buttons in place ([1b303d1](https://github.com/joutio/joutio-mobile/commit/1b303d1fbe2fb345d89e6847f484491e2bbac303))
+
 ## [0.12.0](https://github.com/joutio/joutio-mobile/compare/v0.11.1...v0.12.0) (2026-12-25)
 
 ### ⚠ BREAKING CHANGES
