@@ -1,3 +1,13 @@
+## [0.12.0](https://github.com/joutio/joutio-mobile/compare/v0.11.1...v0.12.0) (2026-12-25)
+
+### ⚠ BREAKING CHANGES
+
+* target joutio-app with screens, actions and the reworked design system
+
+### Features
+
+* target joutio-app with screens, actions and the reworked design system ([4b33725](https://github.com/joutio/joutio-mobile/commit/4b33725a8c4cca3c9edf14d2afa194abaf333dbf))
+
 ## [0.11.1](https://github.com/joutio/joutio-mobile/compare/v0.11.0...v0.11.1) (2026-12-23)
 
 ### Bug Fixes
