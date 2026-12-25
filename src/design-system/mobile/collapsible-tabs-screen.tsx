@@ -35,7 +35,7 @@ import { ScrollToTopPill } from './scroll-to-top-pill'
 import { Skeleton } from '../primitives/skeleton'
 import { PullDragContext, TabPageActiveContext, withActivePageScrollsToTop } from './tab-page'
 import { CompactBarRow, compactBarProgress, HERO_HEIGHT, heroImageTransform, heroTitleOpacity, ParallaxProgressProvider } from './parallax-screen'
-import { heroHold } from './hero-transform'
+import { heroHold, heroPull } from './hero-transform'
 
 export type { CollapsibleTabsRef }
 
@@ -130,7 +130,6 @@ interface HeroProps {
   /** Défilement de la liste active (négatif au tiré), lu sur le thread UI. */
   scroll: SharedValue<number>
   /** Tiré d'Android, qui ne déplace pas le contenu (iOS le rend en défilement négatif). */
-  stretch: SharedValue<number>
   /** Place retenue par le contenu pendant la lecture. */
   hold: SharedValue<number>
   /** Début et durée du passage du titre sous la barre compacte, mesurés. */
@@ -153,7 +152,6 @@ const Hero = memo(function Hero({
   centered,
   intro,
   scroll,
-  stretch,
   hold,
   titleStart,
   titleLength,
@@ -161,7 +159,7 @@ const Hero = memo(function Hero({
 }: HeroProps) {
   const { colors } = useTheme()
   const reduced = useReducedMotion()
-  const imageStyle = useAnimatedStyle(() => ({ transform: heroImageTransform(scroll.value - hold.value, reduced, heroHeight, stretch.value) }))
+  const imageStyle = useAnimatedStyle(() => ({ transform: heroImageTransform(scroll.value - hold.value, reduced, heroHeight) }))
   const titleStyle = useAnimatedStyle(() => ({ opacity: heroTitleOpacity(scroll.value, titleStart.value, titleLength.value) }))
 
   return (
@@ -285,22 +283,22 @@ export function CollapsibleTabsScreen<T extends string>({
   const scroll = useSharedValue(0)
   const held = useRefreshHold(refresh.refreshing, scroll, heroHold(heroHeight))
   const bounces = Platform.OS === 'ios'
-  // iOS : le natif freine le rebond et retient le contenu (`heroHold`), `scroll` est déjà la position visible. Android :
-  // le contenu ne bouge pas sous le doigt, la place s'ouvre ici.
-  const none = useSharedValue(0)
-  const hold = bounces ? none : held.hold
-  const shown = useDerivedValue(() => scroll.value - hold.value)
   // La valeur seule : capturer `refresh` entier entraînerait son gestionnaire d'événements dans le worklet.
   const { pull } = refresh
-  const stretch = useDerivedValue(() => (bounces ? 0 : pull.value))
+  // iOS : le natif freine le rebond et retient le contenu (`heroHold`), `scroll` est déjà la position visible. Android :
+  // la place s'ouvre ici, sous le doigt puis pendant la lecture.
+  const none = useSharedValue(0)
+  const pulled = useDerivedValue(() => Math.max(held.hold.value, heroPull(pull.value, heroHeight)))
+  const hold = bounces ? none : pulled
+  const lowered = useAnimatedStyle(() => ({ transform: [{ translateY: hold.value }] }))
+  const shown = useDerivedValue(() => scroll.value - hold.value)
   // Le conteneur natif découpe à son bord : la bande qu'il libère en descendant est couverte par la même image, placée
   // et zoomée comme celle de l'en-tête.
   const reduced = useReducedMotion()
   const heroFade = fadeOf(colors.bg)
   const cover = useAnimatedStyle(() => ({ opacity: hold.value > 0 ? 1 : 0 }))
   const coverOffset = useAnimatedStyle(() => ({ transform: [{ translateY: hold.value - scroll.value }] }))
-  const coverImage = useAnimatedStyle(() => ({ transform: heroImageTransform(scroll.value - hold.value, reduced, heroHeight, stretch.value) }))
-  // Android : le tiré en haut de page zoome l'image (le natif borne le défilement à 0).
+  const coverImage = useAnimatedStyle(() => ({ transform: heroImageTransform(scroll.value - hold.value, reduced, heroHeight) }))
   const position = useSharedValue(index)
   const onScrollOffsetChange = useEvent<{ offset: number }>(
     (event) => {
@@ -383,7 +381,7 @@ export function CollapsibleTabsScreen<T extends string>({
   return (
     <TopBannerFrame style={{ backgroundColor: colors.bg }}>
       <PullDragContext.Provider value={refresh.dragging}>
-        <Animated.View style={[{ flex: 1 }, !bounces && held.style]}>
+        <Animated.View style={[{ flex: 1 }, !bounces && lowered]}>
           <CollapsibleTabView
             ref={inner}
             navigationState={{ index, routes }}
@@ -397,7 +395,6 @@ export function CollapsibleTabsScreen<T extends string>({
                 heroHeight={heroHeight}
                 title={title}
                 scroll={scroll}
-                stretch={stretch}
                 hold={hold}
                 titleStart={titleStart}
                 titleLength={titleLength}

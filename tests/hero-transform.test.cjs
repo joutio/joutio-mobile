@@ -55,8 +55,7 @@ test('held while reading: continuous through a new pull and a scroll, never beyo
   assert.equal(heroScroll(0, 1, HEIGHT), -cap)
 })
 
-test('android stretch never exceeds the maximum zoom, and scrolling never zooms', () => {
-  assert.ok(read(0, false, HEIGHT, 10000).scale <= HERO_MAX_SCALE)
-  assert.equal(read(0, true, HEIGHT, 100).scale, 1)
+test('a braked pull never exceeds the maximum zoom, and scrolling never zooms', () => {
+  assert.ok(read(-heroPull(10000, HEIGHT), false, HEIGHT).scale <= HERO_MAX_SCALE)
   assert.equal(read(100, false, HEIGHT).scale, 1)
 })

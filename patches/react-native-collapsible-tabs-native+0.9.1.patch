@@ -54,10 +54,10 @@ index 1ed65b5..99300c6 100644
              TabsScrollOffsetChangeEvent.NAME to mapOf("registrationName" to "onScrollOffsetChange"),
          )
 diff --git a/node_modules/react-native-collapsible-tabs-native/android/src/main/java/com/collapsibletabs/ui/CollapsibleTabsHostView.kt b/node_modules/react-native-collapsible-tabs-native/android/src/main/java/com/collapsibletabs/ui/CollapsibleTabsHostView.kt
-index 84f3869..59a8d6c 100644
+index 84f3869..ee7c37b 100644
 --- a/node_modules/react-native-collapsible-tabs-native/android/src/main/java/com/collapsibletabs/ui/CollapsibleTabsHostView.kt
 +++ b/node_modules/react-native-collapsible-tabs-native/android/src/main/java/com/collapsibletabs/ui/CollapsibleTabsHostView.kt
-@@ -66,6 +66,39 @@ class CollapsibleTabsHostView(context: Context) : ViewGroup(context) {
+@@ -66,6 +66,46 @@ class CollapsibleTabsHostView(context: Context) : ViewGroup(context) {
      /** Live swipe position, per frame, while [pageScrollEnabled]. */
      var onPageScroll: ((position: Int, offset: Float) -> Unit)? = null
      var onCollapsedChange: ((collapsed: Boolean) -> Unit)? = null
@@ -67,6 +67,13 @@ index 84f3869..59a8d6c 100644
 +    var heroHold = 0f
 +    /** How far the pages are held down, subtracted from the reported offset: the position they are drawn at. */
 +    private var heldDp = 0f
++    private var heldPx = 0f
++    private var holdAnimator: ValueAnimator? = null
++
++    /** Without a hero the pages follow the finger, as they bounce on iOS, then stay held while refreshing. */
++    private fun placePages() {
++        if (heroHold == 0f) pager.translationY = kotlin.math.max(stretchPull, heldPx)
++    }
 +
 +    // Dock snap: once a finger is up and the page has settled just short of the dock point, it glides to it, or back
 +    // out of the window. Only a touch arms it, never a programmatic scroll.
@@ -97,7 +104,7 @@ index 84f3869..59a8d6c 100644
      /** The bands' live offset in dp (offset, collapsibleHeight, pull), while
       *  [headerOffsetEnabled]; emitted only when the value changes. */
      var onHeaderOffsetChange: ((offsetDp: Float, collapsibleHeightDp: Float, pullDp: Float) -> Unit)? = null
-@@ -157,9 +190,89 @@ class CollapsibleTabsHostView(context: Context) : ViewGroup(context) {
+@@ -157,9 +197,91 @@ class CollapsibleTabsHostView(context: Context) : ViewGroup(context) {
       *  event, and a pager drag begins inside ViewPager2 where we have none. */
      private var lastTouch: MotionEvent? = null
  
@@ -151,6 +158,7 @@ index 84f3869..59a8d6c 100644
 +                    stretchPull = if (horizontal > kotlin.math.max(24f * density, distance)) 0f
 +                        else (1f - 1f / (distance * 0.55f / dimension + 1f)) * dimension
 +                }
++                placePages()
 +                emitHeaderOffset(force = true)
 +            }
 +            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> {
@@ -160,6 +168,7 @@ index 84f3869..59a8d6c 100644
 +                    interpolator = DecelerateInterpolator()
 +                    addUpdateListener {
 +                        stretchPull = it.animatedValue as Float
++                        placePages()
 +                        emitHeaderOffset(force = true)
 +                    }
 +                    start()
@@ -187,19 +196,40 @@ index 84f3869..59a8d6c 100644
          // Fabric re-applies a view's padding on every layout update
          // (SurfaceMountingManager.updateLayout -> ViewManager.setPadding),
          // which silently drops the bottom padding allowFullCollapse adds to a
-@@ -343,6 +456,11 @@ class CollapsibleTabsHostView(context: Context) : ViewGroup(context) {
+@@ -343,6 +465,19 @@ class CollapsibleTabsHostView(context: Context) : ViewGroup(context) {
      }
  
      fun setRefreshing(value: Boolean) {
 +        if (heroHold == 0f) {
-+            pager.animate().translationY(if (value) 56 * density else 0f).setDuration(220).start()
++            holdAnimator?.cancel()
++            holdAnimator = ValueAnimator.ofFloat(heldPx, if (value) 56 * density else 0f).apply {
++                duration = 220
++                addUpdateListener {
++                    heldPx = it.animatedValue as Float
++                    placePages()
++                }
++                start()
++            }
 +            heldDp = if (value) 56f else 0f
 +            emitScrollOffset(force = true)
 +        }
          if (refreshLayout.isRefreshing != value) refreshLayout.isRefreshing = value
      }
  
-@@ -682,8 +800,15 @@ class CollapsibleTabsHostView(context: Context) : ViewGroup(context) {
+@@ -384,6 +519,12 @@ class CollapsibleTabsHostView(context: Context) : ViewGroup(context) {
+     }
+ 
+     private fun applyRefreshColors() {
++        // Transparent colors do not hide the system indicator: CircularProgressDrawable overrides their alpha, and
++        // the disc keeps its shadow. Its view is hidden as a whole.
++        for (index in 0 until refreshLayout.childCount) {
++            val child = refreshLayout.getChildAt(index)
++            if (child is android.widget.ImageView) child.alpha = if (refreshHidden) 0f else 1f
++        }
+         if (refreshHidden) {
+             refreshLayout.setColorSchemeColors(Color.TRANSPARENT)
+             refreshLayout.setProgressBackgroundColorSchemeColor(Color.TRANSPARENT)
+@@ -682,8 +823,15 @@ class CollapsibleTabsHostView(context: Context) : ViewGroup(context) {
          refreshLayout.setOnRefreshListener { onRefresh?.invoke() }
          // A pull only starts from the very top: header expanded AND the
          // active page at scroll 0. Otherwise the gesture is a scroll.
@@ -216,7 +246,7 @@ index 84f3869..59a8d6c 100644
          }
          addView(refreshLayout)
      }
-@@ -693,6 +818,12 @@ class CollapsibleTabsHostView(context: Context) : ViewGroup(context) {
+@@ -693,6 +841,12 @@ class CollapsibleTabsHostView(context: Context) : ViewGroup(context) {
      private val scrollChangeListener =
          View.OnScrollChangeListener { v, _, scrollY, _, _ ->
              if (v !== activeScrollView()) return@OnScrollChangeListener
@@ -229,7 +259,7 @@ index 84f3869..59a8d6c 100644
              // A scroll the page could not currently hold is a LAYOUT CLAMP,
              // not the user: Fabric re-lays the content view out at its own
              // height (dropping the extension allowFullCollapse gave it) and
-@@ -1040,19 +1171,17 @@ class CollapsibleTabsHostView(context: Context) : ViewGroup(context) {
+@@ -1040,19 +1194,17 @@ class CollapsibleTabsHostView(context: Context) : ViewGroup(context) {
          val y = sv.scrollY
          if (!force && y == lastEmittedScrollOffset) return
          lastEmittedScrollOffset = y
@@ -252,7 +282,7 @@ index 84f3869..59a8d6c 100644
      }
  
      private fun updateCollapsed() {
-@@ -1251,23 +1380,30 @@ class CollapsibleTabsHostView(context: Context) : ViewGroup(context) {
+@@ -1251,23 +1403,30 @@ class CollapsibleTabsHostView(context: Context) : ViewGroup(context) {
           */
          private fun disallowPagerInterceptForNestedHorizontal(ev: MotionEvent): Boolean {
              val dx = ev.x - downX
@@ -285,7 +315,7 @@ index 84f3869..59a8d6c 100644
              return true
          }
  
-@@ -1308,6 +1444,7 @@ class CollapsibleTabsHostView(context: Context) : ViewGroup(context) {
+@@ -1308,6 +1467,7 @@ class CollapsibleTabsHostView(context: Context) : ViewGroup(context) {
                      forwarding = false
                      forwardTarget = null
                      nestedDecided = false
@@ -293,11 +323,12 @@ index 84f3869..59a8d6c 100644
                  }
                  MotionEvent.ACTION_MOVE -> {
                      if (!downOnBand) {
-@@ -1419,6 +1556,8 @@ class CollapsibleTabsHostView(context: Context) : ViewGroup(context) {
+@@ -1419,6 +1579,9 @@ class CollapsibleTabsHostView(context: Context) : ViewGroup(context) {
          lastTouch = null
          layoutPassScheduled = false
          reconcileAnimator?.cancel()
 +        stretchAnimator?.cancel()
++        holdAnimator?.cancel()
 +        removeCallbacks(dockSnapRunnable)
          super.onDetachedFromWindow()
      }

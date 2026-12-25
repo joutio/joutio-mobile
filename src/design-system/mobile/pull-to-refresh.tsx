@@ -184,7 +184,7 @@ export function PullIndicator({ pull, refreshing, top = 0, bottom, threshold = P
  * la laisse immobile, le rebond natif s'y ajoute sans saut, et défiler la referme à mesure (`holdLift`). Les onglets
  * retiennent leur page en natif (patch de la bibliothèque).
  */
-export function useRefreshHold(refreshing: boolean, scroll: SharedValue<number>, size = HOLD) {
+export function useRefreshHold(refreshing: boolean, scroll: SharedValue<number>, size = HOLD, pull?: SharedValue<number>) {
   const reduced = useReducedMotion()
   const held = useSharedValue(0)
 
@@ -192,7 +192,8 @@ export function useRefreshHold(refreshing: boolean, scroll: SharedValue<number>,
     animateTo(held, refreshing ? 1 : 0, refreshing ? 'base' : 'exit', reduced)
   }, [refreshing, reduced, held])
 
-  const hold = useDerivedValue(() => holdLift(held.value, scroll.value, size))
+  // Android n'a pas de rebond : la traction (`pull`, 0 sur iOS) descend le contenu ici.
+  const hold = useDerivedValue(() => Math.max(holdLift(held.value, scroll.value, size), pull?.value ?? 0))
   const style = useAnimatedStyle(() => ({ transform: [{ translateY: hold.value }] }))
   // Position visible du contenu, pour la pastille.
   const shown = useDerivedValue(() => scroll.value - hold.value)
@@ -224,7 +225,7 @@ export function PullToRefresh({
   children: (props: PullScrollProps) => ReactElement
 }) {
   const { refreshing, offset, scrolling, pull, release, stretch } = usePullRefresh(onRefresh)
-  const held = useRefreshHold(refreshing, offset)
+  const held = useRefreshHold(refreshing, offset, undefined, stretch.pull)
   const props: PullScrollProps = onRefresh
     ? {
         onScroll: (event) => {

@@ -132,8 +132,8 @@ modules/          modules Expo locaux (bottom-load)   patches/  patch-package (r
   rafraîchir) ; `haptic('light')` au relâcher seulement si l'armement n'a pas été ressenti, par
   `useGuardedRefresh` (déjà intégré à `Screen`, `ParallaxScreen`, `CollapsibleTabsScreen`,
   `useRefreshActive`). **Jamais de `RefreshControl`** : son inset laisse la liste décalée. Le geste est
-  `usePullRefresh` / `<PullToRefresh>` (rebond natif sur iOS, étirement sur Android ; dans la bibliothèque d'onglets, le
-  patch iOS) et l'indicateur `PullIndicator`. Tout geste de défilement maison accepte le pavé tactile à deux doigts
+  `usePullRefresh` / `<PullToRefresh>` (rebond natif sur iOS ; sur Android la page suit le doigt de la même façon, par la
+  traction observée ; dans la bibliothèque d'onglets, le patch) et l'indicateur `PullIndicator`. Tout geste de défilement maison accepte le pavé tactile à deux doigts
   (`enableTrackpadTwoFingerGesture`, `allowedScrollTypesMask`).
   Interdits : un verrou ou un `setRefreshing` maison. `DragToLoadMore` vibre
   aussi une fois par chargement accepté.

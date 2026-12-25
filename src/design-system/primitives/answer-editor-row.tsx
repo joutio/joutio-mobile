@@ -6,6 +6,7 @@ import { HAIRLINE } from '../theme/hairline'
 import { useTheme } from '../theme/theme-provider'
 import { tokens } from '../tokens.generated'
 import { PressableScale } from './pressable-scale'
+import { useFieldReveal } from '../mobile/field-reveal'
 import { inputStyle, MAX_FONT_SCALE, Text } from './text'
 import { useT } from '@/lib/i18n'
 
@@ -47,8 +48,11 @@ export function AnswerEditorRow({
 }: AnswerEditorRowProps) {
   const t = useT()
   const { colors, radius } = useTheme()
+  const reveal = useFieldReveal()
   return (
     <View
+      ref={reveal.container}
+      collapsable={false}
       style={[
         {
           minHeight: 50,
@@ -77,6 +81,8 @@ export function AnswerEditorRow({
         returnKeyType={returnKeyType}
         submitBehavior={submitBehavior}
         onSubmitEditing={onSubmitEditing}
+        onFocus={reveal.onFocus}
+        onBlur={reveal.onBlur}
         style={[
           inputStyle('body'),
           { flex: 1, minWidth: 0, paddingVertical: tokens.space[3], color: colors.text },

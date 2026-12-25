@@ -1,4 +1,4 @@
-/** Zoom maximal de l'image d'en-tête quand le contenu est retenu pendant la lecture, ou tiré sans bouger (Android). */
+/** Zoom maximal de l'image d'en-tête quand le contenu est tiré ou retenu pendant la lecture. */
 export const HERO_MAX_SCALE = 1.2
 
 /** Place que garde le contenu sous une image pendant la lecture : exactement ce que le zoom maximal sait couvrir. */
@@ -45,17 +45,16 @@ export function heroScroll(y: number, held: number, height: number) {
 }
 
 /**
- * Image d'en-tête. `y` est la position du contenu : négative quand il est descendu (rebond d'iOS, lecture en cours),
- * positive quand on défile. `stretch` est le tiré d'Android, qui ne déplace pas le contenu.
+ * Image d'en-tête. `y` est la position du contenu : négative quand il est descendu (tiré, lecture en cours), positive
+ * quand on défile.
  *
  * Descendue, l'image ne grandit que de la place à couvrir, bas fixe : jamais de vide au-dessus. Le rebond d'iOS arrive
- * déjà freiné (`heroScroll`), le tiré d'Android passe par `heroPull` : ni l'un ni l'autre ne dépasse `HERO_MAX_SCALE`.
+ * déjà freiné (`heroScroll`, `heroPull`) et ne dépasse pas `HERO_MAX_SCALE`.
  * Défilée, parallaxe à mi-vitesse, immobile sous mouvement réduit.
  */
-export function heroImageTransform(y: number, reduced: boolean, height: number, stretch = 0) {
+export function heroImageTransform(y: number, reduced: boolean, height: number) {
   'worklet'
-  const pulled = reduced ? 0 : heroPull(stretch, height)
-  const cover = Math.max(-y, pulled, 0)
+  const cover = Math.max(-y, 0)
   const parallax = reduced ? 0 : Math.min(Math.max(y, 0), height) * 0.5
   return [{ translateY: parallax - cover / 2 }, { scale: 1 + cover / height }]
 }

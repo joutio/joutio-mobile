@@ -289,7 +289,8 @@ export function ParallaxScreen({
   const stretched = stretch.pull
   const held = useRefreshHold(refresh.refreshing, pullOffset)
   const hold = held.held
-  const shown = useDerivedValue(() => heroScroll(scroll.value, hold.value, heroHeight))
+  // Position visible du contenu. La traction d'Android (0 sur iOS) vaut le défilement négatif du rebond.
+  const shown = useDerivedValue(() => heroScroll(scroll.value - stretched.value, hold.value, heroHeight))
   const onScroll = useAnimatedScrollHandler({
     onScroll: (event) => {
       scroll.value = event.contentOffset.y
@@ -307,11 +308,10 @@ export function ParallaxScreen({
   })
   const rightContent = typeof right === 'function' ? right(docked) : right
 
-  // Android : le tiré en haut de page zoome l'image comme le rebond d'iOS. Pendant la lecture, elle couvre la place
-  // gardée par le contenu retenu.
-  const imageStyle = useAnimatedStyle(() => ({ transform: heroImageTransform(heroScroll(scroll.value, hold.value, heroHeight), reduced, heroHeight, stretched.value) }))
+  // Au tiré et pendant la lecture, l'image couvre la place que libère le contenu.
+  const imageStyle = useAnimatedStyle(() => ({ transform: heroImageTransform(shown.value, reduced, heroHeight) }))
   // Le rebond d'iOS n'est pas borné, et la lecture retient le contenu : il se place au défilement visible (`heroScroll`).
-  const contentStyle = useAnimatedStyle(() => ({ transform: [{ translateY: scroll.value - heroScroll(scroll.value, hold.value, heroHeight) }] }))
+  const contentStyle = useAnimatedStyle(() => ({ transform: [{ translateY: scroll.value - shown.value }] }))
   const titleStyle = useAnimatedStyle(() => ({ opacity: heroTitleOpacity(scroll.value, titleStart.value, titleLength.value) }))
   const separator = useDerivedValue(() => compactHeaderEdge(progress.value))
   const barStyle = useAnimatedStyle(() => ({ opacity: progress.value }))

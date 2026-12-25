@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import Animated, { Easing, Keyframe } from 'react-native-reanimated'
+import { FLOATING_HEIGHT } from '../primitives/floating-button'
 import { tokens } from '../tokens.generated'
 import { TopBannerAnchor } from './top-banner'
 
@@ -15,11 +16,24 @@ const EXIT = new Keyframe({
 
 /**
  * Emplacement flottant d'un écran, en bas à droite. Toujours monté : ce qu'il montre entre et sort en mouvement.
- * `bottom` est la marge sous l'élément (barre d'onglets ou safe area).
+ * `bottom` est la marge sous l'élément (barre d'onglets ou safe area). Sa taille ne dépend pas de ce qu'il montre :
+ * un emplacement qui se viderait replierait l'élément sortant dans le coin.
  */
 export function FloatingSlot({ bottom, children }: { bottom: number; children: ReactNode }) {
   return (
-    <TopBannerAnchor pointerEvents="box-none" style={{ position: 'absolute', right: tokens.space[5], bottom: tokens.space[5] + bottom }}>
+    <TopBannerAnchor
+      pointerEvents="box-none"
+      style={{
+        position: 'absolute',
+        left: tokens.space[5],
+        right: tokens.space[5],
+        bottom: tokens.space[5] + bottom,
+        height: FLOATING_HEIGHT,
+        flexDirection: 'row',
+        justifyContent: 'flex-end',
+        alignItems: 'flex-end',
+      }}
+    >
       {children ? (
         <Animated.View entering={ENTER} exiting={EXIT} style={{ transformOrigin: 'right bottom' }}>
           {children}
