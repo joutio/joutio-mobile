@@ -162,7 +162,8 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
   const opponentId = opponent?.player.playerId ?? null
   const bot = data.botDifficulty !== null
   const cancelled = data.outcome === 'CANCELLED'
-  const hasReview = !cancelled && data.rounds.length > 0
+  // Une partie annulée n'a rien à revoir : Détails du duel le dit.
+  const reviewRounds = cancelled ? [] : data.rounds
   const myName = me.player.pseudonym
   const opponentName = bot ? t('topic.bot') : (opponent?.player.pseudonym ?? t('topic.opponent'))
   const myScore = data.myScore
@@ -324,7 +325,7 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
           </View>
           <View style={{ flex: 1 }} onLayout={(event) => setPageHeight(event.nativeEvent.layout.height)}>
             {pageHeight > 0 && (
-              <ResultPages height={pageHeight} page={page} onPageChange={setPage} enabled={hasReview}>
+              <ResultPages height={pageHeight} page={page} onPageChange={setPage}>
                 {/* Page 1 : le résultat, jamais de défilement ni de débordement (le geste vertical ouvre les détails). */}
                 <View style={{ flex: 1, overflow: 'hidden' }}>
                   {/* Trois zones à place fixe (`resultat.md` § 4) : en-tête en haut, actions en bas, progression dans le reste. */}
@@ -411,10 +412,8 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
                       </View>
                     </View>
                   </View>
-                  {/* Sans manche à revoir, il garde sa place : les actions ne descendent pas. */}
                   <SwipeHint
                     direction="up"
-                    empty={!hasReview}
                     title={t('result.details')}
                     hint={t('result.swipeUp')}
                     label={t('result.openDetails')}
@@ -424,11 +423,9 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
                   />
                 </View>
                 {/* Page 2 : Détails du duel. */}
-                {hasReview ? (
-                  <View style={{ flex: 1, paddingBottom: insets.bottom + tokens.space[3] }}>
-                    <DuelReview gameId={gameId} rounds={data.rounds} myName={myName} opponentName={opponentName} canReport compact={compact} />
-                  </View>
-                ) : null}
+                <View style={{ flex: 1, paddingBottom: insets.bottom + tokens.space[3] }}>
+                  <DuelReview gameId={gameId} rounds={reviewRounds} myName={myName} opponentName={opponentName} canReport compact={compact} />
+                </View>
               </ResultPages>
             )}
           </View>

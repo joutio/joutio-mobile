@@ -6,7 +6,9 @@ import {
   AnswerTimingRow,
   Button,
   CheckIcon,
+  EmptyState,
   FlagIcon,
+  ListChecksIcon,
   QuestionBlock,
   RoundReviewTabs,
   Text,
@@ -139,7 +141,17 @@ export const DuelReview = memo(function DuelReview({
     [count, follow],
   )
 
-  if (count === 0) return null
+  if (count === 0)
+    return (
+      <View style={{ flex: 1 }}>
+        <Text variant="headline" accessibilityRole="header" style={{ paddingHorizontal: GUTTER }}>
+          {t('result.details')}
+        </Text>
+        <View style={{ flex: 1, justifyContent: 'center' }}>
+          <EmptyState icon={ListChecksIcon} title={t('result.reviewEmpty')} description={t('result.reviewEmptyText')} />
+        </View>
+      </View>
+    )
 
   const round = rounds[index]
   const questionId = round?.question.questionId ?? null

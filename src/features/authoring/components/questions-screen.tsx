@@ -11,8 +11,8 @@ import {
   CheckCircleIcon,
   EmptyState,
   FeedFooter,
+  FloatingButton,
   HourglassMediumIcon,
-  IconButton,
   ListChecksIcon,
   ListGroup,
   ListRow,
@@ -198,7 +198,6 @@ export function QuestionsScreen() {
           back={t('pending.topic')}
           onBack={() => router.back()}
           title={t('topic.questions')}
-          right={<IconButton icon={PlusIcon} label={t('workshop.addQuestion')} variant="plain" tone="accent" disabled={!canAdd} onPress={add} />}
         />
       }
       searchVisible={total > 0 || searching}
@@ -239,13 +238,6 @@ export function QuestionsScreen() {
           icon={ListChecksIcon}
           title={t('workshop.noQuestion')}
           description={quota ? t('workshop.noQuestionText', { min: quota.minimumPlayableQuestions }) : undefined}
-          action={
-            canAdd ? (
-              <Button full icon={PlusIcon} onPress={add}>
-                {t('workshop.addQuestion')}
-              </Button>
-            ) : undefined
-          }
         />
       )
     return (
@@ -270,6 +262,13 @@ export function QuestionsScreen() {
 
   return (
     <Screen
+      floating={
+        first && (
+          <FloatingButton icon={PlusIcon} disabled={!canAdd} onPress={add}>
+            {t('workshop.addQuestion')}
+          </FloatingButton>
+        )
+      }
       header={header}
       loadMore={loadMoreOptions(source)}
       onRefresh={() => list.refetch()}

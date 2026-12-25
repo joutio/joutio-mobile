@@ -17,9 +17,7 @@ export interface ResultPagesProps {
   /** Page affichée : 0 résultat, 1 Détails du duel. */
   page: number
   onPageChange: (page: number) => void
-  /** Faux : une seule page, aucun geste. */
-  enabled: boolean
-  children: [ReactNode, ReactNode | null]
+  children: [ReactNode, ReactNode]
 }
 
 /**
@@ -27,11 +25,10 @@ export interface ResultPagesProps {
  * au relâcher, tout glissé non nul bascule dans sa direction, sans seuil ni condition de vitesse (décision du
  * 2026-11-10). Un glissé horizontal échoue tôt (`failOffsetX`) et reste au pager des questions de Détails du duel.
  */
-export function ResultPages({ height, page, onPageChange, enabled, children }: ResultPagesProps) {
+export function ResultPages({ height, page, onPageChange, children }: ResultPagesProps) {
   const reduced = useReducedMotion()
   const translate = useSharedValue(-page * height)
   const start = useSharedValue(0)
-  const last = enabled ? 1 : 0
 
   // Page voulue par l'écran (bouton « Détails du duel », retour) ou hauteur mesurée : animée, ou posée sous mouvement réduit.
   useEffect(() => {
@@ -45,7 +42,6 @@ export function ResultPages({ height, page, onPageChange, enabled, children }: R
   }, [page, height, reduced, translate])
 
   const pan = usePanGesture({
-    enabled,
     // iPad et simulateur : le défilement à deux doigts change aussi de page.
     enableTrackpadTwoFingerGesture: true,
     activeOffsetY: [-8, 8],
@@ -57,12 +53,12 @@ export function ResultPages({ height, page, onPageChange, enabled, children }: R
     },
     onUpdate: (event) => {
       'worklet'
-      translate.value = Math.min(0, Math.max(-last * height, start.value + event.translationY))
+      translate.value = Math.min(0, Math.max(-height, start.value + event.translationY))
     },
     onDeactivate: (event) => {
       'worklet'
       const current = Math.round(-start.value / height)
-      const next = event.translationY < 0 ? Math.min(last, current + 1) : event.translationY > 0 ? Math.max(0, current - 1) : current
+      const next = event.translationY < 0 ? Math.min(1, current + 1) : event.translationY > 0 ? Math.max(0, current - 1) : current
       translate.value = reduced ? -next * height : withTiming(-next * height, SWITCH)
       scheduleOnRN(onPageChange, next)
     },
@@ -74,15 +70,13 @@ export function ResultPages({ height, page, onPageChange, enabled, children }: R
   return (
     <GestureDetector gesture={pan}>
       <View collapsable={false} style={{ flex: 1, overflow: 'hidden' }}>
-        <Animated.View style={[{ height: height * (enabled ? 2 : 1) }, style]}>
+        <Animated.View style={[{ height: height * 2 }, style]}>
           <View style={{ height }} accessibilityElementsHidden={page !== 0} importantForAccessibility={page !== 0 ? 'no-hide-descendants' : 'auto'}>
             {first}
           </View>
-          {enabled && (
-            <View style={{ height }} accessibilityElementsHidden={page !== 1} importantForAccessibility={page !== 1 ? 'no-hide-descendants' : 'auto'}>
-              {second}
-            </View>
-          )}
+          <View style={{ height }} accessibilityElementsHidden={page !== 1} importantForAccessibility={page !== 1 ? 'no-hide-descendants' : 'auto'}>
+            {second}
+          </View>
         </Animated.View>
       </View>
     </GestureDetector>
