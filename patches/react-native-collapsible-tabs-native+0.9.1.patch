@@ -279,7 +279,7 @@ index 84f3869..5b53c9a 100644
      }
  
 diff --git a/node_modules/react-native-collapsible-tabs-native/ios/NativeCollapsibleTabs.mm b/node_modules/react-native-collapsible-tabs-native/ios/NativeCollapsibleTabs.mm
-index eb7437b..8e8b562 100644
+index eb7437b..a6b5390 100644
 --- a/node_modules/react-native-collapsible-tabs-native/ios/NativeCollapsibleTabs.mm
 +++ b/node_modules/react-native-collapsible-tabs-native/ios/NativeCollapsibleTabs.mm
 @@ -30,6 +30,7 @@ - (void)setRefreshing:(BOOL)refreshing;
@@ -290,7 +290,49 @@ index eb7437b..8e8b562 100644
  - (void)setRefreshTintColor:(UIColor *_Nullable)color;
  - (void)setRefreshBackgroundColor:(UIColor *_Nullable)color;
  - (void)setRefreshIndicatorSize:(NSString *)size;
-@@ -366,6 +367,9 @@ - (void)updateProps:(const Props::Shared &)props oldProps:(const Props::Shared &
+@@ -55,7 +56,7 @@ - (void)expand:(BOOL)animated;
+ @property (nonatomic, copy, nullable) void (^onPageRevealed)(NSInteger index);
+ @property (nonatomic, copy, nullable) void (^onPageScroll)(NSInteger position, CGFloat offset);
+ @property (nonatomic, copy, nullable) void (^onCollapsedChange)(BOOL collapsed);
+-@property (nonatomic, copy, nullable) void (^onHeaderOffsetChange)(CGFloat offset, CGFloat collapsibleHeight, CGFloat pull);
++@property (nonatomic, copy, nullable) void (^onHeaderOffsetChange)(CGFloat offset, CGFloat collapsibleHeight, CGFloat pull, BOOL dragging);
+ @property (nonatomic, copy, nullable) void (^onRefresh)(void);
+ @property (nonatomic, copy, nullable) void (^onScrollOffsetChange)(NSInteger index, CGFloat offset);
+ /// Cancels React's in-flight JS touches (so a Pressable under the finger does
+@@ -112,8 +113,8 @@ - (instancetype)initWithFrame:(CGRect)frame
+     _content.onCollapsedChange = ^(BOOL collapsed) {
+       [weakSelf emitCollapsedChange:collapsed];
+     };
+-    _content.onHeaderOffsetChange = ^(CGFloat offset, CGFloat collapsibleHeight, CGFloat pull) {
+-      [weakSelf emitHeaderOffset:offset collapsible:collapsibleHeight pull:pull];
++    _content.onHeaderOffsetChange = ^(CGFloat offset, CGFloat collapsibleHeight, CGFloat pull, BOOL dragging) {
++      [weakSelf emitHeaderOffset:offset collapsible:collapsibleHeight pull:pull dragging:dragging];
+     };
+     _content.onRefresh = ^{
+       [weakSelf emitRefresh];
+@@ -252,7 +253,10 @@ - (void)emitCollapsedChange:(BOOL)collapsed
+   emitter->onCollapsedChange({.collapsed = static_cast<bool>(collapsed)});
+ }
+ 
+-- (void)emitHeaderOffset:(CGFloat)offset collapsible:(CGFloat)collapsibleHeight pull:(CGFloat)pull
++- (void)emitHeaderOffset:(CGFloat)offset
++             collapsible:(CGFloat)collapsibleHeight
++                    pull:(CGFloat)pull
++                dragging:(BOOL)dragging
+ {
+   if (_eventEmitter == nullptr) {
+     return;
+@@ -260,7 +264,8 @@ - (void)emitHeaderOffset:(CGFloat)offset collapsible:(CGFloat)collapsibleHeight
+   auto emitter = std::static_pointer_cast<const NativeCollapsibleTabsEventEmitter>(_eventEmitter);
+   emitter->onHeaderOffsetChange({.offset = static_cast<Float>(offset),
+                                  .collapsibleHeight = static_cast<Float>(collapsibleHeight),
+-                                 .pull = static_cast<Float>(pull)});
++                                 .pull = static_cast<Float>(pull),
++                                 .dragging = static_cast<bool>(dragging)});
+ }
+ 
+ - (void)emitScrollOffset:(NSInteger)index offset:(CGFloat)offset
+@@ -366,6 +371,9 @@ - (void)updateProps:(const Props::Shared &)props oldProps:(const Props::Shared &
    if (oldProps == nullptr || newProps.refreshThreshold != previousProps.refreshThreshold) {
      [_content setRefreshThreshold:newProps.refreshThreshold];
    }
@@ -301,9 +343,18 @@ index eb7437b..8e8b562 100644
      [_content setRefreshIndicatorOffset:newProps.refreshIndicatorOffset];
    }
 diff --git a/node_modules/react-native-collapsible-tabs-native/ios/NativeCollapsibleTabsContent.swift b/node_modules/react-native-collapsible-tabs-native/ios/NativeCollapsibleTabsContent.swift
-index b94fd9c..a094680 100644
+index b94fd9c..9c76737 100644
 --- a/node_modules/react-native-collapsible-tabs-native/ios/NativeCollapsibleTabsContent.swift
 +++ b/node_modules/react-native-collapsible-tabs-native/ios/NativeCollapsibleTabsContent.swift
+@@ -47,7 +47,7 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
+   @objc public var onCollapsedChange: ((Bool) -> Void)?
+   /// The bands' live offset (offset, collapsibleHeight, pull), while
+   /// `headerOffsetEnabled`; emitted only when the value changes.
+-  @objc public var onHeaderOffsetChange: ((CGFloat, CGFloat, CGFloat) -> Void)?
++  @objc public var onHeaderOffsetChange: ((CGFloat, CGFloat, CGFloat, Bool) -> Void)?
+   @objc public var onRefresh: (() -> Void)?
+   /// The active list's scroll offset (pt from its content top), per frame
+   /// while `scrollOffsetEnabled`; only on change.
 @@ -64,10 +64,6 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
    private let bandsSlot = UIView()
    /// The RN ScrollView holding header and tab bar (see the header comment).
@@ -610,7 +661,18 @@ index b94fd9c..a094680 100644
      guard force || y != lastEmittedScrollOffset else { return }
      lastEmittedScrollOffset = y
      onScrollOffsetChange?(activeIndex, y)
-@@ -727,7 +779,6 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
+@@ -702,7 +754,9 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
+     guard force || headerOffset != lastEmittedOffset || pull != lastEmittedPull else { return }
+     lastEmittedOffset = headerOffset
+     lastEmittedPull = pull
+-    onHeaderOffsetChange?(headerOffset, collapsibleHeight, pull)
++    // A finger on the list, or on the header and tab bar, which drive it without a scroll drag of its own.
++    let dragging = bandPanIntent == .drive || pageScrollViews[activeIndex]?.value?.isTracking == true
++    onHeaderOffsetChange?(headerOffset, collapsibleHeight, pull, dragging)
+   }
+ 
+ 
+@@ -727,7 +781,6 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
        applyCollapseSlack(to: scrollView, page: activeIndex)
        if maxOffset(of: scrollView) >= headerOffset - Self.pixelSlop {
          let restored = headerOffset - scrollView.adjustedContentInset.top
@@ -618,7 +680,7 @@ index b94fd9c..a094680 100644
          scrollView.contentOffset = CGPoint(x: scrollView.contentOffset.x, y: restored)
          y = clampedY(of: scrollView)
        }
-@@ -756,14 +807,6 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
+@@ -756,14 +809,6 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
      // mounting), a clamped offset must not pop the header open.
      if pendingSync[activeIndex] != nil, target < headerOffset - Self.pixelSlop { return }
      pull = max(0, -adjustedY(of: scrollView))
@@ -633,7 +695,7 @@ index b94fd9c..a094680 100644
      setHeaderOffsetNow(target)
      emitScrollOffset()
    }
-@@ -778,7 +821,7 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
+@@ -778,7 +823,7 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
    /// reads the raw offset for the refresh spinner.
    private func clampedY(of scrollView: UIScrollView) -> CGFloat {
      let y = adjustedY(of: scrollView)
@@ -642,7 +704,7 @@ index b94fd9c..a094680 100644
      let maxY = max(0, maxOffset(of: scrollView) + top)
      return min(max(y, 0), maxY)
    }
-@@ -790,7 +833,6 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
+@@ -790,7 +835,6 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
      // the safe area — which shows up as a page that scrolls further than its
      // own range, its content sliding under the header.
      scrollView.contentOffset.y + scrollView.adjustedContentInset.top
@@ -650,7 +712,7 @@ index b94fd9c..a094680 100644
    }
  
    /// A page list started dragging: whatever React press was armed under the
-@@ -805,9 +847,8 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
+@@ -805,9 +849,8 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
  
    @objc public func handleScrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate: Bool) {
      guard scrollView === activeScrollView() else { return }
@@ -662,7 +724,7 @@ index b94fd9c..a094680 100644
    }
  
    private func setHeaderOffsetNow(_ offset: CGFloat) {
-@@ -845,6 +886,7 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
+@@ -845,6 +888,7 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
      contentSizeObservers[page] = nil
      guard let root = pageChildren[page], let found = scrollViewResolver?(root) else { return nil }
      pageScrollViews[page] = WeakBox(found)
@@ -670,7 +732,7 @@ index b94fd9c..a094680 100644
      // Lock a page's list to one axis per drag. A page lives inside a
      // horizontal pager, and every real horizontal swipe carries some vertical
      // drift; without this the list scrolls along with the page turn. It
-@@ -1190,50 +1232,18 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
+@@ -1190,50 +1234,18 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
  
    // MARK: - Pull to refresh
  
@@ -724,7 +786,7 @@ index b94fd9c..a094680 100644
    }
  
    /// `pull` as the active page sees it right now (0 with no page or at rest).
-@@ -1243,7 +1253,6 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
+@@ -1243,7 +1255,6 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
      } else {
        pull = 0
      }
@@ -732,7 +794,7 @@ index b94fd9c..a094680 100644
      applyBandTransform()
    }
  
-@@ -1410,11 +1419,8 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
+@@ -1410,11 +1421,8 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
        guard intent == .drive, let sv = activeScrollView() else { return }
        let velocity = -pan.velocity(in: self).y
        if sv.contentOffset.y < 0 {
@@ -804,10 +866,19 @@ index 388d617..3e1c93a 100644
          refreshBackgroundColor={refreshBackgroundColor}
          refreshIndicatorSize={refreshIndicatorSize}
 diff --git a/node_modules/react-native-collapsible-tabs-native/src/NativeCollapsibleTabsNativeComponent.ts b/node_modules/react-native-collapsible-tabs-native/src/NativeCollapsibleTabsNativeComponent.ts
-index 3e0d54f..a3f5153 100644
+index 3e0d54f..46e0aa3 100644
 --- a/node_modules/react-native-collapsible-tabs-native/src/NativeCollapsibleTabsNativeComponent.ts
 +++ b/node_modules/react-native-collapsible-tabs-native/src/NativeCollapsibleTabsNativeComponent.ts
-@@ -122,6 +122,11 @@ export interface NativeProps extends ViewProps {
+@@ -52,6 +52,8 @@ type HeaderOffsetChangeEvent = Readonly<{
+   collapsibleHeight: CodegenTypes.Float;
+   /** Over-drag past the top, dp (iOS bounce / pull-to-refresh); 0 on Android. */
+   pull: CodegenTypes.Float;
++  /** iOS: a finger is driving the page, from the list or from the bands. Absent on Android. */
++  dragging: boolean;
+ }>;
+ 
+ type ScrollOffsetChangeEvent = Readonly<{
+@@ -122,6 +124,11 @@ export interface NativeProps extends ViewProps {
    refreshing?: CodegenTypes.WithDefault<boolean, false>;
    /** Pull distance (dp) that triggers a refresh on release. */
    refreshThreshold?: CodegenTypes.WithDefault<CodegenTypes.Int32, 70>;
@@ -832,3 +903,16 @@ index a6a300e..4921804 100644
    const itemX = useRef<number[]>([]);
  
    // One continuous value drives every tab: the pager's live position when the
+diff --git a/node_modules/react-native-collapsible-tabs-native/src/pageScroll.ts b/node_modules/react-native-collapsible-tabs-native/src/pageScroll.ts
+index 750b59b..7b8f20b 100644
+--- a/node_modules/react-native-collapsible-tabs-native/src/pageScroll.ts
++++ b/node_modules/react-native-collapsible-tabs-native/src/pageScroll.ts
+@@ -25,7 +25,7 @@ export type PageScrollHandler =
+ /** Same two shapes, for the shell's per-frame `onHeaderOffsetChange`. */
+ export type HeaderOffsetHandler =
+   | ((event: {
+-      nativeEvent: { offset: number; collapsibleHeight: number; pull: number };
++      nativeEvent: { offset: number; collapsibleHeight: number; pull: number; dragging: boolean };
+     }) => void)
+   | object;
+ 

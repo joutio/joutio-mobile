@@ -7,7 +7,6 @@ import {
   EmptyState,
   FeedFooter,
   ListGroup,
-  MobileTopBar,
   Screen,
   Skeleton,
   Text,
@@ -96,7 +95,7 @@ export function PlayedTopicsScreen() {
 
   return (
     <Screen
-      header={<MobileTopBar variant="inline" back={t('nav.profile')} onBack={() => router.back()} title={t('profile.playedTopics')} />}
+      largeTitle={{ title: t('profile.playedTopics'), back: t('nav.profile'), onBack: () => router.back() }}
       loadMore={loadMoreOptions(source)}
       onRefresh={() => topics.refetch()}
       contentStyle={{ gap: tokens.space[4], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[1], paddingBottom: tokens.space[7] }}

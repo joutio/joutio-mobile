@@ -2,7 +2,6 @@ import type { ReactNode } from 'react'
 import { FormTabs, type FormTabsProps } from './form-tabs'
 import { View } from 'react-native'
 import { tokens } from '../tokens.generated'
-import { MobileTopBar } from './mobile-top-bar'
 import { Screen } from './screen'
 
 export interface FormScreenProps<T extends string = string> {
@@ -27,12 +26,13 @@ export interface FormScreenProps<T extends string = string> {
 
 /**
  * Écran de formulaire (`formulaires.md` § FormScreen) : tout ce qui se saisit ou s'envoie a son écran, jamais une feuille.
- * `MobileTopBar` à chevron, champs qui défilent, envoi collé en bas et au-dessus du clavier, sans barre d'onglets.
+ * grand titre à chevron, champs qui défilent, envoi collé en bas et au-dessus du clavier, sans barre d'onglets.
  */
 export function FormScreen<T extends string>({ title, subtitle, back, onBack, footer, overlay, tabs, fill = false, fieldToolbar, children }: FormScreenProps<T>) {
   return (
     <Screen
-      header={<MobileTopBar variant="inline" back={back} title={title} subtitle={subtitle} onBack={onBack} />}
+      // Contenu qui ne défile pas d'un bloc (aperçu fixe au-dessus d'onglets) : le titre reste dans la barre.
+      largeTitle={{ title, subtitle, back, onBack, compact: fill }}
       stickyBottomBar
       fieldToolbar={fieldToolbar}
       scroll={!tabs && !fill}

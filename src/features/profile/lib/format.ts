@@ -6,9 +6,9 @@ import { t } from '@/lib/i18n'
 
 export const RANKS = Object.keys(tokens.tier) as TierCode[]
 
-/** Libellé d'un titre du joueur (`TitleItem`, `EquippedTitleItem`) : « Palier · Sujet », le palier seul sans sujet. */
-export const titleLabel = (title: { tier: string; topic: TopicItem | null }, language: Language) =>
-  topicTitleLabel({ tier: title.tier, topicName: title.topic?.name }, language)
+/** Libellé d'un titre du joueur (`TitleItem`, `EquippedTitleItem`) : le titre saisi par le sujet, sinon « Palier · Sujet ». */
+export const titleLabel = (title: { tier: string; topic: TopicItem | null; title: string | null }, language: Language) =>
+  topicTitleLabel({ tier: title.tier, topicName: title.topic?.name, custom: title.title }, language)
 
 /** Condition d'un rang : « Moins de 400 Elo », « Dès 600 Elo ». */
 export function rankRule(tier: TierCode) {

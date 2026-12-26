@@ -3,7 +3,6 @@ import { useScrollToTop } from 'expo-router'
 import { router } from '@/shared/navigation/router'
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { ScrollView, View } from 'react-native'
-import Animated, { interpolate, useAnimatedStyle, useDerivedValue, useSharedValue } from 'react-native-reanimated'
 import {
   Button,
   Chip,
@@ -27,7 +26,6 @@ import {
   TabFlashList,
   TabLoadMoreScrollView,
   TabsScrollView,
-  Text,
   TopicCard,
   TopicRow,
   TopTen,
@@ -35,10 +33,7 @@ import {
   tokens,
   useHorizontalGesture,
   WarningCircleIcon,
-  compactBarProgress,
-  useReducedMotion,
   type CollapsibleTabsRef,
-  TOP_BAR_HEIGHT,
 } from '@/design-system'
 import { contentOfPages } from '@joutio/client/core'
 import { useFollowedTopicsScreen, useHomeScreen, useShellScreen } from '@joutio/client/home'
@@ -319,14 +314,10 @@ function FollowedTab({ list, selected, onSelect }: Followed) {
   return <FollowedPage list={list} selected={selected} onSelect={onSelect} />
 }
 
-/** Montée du logo et du bonjour dans la barre pendant le passage, en points. */
-const BAR_SHIFT = 10
-
 /**
- * Accueil (`design/specs/screens/accueil.md`) : barre fixe (logo, recherche, cloche), bonjour + rang + série qui se
- * replient, onglets « Pour toi » / « Suivis » collés dessous et balayables (`TabsScrollView`), comme un profil Twitter.
- * Pendant que le grand bonjour passe sous la barre, le logo monte en s'effaçant et « Bonjour X » monte à sa place,
- * au rythme du défilement (courbe `compactBarProgress`, mesurée). Toucher Accueil dans la bottom nav remonte en haut.
+ * Accueil (`design/specs/screens/accueil.md`) : le bonjour est le grand titre (`MorphingHeader`), rang et série se
+ * replient, onglets « Pour toi » / « Suivis » collés dessous et balayables (`TabsScrollView`). Toucher Accueil dans la
+ * bottom nav remonte en haut.
  */
 export function HomeScreen() {
   const t = useT()
@@ -339,23 +330,6 @@ export function HomeScreen() {
   const tabsRef = useRef<CollapsibleTabsRef>(null)
   useScrollToTop(tabsRef)
 
-  const [stuck, setStuck] = useState(false)
-  const reduced = useReducedMotion()
-
-  // Passage du grand bonjour sous la barre : début = son haut dans l'en-tête, durée = sa hauteur. Mesurés.
-  const scroll = useSharedValue(0)
-  const titleStart = useSharedValue<number>(tokens.space[4])
-  const titleLength = useSharedValue(32)
-  const progress = useDerivedValue(() => compactBarProgress(scroll.value, titleStart.value, titleLength.value))
-  const logoStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(progress.value, [0, 0.6], [1, 0], 'clamp'),
-    transform: [{ translateY: reduced ? 0 : -BAR_SHIFT * progress.value }],
-  }))
-  const barGreetingStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(progress.value, [0.3, 1], [0, 1], 'clamp'),
-    transform: [{ translateY: reduced ? 0 : BAR_SHIFT * (1 - progress.value) }],
-  }))
-
   const pseudonym = home.data?.pseudonym ?? ''
   // Elo `null` avant le premier duel classé : ni rang ni badge.
   const rating = home.data?.rating ?? null
@@ -364,48 +338,27 @@ export function HomeScreen() {
   const greeting = pseudonym ? t('home.hello', { name: pseudonym }) : t('home.helloAnonymous')
   const premium = home.data?.premium ?? false
 
-  const header = (
-    <View
-      style={{
-        minHeight: TOP_BAR_HEIGHT,
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingLeft: GUTTER,
-        paddingRight: tokens.space[4],
-        gap: tokens.space[3],
+  return (
+    // Le bonjour est le grand titre ; le logo occupe la barre jusqu'à ce qu'il y monte.
+    <Screen
+      scroll={false}
+      largeTitle={{
+        title: greeting,
+        badge: premium ? <PremiumBadge size={26} /> : undefined,
+        brand: <Logo variant="lockup" size={28} />,
+        rightAction: (
+          <>
+            <IconButton icon={MagnifyingGlassIcon} label={t('search.label')} variant="plain" tone="neutral" onPress={() => router.push('/home/search')} />
+            <NotificationButton />
+            <IconButton icon={GearSixIcon} label={t('profile.settings')} variant="plain" tone="neutral" onPress={() => router.push('/home/settings')} />
+          </>
+        ),
       }}
     >
-      <View style={{ flex: 1, minWidth: 0, alignSelf: 'stretch', justifyContent: 'center', overflow: 'hidden' }}>
-        <Animated.View style={logoStyle} accessibilityElementsHidden={stuck} importantForAccessibility={stuck ? 'no-hide-descendants' : 'auto'}>
-          <Logo variant="lockup" size={28} />
-        </Animated.View>
-        <Animated.View
-          accessibilityElementsHidden={!stuck}
-          importantForAccessibility={stuck ? 'auto' : 'no-hide-descendants'}
-          style={[{ position: 'absolute', left: 0, right: 0, flexDirection: 'row', alignItems: 'center', gap: tokens.space[2] }, barGreetingStyle]}
-        >
-          <Text variant="headline" numberOfLines={1} style={{ flexShrink: 1 }}>
-            {greeting}
-          </Text>
-          {premium && <PremiumBadge size={18} />}
-        </Animated.View>
-      </View>
-      <View style={{ flexDirection: 'row', gap: tokens.space[3] }}>
-        <IconButton icon={MagnifyingGlassIcon} label={t('search.label')} variant="plain" tone="neutral" onPress={() => router.push('/home/search')} />
-        <NotificationButton />
-        <IconButton icon={GearSixIcon} label={t('profile.settings')} variant="plain" tone="neutral" onPress={() => router.push('/home/settings')} />
-      </View>
-    </View>
-  )
-
-  return (
-    <Screen scroll={false} header={header}>
       <TabsScrollView
         tabsRef={tabsRef}
         label={t('home.tabs')}
         initialValue="for-you"
-        scroll={scroll}
-        onStuckChange={setStuck}
         floating={(tab) =>
           tab === 'creation' &&
           workshop.data && <CreateTopicButton />
@@ -413,19 +366,7 @@ export function HomeScreen() {
         // Tiré vers le bas : les écrans de l'Accueil se relisent (en-tête et rails, sujets suivis, mes sujets).
         onRefresh={() => Promise.all([home.refetch(), followedList.refetch(), workshop.refetch()])}
         header={
-          <View style={{ gap: tokens.space[3], paddingHorizontal: GUTTER, paddingTop: tokens.space[4], paddingBottom: tokens.space[3] }}>
-            <View
-              style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.space[2] }}
-              onLayout={(event) => {
-                titleStart.value = event.nativeEvent.layout.y
-                titleLength.value = event.nativeEvent.layout.height
-              }}
-            >
-              <Text variant="title2" style={{ flexShrink: 1 }}>
-                {greeting}
-              </Text>
-              {premium && <PremiumBadge size={22} />}
-            </View>
+          <View style={{ paddingHorizontal: GUTTER, paddingTop: tokens.space[2], paddingBottom: tokens.space[3] }}>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: tokens.space[3] }}>
               {tier && rating !== null && (
                 <Badge variant="tier" tier={tier}>

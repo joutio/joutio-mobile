@@ -5,7 +5,7 @@ import { useProfileScreen, useTitlesScreen } from '@joutio/client/player'
 import { useEffect } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { View } from 'react-native'
-import { Notice, Button, CheckCircleIcon, CodeInput, EmptyState, MobileTopBar, Screen, Text, tokens, WarningIcon } from '@/design-system'
+import { Notice, Button, CheckCircleIcon, CodeInput, EmptyState, Screen, Text, tokens, WarningIcon } from '@/design-system'
 import { useLogout } from '@/features/auth'
 import { formatNumber, tierLabel } from '@/features/topic/lib/format'
 import { tierOf } from '@/shared/utils/tier'
@@ -56,7 +56,7 @@ export function DeleteAccountScreen() {
 
   return (
     <Screen
-      header={<MobileTopBar variant="inline" back={t('profile.settings')} onBack={() => router.back()} title={t('deletion.title')} />}
+      largeTitle={{ title: t('deletion.title'), back: t('profile.settings'), onBack: () => router.back() }}
       contentStyle={{ flexGrow: 1, gap: tokens.space[6], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[4], paddingBottom: tokens.space[5] }}
       scrollProps={{ keyboardShouldPersistTaps: 'handled' }}
     >

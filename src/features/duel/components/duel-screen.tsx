@@ -178,7 +178,7 @@ export function DuelScreen() {
   const opponentCardSeat = seatOf(duel?.opponent)
   const opponentSeat = duel?.botDifficulty ? { ...opponentCardSeat, tier: botTier(duel.botDifficulty) } : opponentCardSeat
   const titleOf = (title: NonNullable<typeof duel>['myTitle'] | undefined) =>
-    title ? { tier: title.tier, text: titleLabel({ tier: title.tier, topicName: title.topic?.name }, language) } : undefined
+    title ? { tier: title.tier, text: titleLabel({ tier: title.tier, topicName: title.topic?.name, custom: title.title }, language) } : undefined
   const countryLabel = (code?: string | null) => (code ? `${countryFlag(code)} ${countryName(code, language)}` : undefined)
 
   // Adversaire sans connexion : compte à rebours jusqu'à son forfait, à l'horloge serveur, annoncé une seule fois.

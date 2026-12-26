@@ -2,15 +2,12 @@ import { useState } from 'react'
 import { ScrollView, View } from 'react-native'
 import { router } from '@/shared/navigation/router'
 import {
-  BellIcon,
   BottomNav,
   Button,
   HouseIcon,
-  IconButton,
   LightningIcon,
   ListRow,
   MagnifyingGlassIcon,
-  MobileTopBar,
   Screen,
   SearchField,
   SquaresFourIcon,
@@ -33,22 +30,6 @@ export const NAV_ITEMS = [
 
 type NavKey = (typeof NAV_ITEMS)[number]['key']
 
-export function MobileTopBarDemo() {
-  return (
-    <>
-      <Specimen label="large (racine d'onglet)">
-        <MobileTopBar title="Sujets" subtitle="17 univers" right={<IconButton icon={BellIcon} label="Notifications" badge={2} />} />
-      </Specimen>
-      <Specimen label="inline (écran poussé)">
-        <MobileTopBar variant="inline" title="Toutes les parties" subtitle="Rois de France" back="Sujet" onBack={() => undefined} />
-      </Specimen>
-      <Specimen label="glass">
-        <MobileTopBar title="Social" glass />
-      </Specimen>
-    </>
-  )
-}
-
 export function BottomNavDemo() {
   const [active, setActive] = useState<NavKey>('home')
   return (
@@ -68,7 +49,7 @@ export function StickyScreenDemo() {
   const [query, setQuery] = useState('')
   const sticky = useStickyBar()
   return (
-    <Screen header={<MobileTopBar variant="inline" title="Screen et StickyBar" back="Catalogue" onBack={() => router.back()} />} scroll={false}>
+    <Screen largeTitle={{ title: 'Screen et StickyBar', back: 'Catalogue', onBack: () => router.back(), compact: true }} scroll={false}>
       <ScrollView onScroll={sticky.onScroll} scrollEventThrottle={16} stickyHeaderIndices={[1]} showsVerticalScrollIndicator={false}>
         <View style={{ padding: tokens.space[5], gap: tokens.space[3] }}>
           <Text variant="title2">Identité, défile</Text>

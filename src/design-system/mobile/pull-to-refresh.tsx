@@ -1,5 +1,6 @@
+import { LargeTitleContext } from './morphing-header'
 import { requireNativeViewManager } from 'expo-modules-core'
-import { useEffect, useRef, type ReactElement } from 'react'
+import { useEffect, type ReactElement, useContext } from 'react'
 import { View, type ViewProps } from 'react-native'
 import Animated, {
   cancelAnimation,
@@ -17,9 +18,8 @@ import { animateTo, loop, useReducedMotion } from '../motion'
 import { useTheme } from '../theme/theme-provider'
 import { tokens } from '../tokens.generated'
 import { useGuardedRefresh } from './guarded-refresh'
-import { haptic, type HapticName } from '../haptics'
-import { PULL_HAPTIC_MARKS, PULL_HAPTIC_REST, pullHapticStep, type PullTick } from './pull-haptic-step'
-import { usePullHaptics } from './pull-haptics'
+import { PULL_HAPTIC_MARKS } from './pull-haptic-step'
+import { usePullHaptics, usePullMarks } from './pull-haptics'
 import { holdLift } from './hero-transform'
 import { PULL_THRESHOLD, pullAway, pullRemaining } from './pull-threshold'
 
@@ -45,8 +45,6 @@ interface NativeProps extends ViewProps {
 }
 
 const NativeRefresh = requireNativeViewManager<NativeProps>('JoutioRefresh')
-
-const NAMES: Record<PullTick, HapticName> = { selection: 'selection', light: 'light', medium: 'medium', armed: 'heavy', disarm: 'selection' }
 
 /**
  * Tiré iOS des écrans à en-tête image (`ParallaxScreen`), sans contrôle système : il lit le rebond natif d'iOS (doigt comme
@@ -247,7 +245,10 @@ interface PullToRefreshProps {
  * et pastille sont faits par le système, JS ne reçoit que le relâcher et les crans de vibration. `children` pose les
  * propriétés reçues sur sa liste. Sans `onRefresh`, rien ne change.
  */
-export function PullToRefresh({ onRefresh, top, hero, children }: PullToRefreshProps) {
+export function PullToRefresh({ onRefresh, top: given, hero, children }: PullToRefreshProps) {
+  const title = useContext(LargeTitleContext)
+  // Sous un grand titre, la pastille sort sous lui.
+  const top = given ?? title?.height
   if (!onRefresh) return children({})
   return (
     <NativePull onRefresh={onRefresh} top={top} hero={hero}>
@@ -260,7 +261,7 @@ function NativePull({ onRefresh, top = 0, hero, children }: PullToRefreshProps &
   const { colors } = useTheme()
   const reducedMotion = useReducedMotion()
   const { refreshing, refresh, felt } = useGuardedRefresh(onRefresh)
-  const state = useRef(PULL_HAPTIC_REST)
+  const onPullMark = usePullMarks(felt)
 
   return (
     <NativeRefresh
@@ -282,19 +283,7 @@ function NativePull({ onRefresh, top = 0, hero, children }: PullToRefreshProps &
       onPullRefresh={() => {
         refresh()
       }}
-      onPullMark={(event) => {
-        // Relâcher : rien à faire vibrer, la montée repart de zéro.
-        if (event.nativeEvent.progress < 0) {
-          state.current = PULL_HAPTIC_REST
-          return
-        }
-        const next = pullHapticStep(state.current, event.nativeEvent.progress)
-        state.current = next.state
-        if (!next.tick) return
-        if (next.tick === 'armed') felt.current = true
-        if (next.tick === 'disarm') felt.current = false
-        haptic(NAMES[next.tick])
-      }}
+      onPullMark={onPullMark}
     >
       {children(SCROLL_PROPS)}
     </NativeRefresh>

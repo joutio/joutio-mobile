@@ -6,6 +6,7 @@ import {
   ShieldWarningIcon,
   SwordIcon,
   UserPlusIcon,
+  UsersThreeIcon,
   WarningIcon,
   XIcon,
   type Icon,
@@ -29,6 +30,7 @@ const ICONS: Record<NotificationType, Icon> = {
   WIZZ: LightningIcon,
   QUESTION_REPORTED: FlagIcon,
   TOPIC_UNPUBLISHED: WarningIcon,
+  TOPIC_MEMBER_ADDED: UsersThreeIcon,
   ACCOUNT_SUSPENDED: ShieldWarningIcon,
 }
 
@@ -52,7 +54,8 @@ export function NotificationItem({ notification, last }: { notification: Notific
     awaitingAnswer(notification, now) && notification.expiresAt
       ? t('challenges.expiresIn', { duration: duration(Date.parse(notification.expiresAt) - now) })
       : relativeTime(notification.createdAt, now)
-  const sub = topic ? t('common.dotPair', { a: topic.name, b: when }) : when
+  // Le titre d'un ajout à une équipe nomme déjà le sujet.
+  const sub = topic && notification.type !== 'TOPIC_MEMBER_ADDED' ? t('common.dotPair', { a: topic.name, b: when }) : when
 
   return (
     <NotificationRow

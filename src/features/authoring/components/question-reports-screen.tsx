@@ -9,7 +9,6 @@ import {
   ClockCounterClockwiseIcon,
   EmptyState,
   FlagIcon,
-  MobileTopBar,
   PencilSimpleIcon,
   PersistentSheet,
   Pill,
@@ -215,11 +214,12 @@ export function QuestionReportsScreen() {
     )
   }
 
-  const header = <MobileTopBar variant="inline" back={back} onBack={() => router.back()} title={t('workshop.reports')} subtitle={`${name}${position}`} />
+  // Un pager et sa feuille : rien ne défile d'un bloc, le titre reste dans la barre.
+  const largeTitle = { title: t('workshop.reports'), subtitle: `${name}${position}`, back, onBack: () => router.back(), compact: true }
 
   if (allDone)
     return (
-      <Screen header={header}>
+      <Screen largeTitle={largeTitle}>
         <EmptyState
           icon={CheckCircleIcon}
           title={t('workshop.allDone')}
@@ -234,7 +234,7 @@ export function QuestionReportsScreen() {
     )
   if (!data && screen.isError)
     return (
-      <Screen header={header}>
+      <Screen largeTitle={largeTitle}>
         <EmptyState
           icon={WarningCircleIcon}
           title={t('workshop.reportsUnavailable')}
@@ -249,7 +249,7 @@ export function QuestionReportsScreen() {
     )
   if (!data)
     return (
-      <Screen header={header} contentStyle={{ gap: tokens.space[3], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[2] }}>
+      <Screen largeTitle={largeTitle} contentStyle={{ gap: tokens.space[3], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[2] }}>
         <Skeleton shape="card" />
         <Skeleton shape="row" />
         <Skeleton shape="row" />
@@ -264,9 +264,9 @@ export function QuestionReportsScreen() {
   return (
     <Screen
       scroll={false}
+      largeTitle={largeTitle}
       header={
         <>
-          {header}
           {data.reported && (
             <View style={{ paddingHorizontal: tokens.space[5], paddingTop: tokens.space[1], paddingBottom: tokens.space[2] }}>
               <Segmented<Version>

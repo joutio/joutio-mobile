@@ -37,6 +37,8 @@ function pitchOf(context: PremiumContext): string {
   switch (context.reason) {
     case 'quota':
       return t('premium.quotaReason', { limit, premium })
+    case 'drafts':
+      return t('premium.limitDrafts', { limit, premium })
     case 'topics':
       return t('premium.limitTopics', { premium })
     case 'questions':

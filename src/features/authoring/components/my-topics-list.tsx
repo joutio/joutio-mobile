@@ -7,7 +7,7 @@ import {
   DragToLoadMore,
   EmptyState,
   FeedFooter,
-  FLOATING_CLEARANCE,
+  useFloatingClearance,
   ListGroup,
   PencilSimpleIcon,
   SectionHeader,
@@ -23,7 +23,13 @@ import { FrozenNotice } from './frozen-notice'
 import { t, useT } from '@/lib/i18n'
 import { errorText } from '@/lib/errors'
 
+/** Un sujet rédigé dit d'abord qui l'a créé : ce n'est pas celui du lecteur. */
 const topicSub = (item: WorkshopTopicItem, quota: CreationQuotaItem) =>
+  item.role === 'WRITER' && item.creatorPseudonym
+    ? `${t('workshop.byCreator', { name: item.creatorPseudonym })} · ${progressSub(item, quota)}`
+    : progressSub(item, quota)
+
+const progressSub = (item: WorkshopTopicItem, quota: CreationQuotaItem) =>
   item.status === 'DRAFT'
     ? t('workshop.draftSub', { count: item.questions, min: quota.minimumPlayableQuestions })
     : t(item.questions > 1 ? 'workshop.publishedSubMany' : 'workshop.publishedSubOne', { count: item.questions })
@@ -46,6 +52,7 @@ export function openMyTopic(topic: Pick<TopicItem, 'topicId' | 'name' | 'categor
  */
 export function MyTopicsList({ workshop, gutter }: { workshop: ReturnType<typeof useWorkshopScreen>; gutter: number }) {
   const t = useT()
+  const floatingClearance = useFloatingClearance()
   const first = workshop.data?.pages[0]
   const topics = contentOfPages(workshop.data?.pages, (page) => page.topics)
 
@@ -130,7 +137,7 @@ export function MyTopicsList({ workshop, gutter }: { workshop: ReturnType<typeof
       loading={workshop.isFetchingNextPage}
       onLoadMore={() => workshop.fetchNextPage()}
     >
-      <TabLoadMoreScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: tokens.space[5], paddingBottom: FLOATING_CLEARANCE }}>
+      <TabLoadMoreScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: tokens.space[5], paddingBottom: floatingClearance }}>
         <View style={{ paddingHorizontal: gutter }}>{content()}</View>
       </TabLoadMoreScrollView>
     </DragToLoadMore>

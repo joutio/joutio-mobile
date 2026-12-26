@@ -41,6 +41,7 @@ const notice = {
 }
 test('validates payloads and only accepts known notification types', () => {
   assert.deepEqual(targets.parsePushNotice(notice), notice)
+  assert.deepEqual(targets.parsePushNotice({ ...notice, type: 'TOPIC_MEMBER_ADDED' }), { ...notice, type: 'TOPIC_MEMBER_ADDED' })
   assert.equal(targets.parsePushNotice({ url: 'https://untrusted.test' }), null)
   assert.equal(targets.parsePushNotice({ ...notice, type: 'UNKNOWN' }), null)
   assert.equal(targets.parsePushNotice({ ...notice, expiresAt: 'bad' }), null)

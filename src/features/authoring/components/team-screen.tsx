@@ -5,17 +5,17 @@ import { View } from 'react-native'
 import {
   Button,
   EmptyState,
+  LargeTitleSpacer,
   SearchField,
   FloatingButton,
-  FLOATING_CLEARANCE,
   ListGroup,
   ListRow,
   MobileSheet,
-  MobileTopBar,
   PlayerRow,
   Screen,
   Skeleton,
   TabScrollView,
+  useFloatingClearance,
   TabsScrollView,
   ShieldCheckIcon,
   showDialog,
@@ -78,6 +78,7 @@ function CandidateRow({
  */
 export function TeamScreen() {
   const t = useT()
+  const floatingClearance = useFloatingClearance()
   const { id, name: topicName } = useLocalSearchParams<{ id: string; name?: string }>()
   const team = useTeamScreen(id)
   const showPremium = usePremiumSheet((state) => state.show)
@@ -112,14 +113,7 @@ export function TeamScreen() {
   return (
     <Screen
       scroll={false}
-      header={
-        <MobileTopBar
-          variant="inline"
-          title={t('workshop.team')}
-          back={name}
-          onBack={() => router.back()}
-        />
-      }
+      largeTitle={{ title: t('workshop.team'), back: name, onBack: () => router.back() }}
       overlay={
         <>
           <MobileSheet open={Boolean(selected)} title={selected?.player.pseudonym ?? ''} onClose={() => setSelected(undefined)}>
@@ -198,6 +192,8 @@ export function TeamScreen() {
         </>
       }
     >
+      {/* Hors des onglets, la place du grand titre se réserve ici. */}
+      {(team.isPending || team.isError) && <LargeTitleSpacer />}
       {team.isPending ? (
         <View accessibilityLabel={t('home.loading')} style={[PAGE, { gap: tokens.space[3] }]}>
           {Array.from({ length: 4 }, (_, index) => (
@@ -227,7 +223,7 @@ export function TeamScreen() {
               value: role,
               label: t('common.labelCount', { label: t(role === 'ADMIN' ? 'workshop.admins' : 'workshop.writers'), count: members.length }),
               content: (
-                <TabScrollView showsVerticalScrollIndicator={false} contentContainerStyle={role === 'WRITER' && manage ? [PAGE, { paddingBottom: FLOATING_CLEARANCE }] : PAGE}>
+                <TabScrollView showsVerticalScrollIndicator={false} contentContainerStyle={role === 'WRITER' && manage ? [PAGE, { paddingBottom: floatingClearance }] : PAGE}>
                   {members.length > 0 ? (
                     <View style={{ gap: tokens.space[4] }}>
                       <ListGroup surface="surface">

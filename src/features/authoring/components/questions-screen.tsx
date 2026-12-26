@@ -3,25 +3,20 @@ import { router } from '@/shared/navigation/router'
 import { useState } from 'react'
 import { View } from 'react-native'
 import {
-  ArchiveIcon,
   ArrowsDownUpIcon,
   Notice,
   Button,
   Chip,
-  CheckCircleIcon,
   EmptyState,
   FeedFooter,
   FloatingButton,
-  HourglassMediumIcon,
   ListChecksIcon,
   ListGroup,
   ListRow,
   MagnifyingGlassIcon,
   MobileSheet,
-  MobileTopBar,
   PlusIcon,
   ProgressBar,
-  ProhibitIcon,
   RadioGroup,
   Screen,
   SearchHeader,
@@ -29,10 +24,7 @@ import {
   Skeleton,
   Text,
   tokens,
-  useTheme,
   WarningCircleIcon,
-  XCircleIcon,
-  type Icon,
 } from '@/design-system'
 import { contentOfPages } from '@joutio/client/core'
 import {
@@ -44,6 +36,7 @@ import {
 } from '@joutio/client/workshop'
 import { useCreationQuota } from '../hooks/use-authoring'
 import { FrozenNotice } from './frozen-notice'
+import { StatusIcon } from './question-status-icon'
 import { feedFooterProps, loadMoreOptions, pagedQuery } from '@/shared/utils/paging'
 import { useDebounced } from '@/shared/hooks/use-debounced'
 import { STATUS_LABEL, questionsLabel, reportsLabel, t, type MessageKey, useT } from '@/lib/i18n'
@@ -86,24 +79,10 @@ const questionSub = (question: WorkshopQuestionRow) => {
   return `${status}${reports} · ${t(question.translated ? 'workshop.translatedLower' : 'workshop.untranslatedLower')}`
 }
 
-/** Statut à gauche de la ligne, en icône pleine ; le sous-titre le dit aussi en toutes lettres. */
-const STATUS_ICON: Record<QuestionStatus, { icon: Icon; color: 'correct' | 'accentInk' | 'wrong' | 'muted' }> = {
-  ARCHIVED: { icon: ArchiveIcon, color: 'muted' },
-  APPROVED: { icon: CheckCircleIcon, color: 'correct' },
-  PENDING: { icon: HourglassMediumIcon, color: 'accentInk' },
-  SUSPENDED: { icon: ProhibitIcon, color: 'wrong' },
-  REJECTED: { icon: XCircleIcon, color: 'wrong' },
-}
-
-function StatusIcon({ status }: { status: QuestionStatus }) {
-  const { colors } = useTheme()
-  const { icon: StatusGlyph, color } = STATUS_ICON[status]
-  return <StatusGlyph size={20} weight="fill" color={colors[color]} />
-}
-
 export interface QuestionsRouteParams {
   id: string
   name?: string
+  status?: string
   [key: string]: string | undefined
 }
 
@@ -160,7 +139,8 @@ export function QuestionsScreen() {
   const quota = useCreationQuota()
   const [query, setQuery] = useState('')
   const q = useDebounced(query.trim(), 250)
-  const [status, setStatus] = useState<StatusFilter>('ALL')
+  // Mon sujet ouvre la liste d'un rédacteur déjà filtrée sur un statut.
+  const [status, setStatus] = useState<StatusFilter>(() => STATUS_FILTERS.find((option) => option.value === params.status)?.value ?? 'ALL')
   const [translation, setTranslation] = useState<TranslationFilter>('ALL')
   const [sort, setSort] = useState<QuestionSort>('RECENT')
   const [filterOpen, setFilterOpen] = useState(false)
@@ -190,11 +170,12 @@ export function QuestionsScreen() {
   }
   const add = () => openQuestionEditor(topicId)
 
-  const header = (
+  // La recherche en cours retire le grand titre : le champ monte sous la zone sûre.
+  const [focusing, setFocusing] = useState(false)
+  const searchField = (
     <SearchHeader
-      title={t('topic.questions')}
-      titleBar={<MobileTopBar variant="inline" back={t('pending.topic')} onBack={() => router.back()} title={t('topic.questions')} />}
       searchVisible={total > 0 || searching}
+      onSearchingChange={setFocusing}
       value={query}
       onChange={setQuery}
       placeholder={t('workshop.searchQuestion')}
@@ -263,7 +244,7 @@ export function QuestionsScreen() {
           </FloatingButton>
         )
       }
-      header={header}
+      largeTitle={{ title: t('topic.questions'), back: t('pending.topic'), onBack: () => router.back(), accessory: searchField, searching: focusing }}
       loadMore={loadMoreOptions(source)}
       onRefresh={() => list.refetch()}
       contentStyle={{ gap: tokens.space[3], paddingHorizontal: GUTTER, paddingTop: tokens.space[1], paddingBottom: tokens.space[7] }}

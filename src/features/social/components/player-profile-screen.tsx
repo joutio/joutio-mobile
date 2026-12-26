@@ -111,7 +111,6 @@ export function PlayerProfileScreen() {
         premium={player?.premium === true}
         eyebrow={player ? <Avatar name={player.pseudonym} src={playerAvatar(player)} tier={tier} size="xxl" /> : undefined}
         centered
-        barTitleStart
         onBack={() => router.back()}
         onRefresh={() => screen.refetch()}
         right={

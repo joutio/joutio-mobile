@@ -173,7 +173,6 @@ export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
         official={data?.official ?? false}
         eyebrow={<Pill category={category}>{t(categoryKey(category))}</Pill>}
         onBack={() => router.back()}
-        barTitleStart
         right={
           <>
             {data?.role && (

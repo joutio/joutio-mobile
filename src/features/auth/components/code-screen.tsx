@@ -3,7 +3,7 @@ import { OTP_LENGTH, OTP_RESEND_SECONDS, otpSchema } from '@joutio/client/accoun
 import { useEffect, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { View } from 'react-native'
-import { Button, CodeInput, haptic, MobileTopBar, Screen, Text, tokens } from '@/design-system'
+import { Button, CodeInput, haptic, Screen, Text, tokens } from '@/design-system'
 import { router } from '@/shared/navigation/router'
 import { useLoginEmailStore } from '../login-email-store'
 import { useLoginWithCode, useRequestLoginCode } from '../hooks/use-login'
@@ -49,14 +49,11 @@ export function CodeScreen() {
 
   return (
     <Screen
-      header={<MobileTopBar variant="inline" back={t('onboarding.code.back')} onBack={() => router.back()} />}
+      largeTitle={{ title: t('onboarding.code.title'), back: t('onboarding.code.back'), onBack: () => router.back() }}
       scrollProps={{ keyboardShouldPersistTaps: 'handled' }}
       contentStyle={{ gap: tokens.space[6], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[5], paddingBottom: tokens.space[6] }}
     >
       <View style={{ gap: tokens.space[3] }}>
-        <Text variant="title1" accessibilityRole="header">
-          {t('onboarding.code.title')}
-        </Text>
         <Text color="muted">
           {t('onboarding.code.sentTo')} <Text weight="600">{email}</Text>
           {t('mobile.auth.code.validity')}

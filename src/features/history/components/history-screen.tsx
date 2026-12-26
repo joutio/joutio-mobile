@@ -8,13 +8,13 @@ import {
   Button,
   DragToLoadMore,
   EmptyState,
+  LargeTitleSpacer,
   FeedFooter,
   IconButton,
   ListGroup,
   ListSummary,
   LoadMoreScrollView,
   MatchRow,
-  MobileTopBar,
   Screen,
   Skeleton,
   SlidersHorizontalIcon,
@@ -112,15 +112,8 @@ export function HistoryScreen() {
   return (
     <Screen
       scroll={false}
-      header={
-        <MobileTopBar
-          variant="inline"
-          back={backLabel}
-          onBack={() => router.back()}
-          title={t('pending.games')}
-          subtitle={subtitle}
-          right={
-            <IconButton
+      largeTitle={{ title: t('pending.games'), subtitle: subtitle, back: backLabel, onBack: () => router.back(), rightAction: (
+<IconButton
               icon={SlidersHorizontalIcon}
               label={t('titles.filter')}
               variant="gray"
@@ -128,9 +121,7 @@ export function HistoryScreen() {
               badge={active ? 'dot' : undefined}
               onPress={() => setSheetOpen(true)}
             />
-          }
-        />
-      }
+) }}
       overlay={
         <HistoryFiltersSheet
           open={sheetOpen}
@@ -144,6 +135,8 @@ export function HistoryScreen() {
       }
       contentStyle={{ flex: 1 }}
     >
+      {/* La liste réserve la place du grand titre dans son en-tête ; les autres états ici. */}
+      {(list.isPending || (list.isError && !list.isFetchNextPageError) || empty) && <LargeTitleSpacer />}
       {list.isPending ? (
         <Loading />
       ) : list.isError && !list.isFetchNextPageError ? (
@@ -193,12 +186,15 @@ export function HistoryScreen() {
                 showsVerticalScrollIndicator={false}
                 contentContainerStyle={{ paddingTop: tokens.space[3], paddingBottom: tokens.space[7] }}
                 ListHeaderComponent={
-                  <ListSummary
-                    style={{ paddingHorizontal: GUTTER, paddingBottom: tokens.space[2] }}
-                    count={countLabel(count)}
-                    sort={HISTORY_SORTS().find((option) => option.value === filterState.sort)?.label ?? ''}
-                    onSort={() => setSheetOpen(true)}
-                  />
+                  <>
+                    <LargeTitleSpacer />
+                    <ListSummary
+                      style={{ paddingHorizontal: GUTTER, paddingBottom: tokens.space[2] }}
+                      count={countLabel(count)}
+                      sort={HISTORY_SORTS().find((option) => option.value === filterState.sort)?.label ?? ''}
+                      onSort={() => setSheetOpen(true)}
+                    />
+                  </>
                 }
                 ListFooterComponent={<FeedFooter style={{ marginHorizontal: GUTTER }} {...feedFooterProps(pagedQuery(list))} endLabel={t('history.end')} />}
                 renderItem={({ item: group }) => (

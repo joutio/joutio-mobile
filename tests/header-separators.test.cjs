@@ -20,6 +20,7 @@ function harness() {
       useSharedValue: value => ({ value }), useEvent: fn => fn,
       useDerivedValue: fn => ({ get value() { return fn() } }),
       useAnimatedReaction: (prepare, react) => reactions.push(() => react(prepare())),
+      useAnimatedStyle: fn => fn(),
     },
     './sticky-header': { StickyHeaderContext: { Provider: 'HeaderProvider' } },
     './scroll-edge': { ScrollEdgeContext: { Provider: 'ScrollEdgeProvider' } },
@@ -29,7 +30,7 @@ function harness() {
     '../tokens.generated': { tokens: { space: { 2: 4, 3: 8, 4: 12, 5: 16 } } },
     './horizontal-gesture': { HorizontalGestureContext: { Provider: 'HorizontalProvider' } },
     './scroll-to-top-pill': { ScrollToTopPill: 'ScrollToTopPill' },
-    './floating-slot': { FloatingSlot: 'FloatingSlot' },
+    './floating-slot': { FloatingSlot: 'FloatingSlot', useFloatingInset: (bottom) => bottom, ReservedBottomContext: require('react').createContext(0) },
     './tab-page': { TabPageActiveContext: { Provider: 'TabPageProvider' }, PullDragContext: { Provider: 'PullDragProvider' } },
     '@joutio/client/core': { MIN_PENDING_MS: 500 },
     './pull-threshold': { PULL_THRESHOLD: 72 },
@@ -54,11 +55,19 @@ function harness() {
   mocks['./guarded-refresh'] = load('../src/design-system/mobile/guarded-refresh.ts')
   mocks['./page-refresh'] = load('../src/design-system/mobile/page-refresh.tsx')
   mocks['expo-router/react-navigation'] = { HeaderHeightContext: {} }
-  mocks['react-native-keyboard-controller'] = { KeyboardAwareScrollView: 'KeyboardScroll' }
+  mocks['react-native-keyboard-controller'] = {
+    KeyboardAwareScrollView: 'KeyboardScroll',
+    useReanimatedKeyboardAnimation: () => ({ progress: { value: 0 } }),
+  }
   mocks['react-native-safe-area-context'] = { useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }
+  mocks['./morphing-header'] = {
+    MorphingHeader: 'MorphingHeader', LargeTitleSpacer: 'LargeTitleSpacer', LargeTitleContext: { Provider: 'LargeTitleProvider' },
+    useLargeTitleHeight: () => 52, useLargeTitleScroll: () => ({ ref() {}, scrollY: { value: 0 } }),
+  }
   mocks['./drag-to-load-more'] = { DragToLoadMore: 'LoadMore', LoadMoreScrollView: 'LoadMoreScroll' }
   mocks['./top-banner'] = { TopBannerFrame: 'TopBannerFrame', useScreenTopInset: () => 0 }
   mocks['./field-reveal'] = { FieldRevealContext: { Provider: 'FieldRevealProvider' } }
+  mocks['./search-lift'] = { useSearchLift: () => ({ barStyle: {}, contentStyle: {}, overflow: 0 }) }
   mocks['./glass'] = { BottomBarBackground: 'BottomBarBackground' }
   mocks['./field-toolbar'] = { FIELD_TOOLBAR_HEIGHT: 42, FieldToolbar: 'FieldToolbar' }
   mocks['./keyboard-gap'] = { KEYBOARD_GAP: 24, KeyboardGapContext: { Provider: 'KeyboardGapProvider' } }

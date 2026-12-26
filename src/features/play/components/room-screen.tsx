@@ -30,7 +30,7 @@ import {
   haptic,
   LightningIcon,
   LinkIcon,
-  MobileTopBar,
+  LargeTitleSpacer,
   Pill,
   PreparationSteps,
   RobotIcon,
@@ -284,11 +284,13 @@ function Frame({ footer, children }: { footer?: ReactNode; children: ReactNode }
   const t = useT()
   return (
     <Screen
-      header={<MobileTopBar variant="inline" back={t('topic.back')} title={t('room.title')} onBack={() => router.back()} />}
+      largeTitle={{ title: t('room.title'), back: t('topic.back'), onBack: () => router.back() }}
       scroll={footer !== undefined}
       contentStyle={footer ? { gap: tokens.space[6], padding: tokens.space[5] } : undefined}
       bottomBar={footer ? <View style={{ gap: tokens.space[3], padding: tokens.space[5] }}>{footer}</View> : undefined}
     >
+      {/* Sans pied, l'écran ne défile pas : la place du grand titre se réserve ici. */}
+      {footer === undefined && <LargeTitleSpacer />}
       {children}
     </Screen>
   )

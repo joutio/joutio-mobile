@@ -27,7 +27,7 @@ un nouveau dev build.
 src/
   app/            routes expo-router (couche mince) : (auth), (app) [(tabs) + tâches ciblées], (dev), j|p|t/[id], join/[roomId]
   design-system/  traduction native du lab (sans import de app/ ni dev/) : tokens.generated.*, theme/, primitives/,
-                  mobile/ (Screen, MobileTopBar, JoTabBar, MobileSheet, ToastHost…), brand/, result/, duel/, vendor/ (Reacticx)
+                  mobile/ (Screen, MorphingHeader, JoTabBar, MobileSheet, ToastHost…), brand/, result/, duel/, vendor/ (Reacticx)
   features/<f>/   components/ hooks/ lib/ index.ts
   lib/            config, endpoints, auth (jetons, refresh), api-client (`HttpClient` de la lib), i18n, realtime (horloge
                   serveur, `realtime` : `createRealtime` de la lib)
@@ -67,8 +67,8 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
   - **feuilles** : TrueSheet est le moteur (comme Vaul sur le web), `MobileSheet` et `PersistentSheet` en sont la
     surcouche Joutio (surface, rayon, voile, poignée, en-tête, pied, hauteurs) ; aucun autre fichier n'emploie
     `<TrueSheet>`, et aucune feuille n'est redessinée à la main ;
-  - `Segmented` est le seul composant d'onglets internes (`tabs`) ; `Dialog` est toujours centré ; le retour de
-    `MobileTopBar` (64 pt) est un chevron ;
+  - `Segmented` est le seul composant d'onglets internes (`tabs`) ; `Dialog` est toujours centré ; le retour
+    d'un écran poussé est un chevron ;
   - restent natifs, faute de composant Joutio : sélecteur de date (`@expo/ui`), pager (`@expo/ui/community/pager-view`),
     `KeyboardToolbar`. Restent au système : partage, photothèque, autorisations, connexion sociale, navigateur ;
   - `TrueSheetOverlay`, couche sans rendu, pose les dialogues et les toasts Joutio au-dessus des feuilles ;
@@ -91,8 +91,16 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
     atelier, suppression de compte.
   - La barre est hors de la scène : sous elle, rien à compenser. Hors des onglets, un contenu défilant finit par la zone
     sûre, `useBottomInset()` (déjà compté par `Screen`, `ParallaxScreen`, `CollapsibleTabsScreen`).
+  - **Bouton flottant** : toujours à la hauteur qu'il a au-dessus de la barre d'onglets, présente ou non
+    (`FloatingSlot`). Une page d'onglets réserve sa place par `useFloatingClearance()`.
   - Toujours `router` de `@/shared/navigation/router`, jamais d'`expo-router` : il ignore un
     double appui vers la même destination en moins de 700 ms.
+- **Grand titre** (tout écran titré) : `Screen` `largeTitle` (`MorphingHeader`, barre de 44, titre replié à gauche) ;
+  pas d'autre barre de titre. Recherche sous
+  le titre : `largeTitle.accessory` et `searching`, la barre, le champ et le contenu montent d'un bloc (`useSearchLift`,
+  deux `transform`). `TabsScrollView` et `LoadMoreScrollView` s'y branchent seuls ; une liste
+  (`ListHeaderComponent`) ou un état hors défilement (squelette, erreur) pose `LargeTitleSpacer` en tête. Sur une image,
+  `ParallaxScreen` et `CollapsibleTabsScreen` font monter le nom dans la barre (`design/specs/components/navigation.md`).
 - **Onglets** (barre principale et onglets internes) : les écrans restent montés, une bascule ne rend que ce qui change.
   - Aucun hook de chemin (`usePathname`, `useSegments`) dans un layout : il rend de nouveau tous les écrans en dessous à
     chaque bascule. Le lire dans un composant feuille qui remonte une valeur stable (`BannerGameWatch`).
@@ -137,13 +145,15 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
   - `PullToRefresh` (`Screen`, listes, `ParallaxScreen` sur Android) : module `modules/joutio-refresh`, geste et
     pastille natifs, seuls le relâcher et les crans de vibration reviennent en JS ; la liste prend les props rendues,
     `nestedScrollEnabled` compris. Sous une image d'en-tête, le natif zoome la vue `joutio-hero` ;
-  - onglets : la bibliothèque (patch) et `PullIndicator` ;
+  - onglets : la bibliothèque (patch) et `PullIndicator`. Sur iOS, le natif dit si un doigt tire (`dragging` de
+    `onHeaderOffsetChange`), liste comme en-tête : aucune liste n'a à le signaler ;
   - `ParallaxScreen` sur iOS : `usePullRefresh`, qui lit le rebond pour zoomer l'image, et `PullIndicator`.
   Une prop de vue native ne porte jamais le nom d'un style (`top`…) : React le lirait comme de la mise en page.
   Tout geste de défilement maison accepte le pavé tactile à deux doigts
   (`enableTrackpadTwoFingerGesture`, `allowedScrollTypesMask`).
-  Interdits : un verrou ou un `setRefreshing` maison. `DragToLoadMore` vibre
-  aussi une fois par chargement accepté.
+  Interdits : un verrou ou un `setRefreshing` maison. `DragToLoadMore` monte la
+  même vibration (`usePullMarks`, crans envoyés par le natif) et vibre `light` seulement si l'armement n'a pas été
+  ressenti.
 - **Clavier** :
   - `Screen` défile dans un `KeyboardAwareScrollView` ;
   - **jamais de `KeyboardAwareScrollView` dans une page d'onglets** : il change à chaud la classe de la vue native que

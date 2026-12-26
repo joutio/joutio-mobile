@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { View } from 'react-native'
-import { Button, DragToLoadMore, FeedFooter, ListRow, LoadMoreScrollView, MobileSheet, MobileTopBar, Screen, Text, tokens } from '@/design-system'
+import { Button, DragToLoadMore, FeedFooter, ListRow, LoadMoreScrollView, MobileSheet, Screen, Text, tokens } from '@/design-system'
 import { router } from '@/shared/navigation/router'
 
 /** Real native control in both surfaces; a fixed row number makes anchor movement obvious. */
@@ -34,7 +34,7 @@ export function LoadMoreDemo() {
     </>
   )
   return (
-    <Screen header={<MobileTopBar variant="inline" back="Catalogue" onBack={() => router.back()} title="Suite native" />} scroll={false}>
+    <Screen largeTitle={{ title: 'Suite native', back: 'Catalogue', onBack: () => router.back(), compact: true }} scroll={false}>
       <View style={{ gap: tokens.space[2], padding: tokens.space[4] }}>
         <Text variant="caption">Mode : {mode}. Dernière page : 30 éléments. Fermer puis rouvrir la feuille pendant une requête est aussi testable.</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>

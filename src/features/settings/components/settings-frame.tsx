@@ -2,7 +2,7 @@ import { useSegments } from 'expo-router'
 import { router } from '@/shared/navigation/router'
 import type { ReactNode } from 'react'
 import { View } from 'react-native'
-import { ListGroup, MobileTopBar, Screen, SectionHeader, Text, tokens, type LoadMoreOptions } from '@/design-system'
+import { ListGroup, Screen, SectionHeader, Text, tokens, type LoadMoreOptions } from '@/design-system'
 import { useT } from '@/lib/i18n'
 
 /** Origine des Réglages : pile de l'onglet Profil ou de l'onglet Accueil (roue dentée des deux écrans). */
@@ -50,7 +50,7 @@ export function SettingsFrame({
   const back = backLabel ?? (root ? (origin === 'home' ? t('nav.home') : t('nav.profile')) : t('profile.settings'))
   return (
     <Screen
-      header={<MobileTopBar variant="inline" back={back} onBack={() => router.back()} title={title} />}
+      largeTitle={{ title, back, onBack: () => router.back() }}
       overlay={overlay}
       loadMore={loadMore}
       contentStyle={{ gap: tokens.space[6], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[3], paddingBottom: tokens.space[7] }}

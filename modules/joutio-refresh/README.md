@@ -23,7 +23,8 @@ JS ne reçoit que `onPullRefresh` (relâcher armé) et `onPullMark` (passage d'u
 
 Posée par `FeedFooter` autour de l'annonce du pied (`LoadMoreZone`) : la vue trouve le défilement qui la contient, sans
 envelopper ni reparenter la liste (feuilles TrueSheet, FlashList, onglets). Elle dessine la pastille sur l'annonce, qui
-s'efface dessous. JS ne reçoit que `onLoad` et donne `enabled` et `loading` ; un chargement qu'il ne confirme pas
+s'efface dessous. JS ne reçoit que `onLoad` et `onPullMark` (comme au rafraîchissement, `marks`) et donne `enabled` et
+`loading` ; un chargement qu'il ne confirme pas
 en 500 ms est abandonné.
 
 - Android observe la fenêtre de l'activité avant React et TrueSheet. Il ne prend qu'un geste à un doigt vers le haut, en

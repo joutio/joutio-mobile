@@ -5,7 +5,8 @@ public class JoutioLoadMoreModule: Module {
   public func definition() -> ModuleDefinition {
     Name("JoutioLoadMore")
     View(JoutioLoadMoreView.self) {
-      Events("onLoad")
+      Events("onLoad", "onPullMark")
+      Prop("marks") { (view: JoutioLoadMoreView, value: [Double]) in view.marks = value }
       Prop("enabled") { (view: JoutioLoadMoreView, value: Bool) in view.enabled = value }
       Prop("loading") { (view: JoutioLoadMoreView, value: Bool) in view.setLoading(value) }
       Prop("reducedMotion") { (view: JoutioLoadMoreView, value: Bool) in view.reduced = value }
@@ -26,11 +27,13 @@ public class JoutioLoadMoreModule: Module {
  */
 final class JoutioLoadMoreView: ExpoView {
   let onLoad = EventDispatcher()
+  let onPullMark = EventDispatcher()
   let pill = JoutioPill()
   var enabled = true
   var reduced = false
   var baseDuration = 0.5
   var exitDuration = 0.2
+  var marks: [Double] = []
 
   private weak var scroll: UIScrollView?
   private var observation: NSKeyValueObservation?
@@ -38,6 +41,7 @@ final class JoutioLoadMoreView: ExpoView {
   private var giveUp: DispatchWorkItem?
   private var busy = false
   private var armed = false
+  private var mark = 0
   private var pull = 0.0
   private var loading = Tween()
   private var kept = 0.0
@@ -102,7 +106,15 @@ final class JoutioLoadMoreView: ExpoView {
 
   private func scrolled() {
     guard !busy else { return }
+    if enabled, let node = scroll, node.isTracking { reportMark(overscroll / threshold) }
     show(enabled ? overscroll : 0)
+  }
+
+  private func reportMark(_ progress: Double) {
+    let next = marks.filter { progress >= $0 }.count
+    guard next != mark else { return }
+    mark = next
+    onPullMark(["progress": progress])
   }
 
   private func show(_ next: Double) {
@@ -117,6 +129,14 @@ final class JoutioLoadMoreView: ExpoView {
   }
 
   @objc private func panChanged(_ gesture: UIPanGestureRecognizer) {
+    guard gesture.state == .ended || gesture.state == .cancelled else { return }
+    // Après la demande de la suite : JS repart du repos, les crans du tiré suivant vibrent de nouveau.
+    defer {
+      if mark != 0 {
+        mark = 0
+        onPullMark(["progress": -1])
+      }
+    }
     guard gesture.state == .ended, enabled, !busy, let node = scroll, overscroll >= threshold else { return }
     let translation = gesture.translation(in: node)
     guard abs(translation.y) > abs(translation.x) else { return }

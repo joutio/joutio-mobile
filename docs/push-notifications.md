@@ -135,9 +135,10 @@ Les entrées de la boîte de réception, les toasts et les push utilisent la mê
 | WIZZ | Salle ; elle décide ensuite du passage vers le duel |
 | QUESTION_REPORTED | Modération du sujet, onglet Signalements |
 | TOPIC_UNPUBLISHED | Édition du sujet |
+| TOPIC_MEMBER_ADDED | Le sujet dans l'atelier (`sourceId`) |
 | ACCOUNT_SUSPENDED | Session suspendue |
 
-Les push restent limités à CHALLENGE_RECEIVED et WIZZ. Aucun contrat REST ni schéma de base ne change.
+Les push sont limités à CHALLENGE_RECEIVED, WIZZ et TOPIC_MEMBER_ADDED.
 Une cible absente ou expirée affiche une explication puis Défis pour une invitation, ou l’inbox sinon.
 Une lecture initiale vérifie les cibles joueur/auteur ; un échec réseau propose de réessayer via l’inbox.
 

@@ -24,7 +24,6 @@ import {
   LightningIcon,
   ListGroup,
   ListRow,
-  MobileTopBar,
   PlusIcon,
   Screen,
   SectionHeader,
@@ -271,16 +270,11 @@ export function ChallengesScreen() {
     />
   )
 
-  const header = (
-    <MobileTopBar
-      title={t('nav.challenges')}
-      right={
-        <>
-          <NotificationButton />
-          <SettingsButton />
-        </>
-      }
-    />
+  const barActions = (
+    <>
+      <NotificationButton />
+      <SettingsButton />
+    </>
   )
 
   const overlay = (
@@ -303,7 +297,7 @@ export function ChallengesScreen() {
   // Chargement, erreur ou aucun défi : un seul écran, sans onglets.
   if (loading || failed || empty)
     return (
-      <Screen header={header} onRefresh={reload} contentStyle={{ flexGrow: 1, paddingBottom: tokens.space[7] }} overlay={overlay}>
+      <Screen largeTitle={{ title: t('nav.challenges'), rightAction: barActions }} onRefresh={reload} contentStyle={{ flexGrow: 1, paddingBottom: tokens.space[7] }} overlay={overlay}>
         {loading ? (
           <Loading />
         ) : failed ? (
@@ -408,7 +402,7 @@ export function ChallengesScreen() {
   const content: Record<ChallengesTab, ReactNode> = { received: receivedPage, sent: sentPage, rooms: roomsPage }
 
   return (
-    <Screen scroll={false} header={header} overlay={overlay}>
+    <Screen scroll={false} largeTitle={{ title: t('nav.challenges'), rightAction: barActions }} overlay={overlay}>
       <TabsScrollView
         label={t('nav.challenges')}
         tabsRef={tabsRef}

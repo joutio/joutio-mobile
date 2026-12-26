@@ -10,7 +10,6 @@ import {
   EmptyState,
   FeedFooter,
   ListGroupCell,
-  MobileTopBar,
   PlayerRow,
   Screen,
   Skeleton,
@@ -175,17 +174,15 @@ export function SocialScreen() {
   return (
     <Screen
       scroll={false}
-      header={
-        <MobileTopBar
-          title={t('nav.social')}
-          right={
-            <>
-              <NotificationButton />
-              <SettingsButton />
-            </>
-          }
-        />
-      }
+      largeTitle={{
+        title: t('nav.social'),
+        rightAction: (
+          <>
+            <NotificationButton />
+            <SettingsButton />
+          </>
+        ),
+      }}
     >
       <TabsScrollView
         label={t('play.contacts')}

@@ -8,7 +8,8 @@ class JoutioLoadMoreModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("JoutioLoadMore")
     View(JoutioLoadMoreView::class) {
-      Events("onLoad")
+      Events("onLoad", "onPullMark")
+      Prop("marks") { view: JoutioLoadMoreView, value: List<Double> -> view.marks = value }
       Prop("enabled") { view: JoutioLoadMoreView, value: Boolean -> view.loadEnabled = value }
       Prop("loading") { view: JoutioLoadMoreView, value: Boolean -> view.setLoading(value) }
       Prop("reducedMotion") { view: JoutioLoadMoreView, value: Boolean -> view.reduced = value }

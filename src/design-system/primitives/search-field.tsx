@@ -31,11 +31,11 @@ export interface SearchFieldProps {
 }
 
 /** Comme la barre de recherche iOS : le champ se rétracte pendant qu'« Annuler » glisse depuis la droite. */
-const DURATION = 250
-const EASING = Easing.bezier(0.32, 0.72, 0, 1)
+const DURATION = tokens.motion.base.duration
+const EASING = Easing.bezier(...tokens.motion.base.easing.points)
 const RESIZE = LinearTransition.duration(DURATION).easing(EASING)
 const CANCEL_IN = FadeInRight.duration(DURATION).easing(EASING)
-const CANCEL_OUT = FadeOutRight.duration(200).easing(EASING)
+const CANCEL_OUT = FadeOutRight.duration(DURATION).easing(EASING)
 
 /**
  * Recherche en pilule, 44 pt. Dans un écran, collée sous la barre de titre (`StickyBar`). « Annuler » apparaît et

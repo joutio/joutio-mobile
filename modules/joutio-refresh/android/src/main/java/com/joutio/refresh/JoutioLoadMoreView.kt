@@ -23,6 +23,8 @@ import kotlin.math.*
  */
 class JoutioLoadMoreView(context: Context, appContext: AppContext) : ExpoView(context, appContext) {
   val onLoad by EventDispatcher()
+  val onPullMark by EventDispatcher()
+  var marks: List<Double> = emptyList()
   val pill = JoutioPill()
   var loadEnabled = true
   var reduced = false
@@ -43,6 +45,7 @@ class JoutioLoadMoreView(context: Context, appContext: AppContext) : ExpoView(co
   private var loading = 0f
   private var kept = 0f
   private var armed = false
+  private var mark = 0
   private var spinStart = 0L
   private var popStart = 0L
   private var backAnimator: ValueAnimator? = null
@@ -94,6 +97,13 @@ class JoutioLoadMoreView(context: Context, appContext: AppContext) : ExpoView(co
     armed = nowArmed
     getChildAt(0)?.alpha = 1f - min(1f, pull / (THRESHOLD * 0.35f))
     invalidate()
+  }
+
+  private fun report(progress: Float) {
+    val next = marks.count { progress >= it }
+    if (next == mark) return
+    mark = next
+    onPullMark(mapOf("progress" to progress))
   }
 
   /** Le contenu suit le doigt, comme au rebond d'iOS. */
@@ -181,6 +191,7 @@ class JoutioLoadMoreView(context: Context, appContext: AppContext) : ExpoView(co
           val pulled = distance * 0.5f / density
           follow(pulled)
           show(pulled)
+          report(pulled / THRESHOLD)
           return true
         }
       }
@@ -193,6 +204,11 @@ class JoutioLoadMoreView(context: Context, appContext: AppContext) : ExpoView(co
           onLoad(mapOf<String, Any>())
           // Chargement refusé par JS : la pastille ne reste pas.
           postDelayed(giveUp, 500)
+        }
+        // Après la demande de la suite : JS repart du repos, les crans du tiré suivant vibrent de nouveau.
+        if (mark != 0) {
+          mark = 0
+          onPullMark(mapOf("progress" to -1))
         }
         letGo()
         return true

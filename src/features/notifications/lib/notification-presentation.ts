@@ -2,7 +2,7 @@ import type { NotificationItem } from '@joutio/client/account'
 import { t } from '@/lib/i18n'
 
 /** Libellés de `joutio-web` (`notifications.row`). */
-export function notificationTitle(notification: Pick<NotificationItem, 'type' | 'gameId'>, name: string) {
+export function notificationTitle(notification: Pick<NotificationItem, 'type' | 'gameId' | 'topic'>, name: string) {
   switch (notification.type) {
     case 'FOLLOW':
       return t('mobile.notifications.followed', { name })
@@ -19,6 +19,10 @@ export function notificationTitle(notification: Pick<NotificationItem, 'type' | 
       return t('result.questionReported')
     case 'TOPIC_UNPUBLISHED':
       return t('notifications.drafted')
+    case 'TOPIC_MEMBER_ADDED':
+      return notification.topic
+        ? t('notifications.teamAdded', { name, topic: notification.topic.name })
+        : t('notifications.teamAddedSomeTopic', { name })
     case 'ACCOUNT_SUSPENDED':
       return t('notifications.suspended')
   }

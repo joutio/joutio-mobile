@@ -9,10 +9,10 @@ import {
   Button,
   DragToLoadMore,
   EmptyState,
+  LargeTitleSpacer,
   FeedFooter,
   IconButton,
   LoadMoreScrollView,
-  MobileTopBar,
   Podium,
   PlayerRow,
   Screen,
@@ -118,15 +118,8 @@ export function RankingsScreen() {
   return (
     <Screen
       scroll={false}
-      header={
-        <MobileTopBar
-          variant="inline"
-          back={params.backLabel ?? t('pending.topic')}
-          onBack={() => router.back()}
-          title={t('topic.allRankings')}
-          subtitle={params.topicName}
-          right={
-            <IconButton
+      largeTitle={{ title: t('topic.allRankings'), subtitle: params.topicName, back: params.backLabel ?? t('pending.topic'), onBack: () => router.back(), rightAction: (
+<IconButton
               icon={SlidersHorizontalIcon}
               label={t('titles.filter')}
               variant="gray"
@@ -134,9 +127,7 @@ export function RankingsScreen() {
               badge={active ? 'dot' : undefined}
               onPress={() => setSheetOpen(true)}
             />
-          }
-        />
-      }
+) }}
       overlay={
         <RankingsFiltersSheet
           open={sheetOpen}
@@ -162,6 +153,8 @@ export function RankingsScreen() {
       }
       contentStyle={{ flex: 1 }}
     >
+      {/* La liste réserve la place du grand titre dans son en-tête ; les autres états ici. */}
+      {((list.isPending && !list.data) || (list.isError && !list.isFetchNextPageError) || entries.length === 0) && <LargeTitleSpacer />}
       {list.isPending && !list.data ? (
         <Loading />
       ) : list.isError && !list.isFetchNextPageError ? (
@@ -204,9 +197,12 @@ export function RankingsScreen() {
                 contentContainerStyle={{ paddingTop: tokens.space[3], paddingBottom: tokens.space[7] }}
                 ListHeaderComponent={
                   <View style={{ gap: tokens.space[4], paddingHorizontal: GUTTER, paddingBottom: tokens.space[3] }}>
-                    <Text variant="caption" color="muted">
-                      {legend}
-                    </Text>
+                    <View>
+                      <LargeTitleSpacer />
+                      <Text variant="caption" color="muted">
+                        {legend}
+                      </Text>
+                    </View>
                     {podium.length > 0 && (
                       <Podium
                         players={podium.map((entry) => ({

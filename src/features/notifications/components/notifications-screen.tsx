@@ -9,11 +9,11 @@ import {
   ChecksIcon,
   DragToLoadMore,
   EmptyState,
+  LargeTitleSpacer,
   FeedFooter,
   IconButton,
   ListGroup,
   LoadMoreScrollView,
-  MobileTopBar,
   Screen,
   SectionHeader,
   showDialog,
@@ -71,14 +71,8 @@ export function NotificationsScreen() {
   return (
     <Screen
       scroll={false}
-      header={
-        <MobileTopBar
-          variant="inline"
-          back={t('nav.home')}
-          onBack={() => router.back()}
-          title={t('home.notifications')}
-          right={
-            <>
+      largeTitle={{ title: t('home.notifications'), back: t('nav.home'), onBack: () => router.back(), rightAction: (
+<>
               <IconButton
                 icon={ChecksIcon}
                 label={t('notifications.readAll')}
@@ -98,9 +92,7 @@ export function NotificationsScreen() {
                 onPress={confirmClear}
               />
             </>
-          }
-        />
-      }
+) }}
     >
       <PullToRefresh onRefresh={() => list.refetch()}>
         {(pull) => (
@@ -110,6 +102,7 @@ export function NotificationsScreen() {
             onLoadMore={() => list.fetchNextPage()}
           >
             <LoadMoreScrollView contentContainerStyle={{ flexGrow: 1, paddingBottom: tokens.space[7] }} {...pull}>
+              <LargeTitleSpacer />
               {list.isPending ? (
                 <View accessibilityLabel={t('home.loading')} style={{ gap: tokens.space[3], paddingHorizontal: GUTTER, paddingTop: tokens.space[2] }}>
                   {[0, 1, 2, 3, 4].map((index) => (

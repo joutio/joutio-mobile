@@ -15,14 +15,11 @@ import Animated, { useAnimatedReaction, useAnimatedStyle, useDerivedValue, useEv
 import { scheduleOnRN } from 'react-native-worklets'
 import { useReducedMotion } from '../motion'
 import { Segmented } from '../primitives/segmented'
-import { Text } from '../primitives/text'
-import { OfficialBadge } from '../brand/premium-badge'
-import { PlayerName } from '../primitives/player-name'
 import { alpha } from '../theme/color'
 import { HAIRLINE } from '../theme/hairline'
 import { useTheme } from '../theme/theme-provider'
 import { tokens } from '../tokens.generated'
-import { TOP_BAR_HEIGHT } from './mobile-top-bar'
+import { MORPHING_BAR_HEIGHT } from './morphing-header'
 import { compactHeaderEdge, headerSeparators } from './header-geometry'
 import { HeaderSeparator } from './header-separator'
 import { usePageRefresh } from './page-refresh'
@@ -32,13 +29,14 @@ import { PullIndicator, useRefreshHold } from './pull-to-refresh'
 import { useTransitionDone } from './use-transition-done'
 import { ScrollToTopPill } from './scroll-to-top-pill'
 import { Skeleton } from '../primitives/skeleton'
-import { PullDragContext, TabPageActiveContext, withActivePageScrollsToTop } from './tab-page'
+import { TabPageActiveContext, withActivePageScrollsToTop } from './tab-page'
 import {
   CompactBarRow,
   compactBarProgress,
   HERO_HEIGHT,
   heroImageTransform,
-  heroTitleOpacity,
+  HeroTitlePlaceholder,
+  MorphingHeroTitle,
   ParallaxProgressProvider,
   useTitleHandoff,
   HeroEyebrow,
@@ -98,8 +96,6 @@ export interface CollapsibleTabsScreenProps<T extends string> {
   right?: ReactNode | ((docked: boolean) => ReactNode)
   /** Distance (pt) du haut de l'intro au bas de ses actions principales : au-delà, `right` reçoit `docked`. */
   dockAt?: number
-  /** Titre à gauche dans la barre compacte, pour laisser la place à plusieurs actions. */
-  barTitleStart?: boolean
   /**
    * Barre fixe en bas de l'écran, au-dessus de la barre d'onglets (ligne du joueur dans un classement). En fonction,
    * reçoit l'onglet affiché : l'écran n'a pas à tenir cet état, et changer d'onglet ne le rend pas de nouveau.
@@ -141,20 +137,22 @@ interface HeroProps {
   /** Tiré d'Android, qui ne déplace pas le contenu (iOS le rend en défilement négatif). */
   /** Place retenue par le contenu pendant la lecture. */
   hold: SharedValue<number>
-  /** Passage du titre sous la barre compacte, mesuré. */
+  /** Place du titre sur l'image, mesurée. */
   handoff: TitleHandoff
+  back: boolean
+  /** Largeur des actions de la barre : le titre s'y ajuste. */
+  rightWidth: number
 }
 
 /**
- * Image en parallaxe et titre qui s'efface : l'en-tête que le natif replie. Mémorisé : changer d'onglet ne le rend pas
+ * Image en parallaxe et place du titre : l'en-tête que le natif replie. Mémorisé : changer d'onglet ne le rend pas
  * de nouveau.
  */
-const Hero = memo(function Hero({ heroHeight, image, title, premium = false, official = false, eyebrow, centered, intro, scroll, hold, handoff }: HeroProps) {
-  const { start: titleStart, length: titleLength, onBlockLayout, onTitleLayout } = handoff
+const Hero = memo(function Hero({ heroHeight, image, title, premium = false, official = false, eyebrow, centered, intro, scroll, hold, handoff, back, rightWidth }: HeroProps) {
+  const { onBlockLayout } = handoff
   const { colors } = useTheme()
   const reduced = useReducedMotion()
   const imageStyle = useAnimatedStyle(() => ({ transform: heroImageTransform(scroll.value - hold.value, reduced, heroHeight) }))
-  const titleStyle = useAnimatedStyle(() => ({ opacity: heroTitleOpacity(scroll.value, titleStart.value, titleLength.value) }))
 
   return (
     <View style={{ backgroundColor: colors.bg }}>
@@ -174,8 +172,7 @@ const Hero = memo(function Hero({ heroHeight, image, title, premium = false, off
           <View style={[StyleSheet.absoluteFill, { experimental_backgroundImage: fadeOf(colors.bg) }]} />
           <Animated.View
             onLayout={onBlockLayout}
-            style={[
-              {
+            style={{
                 position: 'absolute',
                 left: tokens.space[5],
                 right: tokens.space[5],
@@ -184,27 +181,22 @@ const Hero = memo(function Hero({ heroHeight, image, title, premium = false, off
                 // l'écart le décolle du pseudonyme (2026-11-12). Sinon, un sur-titre texte reste au plus près.
                 gap: centered ? tokens.space[6] : tokens.space[2],
                 alignItems: centered ? 'center' : 'flex-start',
-              },
-              titleStyle,
-            ]}
+              }}
           >
             {eyebrow && (
               <HeroEyebrow scroll={scroll} handoff={handoff}>
                 {eyebrow}
               </HeroEyebrow>
             )}
-            <View onLayout={onTitleLayout} style={{ alignSelf: 'stretch', alignItems: centered ? 'center' : 'flex-start' }}>
-              {premium ? (
-                <PlayerName name={title} premium badgeSize={22} variant="title1" justify={centered ? 'center' : 'flex-start'} />
-              ) : (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.space[2] }}>
-                  <Text variant="title1" align={centered ? 'center' : 'left'} style={{ flexShrink: 1 }}>
-                    {title}
-                  </Text>
-                  {official && <OfficialBadge size={22} />}
-                </View>
-              )}
-            </View>
+            <HeroTitlePlaceholder
+              handoff={handoff}
+              back={back}
+              rightWidth={rightWidth}
+              title={title}
+              premium={premium}
+              official={official}
+              centered={centered}
+            />
           </Animated.View>
         </View>
       </View>
@@ -226,7 +218,7 @@ const TabScene = memo(function TabScene({ content, active, ready }: { content: R
  * compacte, les onglets restent collés dessous, chaque onglet a sa propre liste virtualisée et garde sa position.
  *
  * Le repli est **natif** (UIKit / ViewPager2) : l'en-tête et la liste bougent dans la même frame. Reanimated ne
- * pilote que ce qui vit dans l'en-tête (parallaxe, fondu du titre) et la barre compacte, posée par-dessus : elle ne
+ * pilote que ce qui vit dans l'en-tête (parallaxe, le titre) et la barre compacte, posée par-dessus : elle ne
  * fait que s'opacifier, sans jamais compenser une translation. Onglets montés à la demande ; balayage entre onglets ;
  * l'indicateur suit le doigt ; toucher l'onglet actif remonte sa liste en haut.
  */
@@ -244,7 +236,6 @@ export function CollapsibleTabsScreen<T extends string>({
   onBack,
   right,
   dockAt,
-  barTitleStart = false,
   bottomBar,
   ...hero
 }: CollapsibleTabsScreenProps<T>) {
@@ -252,7 +243,8 @@ export function CollapsibleTabsScreen<T extends string>({
   // Dans un onglet, la barre d'onglets porte déjà la zone sûre du bas.
   const bottomInset = useBottomInset()
   // Sous la bande du haut, la barre compacte n'a plus de safe area à couvrir.
-  const barHeight = useScreenTopInset() + TOP_BAR_HEIGHT
+  const barHeight = useScreenTopInset() + MORPHING_BAR_HEIGHT
+  const [rightWidth, setRightWidth] = useState(0)
   const refresh = usePageRefresh(onRefresh)
   const headerGeometry = refresh.header
   // L'écran s'ouvre tout de suite : en-tête et onglets d'abord, contenu des pages après l'animation d'entrée. Une racine
@@ -376,53 +368,51 @@ export function CollapsibleTabsScreen<T extends string>({
 
   return (
     <TopBannerFrame style={{ backgroundColor: colors.bg }}>
-      <PullDragContext.Provider value={refresh.dragging}>
-        <Animated.View style={[{ flex: 1 }, !bounces && lowered]}>
-          <CollapsibleTabView
-            ref={inner}
-            navigationState={{ index, routes }}
-            onIndexChange={changeIndex}
-            renderScene={({ route }) => (
-              <TabScene active={route.key === routes[index]?.key} ready={ready} content={tabs.find((tab) => tab.value === route.key)?.content ?? null} />
-            )}
-            renderHeader={() => <Hero {...hero} heroHeight={heroHeight} title={title} scroll={scroll} hold={hold} handoff={handoff} />}
-            renderTabBar={renderTabBar}
-            // Le bas de l'en-tête reste sous la barre compacte, qui le recouvre : les onglets se collent sous elle.
-            headerMinHeight={barHeight}
-            onScrollOffsetChange={onScrollOffsetChange}
-            onPageScroll={onPageScroll}
-            {...refresh.tabProps}
-            refreshIndicatorOffset={barHeight + tokens.space[5]}
-            heroHold={heroHold(heroHeight)}
-            lazy
-          />
+      <Animated.View style={[{ flex: 1 }, !bounces && lowered]}>
+        <CollapsibleTabView
+          ref={inner}
+          navigationState={{ index, routes }}
+          onIndexChange={changeIndex}
+          renderScene={({ route }) => (
+            <TabScene active={route.key === routes[index]?.key} ready={ready} content={tabs.find((tab) => tab.value === route.key)?.content ?? null} />
+          )}
+          renderHeader={() => <Hero {...hero} back={back} rightWidth={rightWidth} heroHeight={heroHeight} title={title} scroll={scroll} hold={hold} handoff={handoff} />}
+          renderTabBar={renderTabBar}
+          // Le bas de l'en-tête reste sous la barre compacte, qui le recouvre : les onglets se collent sous elle.
+          headerMinHeight={barHeight}
+          onScrollOffsetChange={onScrollOffsetChange}
+          onPageScroll={onPageScroll}
+          {...refresh.tabProps}
+          refreshIndicatorOffset={barHeight + tokens.space[5]}
+          heroHold={heroHold(heroHeight)}
+          lazy
+        />
+      </Animated.View>
+      {/* Posée par-dessus, débordant un peu sous le bord : iOS adoucit le haut du conteneur natif. */}
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          {
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            top: 0,
+            height: heroHold(heroHeight) + EDGE_SOFTNESS,
+            overflow: 'hidden',
+            backgroundColor: hero.image === undefined ? colors.surface : undefined,
+          },
+          cover,
+        ]}
+      >
+        <Animated.View style={[{ height: heroHeight }, coverOffset]}>
+          {hero.image !== undefined && (
+            <Animated.View style={[StyleSheet.absoluteFill, coverImage]}>
+              <Image source={hero.image} contentFit="cover" style={StyleSheet.absoluteFill} />
+            </Animated.View>
+          )}
+          <View style={[StyleSheet.absoluteFill, { experimental_backgroundImage: heroFade }]} />
         </Animated.View>
-        {/* Posée par-dessus, débordant un peu sous le bord : iOS adoucit le haut du conteneur natif. */}
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            {
-              position: 'absolute',
-              left: 0,
-              right: 0,
-              top: 0,
-              height: heroHold(heroHeight) + EDGE_SOFTNESS,
-              overflow: 'hidden',
-              backgroundColor: hero.image === undefined ? colors.surface : undefined,
-            },
-            cover,
-          ]}
-        >
-          <Animated.View style={[{ height: heroHeight }, coverOffset]}>
-            {hero.image !== undefined && (
-              <Animated.View style={[StyleSheet.absoluteFill, coverImage]}>
-                <Image source={hero.image} contentFit="cover" style={StyleSheet.absoluteFill} />
-              </Animated.View>
-            )}
-            <View style={[StyleSheet.absoluteFill, { experimental_backgroundImage: heroFade }]} />
-          </Animated.View>
-        </Animated.View>
-      </PullDragContext.Provider>
+      </Animated.View>
 
       {onRefresh && <PullIndicator pull={refresh.pull} refreshing={refresh.refreshing} top={barHeight} scroll={shown} />}
 
@@ -455,9 +445,19 @@ export function CollapsibleTabsScreen<T extends string>({
         >
           <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.bg }, opaque]} />
           <HeaderSeparator progress={topSeparator} />
-          <CompactBarRow title={title} premium={hero.premium} back={back} onBack={onBack} right={rightContent} titleStart={barTitleStart} titleStyle={opaque} />
+          <CompactBarRow back={back} onBack={onBack} right={rightContent} onRightWidth={setRightWidth} />
         </View>
       </ParallaxProgressProvider>
+      <MorphingHeroTitle
+        scroll={shown}
+        handoff={handoff}
+        back={back}
+        rightWidth={rightWidth}
+        title={title}
+        premium={hero.premium}
+        official={hero.official}
+        centered={hero.centered}
+      />
 
       <FloatingSlot bottom={bottomInset + (bottomBarContent ? bottomBarHeight : 0)}>{floatingContent}</FloatingSlot>
       {bottomBarContent && (

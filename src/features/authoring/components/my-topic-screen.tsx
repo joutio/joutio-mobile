@@ -22,7 +22,6 @@ import {
   FileDashedIcon,
   TrashIcon,
   Screen,
-  MobileTopBar,
   showDialog,
   ImageIcon,
   ImagePicker,
@@ -50,6 +49,8 @@ import {
 import { pickImage, uploadImage } from '@/features/media/media-service'
 import { useCreationQuota, useWorkshopCommand } from '../hooks/use-authoring'
 import { FrozenNotice } from './frozen-notice'
+import { LeaveTopicButton } from './leave-topic-button'
+import { OwnQuestions, WriterTeam } from './writer-sections'
 import { UniverseSheet, universeLabel } from './topic-sheets'
 import { useRefreshActive } from '@/shared/hooks/use-refresh-active'
 import { useLanguage, useT } from '@/lib/i18n'
@@ -117,6 +118,7 @@ export function MyTopicScreen() {
   const draft = (data?.status ?? 'DRAFT') === 'DRAFT'
   const can = (action: NonNullable<typeof data>['actions'][number]) => data?.actions.includes(action) === true
   const manager = data?.role === 'CREATOR' || data?.role === 'ADMIN'
+  const writer = data?.role === 'WRITER'
   // Gel (`creation.md` § 3) : les lignes du sujet restent visibles mais ne s'ouvrent plus.
   const editable = can('EDIT')
   const playable = data?.playable ?? { count: 0, minimum: 0 }
@@ -165,7 +167,7 @@ export function MyTopicScreen() {
   // Un sujet supprimé se relit avant le départ de l'écran : ce qui est déjà lu reste affiché.
   if (screen.isError && !screen.data)
     return (
-      <Screen header={<MobileTopBar variant="inline" title={t('pending.topic')} back={t('topic.back')} onBack={() => router.back()} />}>
+      <Screen largeTitle={{ title: t('pending.topic'), back: t('topic.back'), onBack: () => router.back() }}>
         <Text>{errorText(screen.error)}</Text>
         <Button onPress={() => void screen.refetch()}>{t('callback.retry')}</Button>
       </Screen>
@@ -174,7 +176,6 @@ export function MyTopicScreen() {
     <View style={{ flex: 1 }}>
       <ParallaxScreen
         onRefresh={pageRefresh.refresh}
-        barTitleStart
         image={imageUrl}
         title={name}
         eyebrow={code ? <Pill category={code}>{universeLabel(code)}</Pill> : undefined}
@@ -264,6 +265,11 @@ export function MyTopicScreen() {
         <View style={{ gap: tokens.space[6], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[2], paddingBottom: tokens.space[7] }}>
           {data?.frozen && quota && <FrozenNotice quota={quota} />}
           {data?.closed && <Notice tone="error" title={t('workshop.closedTitle')} message={t('workshop.closedText', { reason: data.closedReason || '—' })} />}
+          {writer && (
+            <Text variant="callout" color="muted">
+              {t('workshop.writerHint')}
+            </Text>
+          )}
           {/* Nom, univers et vignette : réservés à ceux qui gèrent le sujet. */}
           {manager && (
             <View style={{ gap: tokens.space[3] }}>
@@ -357,6 +363,9 @@ export function MyTopicScreen() {
               )}
             </ListGroup>
           </View>
+          {writer && data.ownQuestions && <OwnQuestions topicId={topicId} name={name} own={data.ownQuestions} />}
+          {writer && <WriterTeam members={data.members} />}
+          {can('LEAVE') && <LeaveTopicButton topicId={topicId} name={name} />}
         </View>
       </ParallaxScreen>
 

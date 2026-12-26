@@ -1,40 +1,32 @@
 import { useFocusEffect } from 'expo-router'
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { BackHandler, Keyboard, Platform, type TextInputInstance } from 'react-native'
-import Animated, { Easing, FadeInDown, FadeInRight, FadeOutRight, FadeOutUp, LinearTransition } from 'react-native-reanimated'
-import { MagnifyingGlassIcon, SlidersHorizontalIcon } from '../icons'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { BackHandler, Keyboard, Platform, View, type TextInputInstance } from 'react-native'
+import Animated, { Easing, FadeInRight, FadeOutRight } from 'react-native-reanimated'
+import { SlidersHorizontalIcon } from '../icons'
 import { useReducedMotion } from '../motion'
 import { IconButton } from '../primitives/icon-button'
 import { SearchField } from '../primitives/search-field'
 import { tokens } from '../tokens.generated'
-import { MobileTopBar } from './mobile-top-bar'
-import { t, useT } from '@/lib/i18n'
+import { t } from '@/lib/i18n'
 
 export interface SearchHeaderProps {
-  titleBar?: ReactNode
   searchVisible?: boolean
-  title: string
+  onSearchingChange?: (searching: boolean) => void
   value: string
   onChange: (value: string) => void
   placeholder: string
   onFilter: () => void
   filterLabel?: string
   filterDot?: boolean
-  notifications?: ReactNode
-  onGlobalSearch?: () => void
 }
 
-const EASING = Easing.bezier(0.32, 0.72, 0, 1)
-const LAYOUT = LinearTransition.duration(250).easing(EASING)
-const TITLE_IN = FadeInDown.duration(250).easing(EASING)
-const TITLE_OUT = FadeOutUp.duration(250).easing(EASING)
-const FILTER_IN = FadeInRight.duration(250).easing(EASING)
-const FILTER_OUT = FadeOutRight.duration(250).easing(EASING)
+const EASING = Easing.bezier(...tokens.motion.base.easing.points)
+const FILTER_IN = FadeInRight.duration(tokens.motion.base.duration).easing(EASING)
+const FILTER_OUT = FadeOutRight.duration(tokens.motion.base.duration).easing(EASING)
 
-/** Joutio controls throughout: one input, a collapsing title and Cancel in place of the filter. */
+/** Joutio controls throughout: one input, Cancel in place of the filter. */
 export function SearchHeader({
-  title,
-  titleBar,
+  onSearchingChange,
   searchVisible = true,
   value,
   onChange,
@@ -42,10 +34,7 @@ export function SearchHeader({
   onFilter,
   filterLabel = t('topics.filters'),
   filterDot = false,
-  notifications,
-  onGlobalSearch,
 }: SearchHeaderProps) {
-  const t = useT()
   const reduced = useReducedMotion()
   const [searching, setSearching] = useState(false)
   const active = useRef(false)
@@ -55,7 +44,8 @@ export function SearchHeader({
   const restore = useCallback(() => {
     active.current = false
     setSearching(false)
-  }, [])
+    onSearchingChange?.(false)
+  }, [onSearchingChange])
   const begin = useCallback(() => {
     if (blurFrame.current !== null) cancelAnimationFrame(blurFrame.current)
     blurFrame.current = null
@@ -64,7 +54,8 @@ export function SearchHeader({
     keyboardVisible.current = false
     active.current = true
     setSearching(true)
-  }, [])
+    onSearchingChange?.(true)
+  }, [onSearchingChange])
   const blur = useCallback(() => {
     if (!active.current) return
     if (blurFrame.current !== null) cancelAnimationFrame(blurFrame.current)
@@ -116,29 +107,9 @@ export function SearchHeader({
   }, [cancel, end])
 
   return (
-    <Animated.View layout={reduced ? undefined : LAYOUT}>
-      <Animated.View layout={reduced ? undefined : LAYOUT} style={{ overflow: 'hidden' }}>
-        {!searching && (
-          <Animated.View entering={reduced ? undefined : TITLE_IN} exiting={reduced ? undefined : TITLE_OUT} pointerEvents={searching ? 'none' : 'auto'}>
-            {titleBar ?? (
-              <MobileTopBar
-                title={title}
-                right={
-                  <>
-                    {onGlobalSearch && (
-                      <IconButton icon={MagnifyingGlassIcon} label={t('search.label')} variant="plain" tone="neutral" onPress={onGlobalSearch} />
-                    )}
-                    {notifications}
-                  </>
-                }
-              />
-            )}
-          </Animated.View>
-        )}
-      </Animated.View>
+    <View>
       {searchVisible && (
-        <Animated.View
-          layout={reduced ? undefined : LAYOUT}
+        <View
           style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.space[3], paddingHorizontal: tokens.space[5], paddingVertical: tokens.space[3] }}
         >
           <SearchField
@@ -166,8 +137,8 @@ export function SearchHeader({
               />
             </Animated.View>
           )}
-        </Animated.View>
+        </View>
       )}
-    </Animated.View>
+    </View>
   )
 }

@@ -1,4 +1,4 @@
-import { useCallback, type RefObject } from 'react'
+import { useCallback, useRef, type RefObject } from 'react'
 import { useAnimatedReaction, useSharedValue, type SharedValue } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
 import { haptic, type HapticName } from '../haptics'
@@ -34,4 +34,25 @@ export function usePullHaptics(pull: SharedValue<number>, dragging: SharedValue<
     },
     [refreshing, threshold, play],
   )
+}
+
+/**
+ * Même montée pour un geste natif (`modules/joutio-refresh`), qui ne prévient JS qu'au passage des crans : `progress`
+ * négatif au relâcher.
+ */
+export function usePullMarks(felt: RefObject<boolean>) {
+  const state = useRef(PULL_HAPTIC_REST)
+  return (event: { nativeEvent: { progress: number } }) => {
+    // Relâcher : rien à faire vibrer, la montée repart de zéro.
+    if (event.nativeEvent.progress < 0) {
+      state.current = PULL_HAPTIC_REST
+      return
+    }
+    const next = pullHapticStep(state.current, event.nativeEvent.progress)
+    state.current = next.state
+    if (!next.tick) return
+    if (next.tick === 'armed') felt.current = true
+    if (next.tick === 'disarm') felt.current = false
+    haptic(NAMES[next.tick])
+  }
 }

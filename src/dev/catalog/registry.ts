@@ -1,9 +1,10 @@
 import { TitleRowDemo } from './titles'
+import { MorphingHeaderDemo } from './morphing-header'
 import { SearchHeaderDemo } from './search-header'
 import { LoadMoreDemo } from './load-more'
 import type { ComponentType } from 'react'
 import { AvatarDemo, BadgeDemo, ButtonDemo, IconButtonDemo, PillDemo, PremiumBadgeDemo, SkeletonDemo } from './row1'
-import { BottomNavDemo, MobileTopBarDemo, StickyScreenDemo } from './row2'
+import { BottomNavDemo, StickyScreenDemo } from './row2'
 import {
   ChipDemo,
   FieldDemo,
@@ -46,7 +47,7 @@ export const CATALOG: CatalogEntry[] = [
   { id: 'avatar', title: 'Avatar et RankFrame', row: 1, spec: 'components/primitives.md, marque.md', Demo: AvatarDemo },
   { id: 'premium-badge', title: 'PremiumBadge', row: 1, spec: 'components/marque.md', Demo: PremiumBadgeDemo },
   { id: 'skeleton', title: 'Skeleton', row: 1, spec: 'components/primitives.md', Demo: SkeletonDemo },
-  { id: 'mobile-top-bar', title: 'MobileTopBar', row: 2, spec: 'components/navigation.md', Demo: MobileTopBarDemo },
+  { id: 'morphing-header', title: 'MorphingHeader · Grand titre', row: 2, spec: 'components/navigation.md', Demo: MorphingHeaderDemo, fullscreen: true },
   { id: 'bottom-nav', title: 'BottomNav', row: 2, spec: 'components/navigation.md', Demo: BottomNavDemo },
   { id: 'sticky-bar', title: 'Screen et StickyBar', row: 2, spec: 'foundations.md § 10', Demo: StickyScreenDemo, fullscreen: true },
   { id: 'list-row', title: 'ListRow', row: 3, spec: 'components/formulaires.md', Demo: ListRowDemo },

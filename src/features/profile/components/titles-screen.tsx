@@ -8,6 +8,7 @@ import {
   Button,
   CrownSimpleIcon,
   EmptyState,
+  LargeTitleSpacer,
   FeedFooter,
   IconButton,
   ListGroup,
@@ -15,7 +16,6 @@ import {
   ListRow,
   ListSummary,
   MobileSheet,
-  MobileTopBar,
   RadioGroup,
   Screen,
   SectionHeader,
@@ -113,14 +113,8 @@ export function TitlesScreen() {
   return (
     <Screen
       scroll={false}
-      header={
-        <MobileTopBar
-          variant="inline"
-          back={t('nav.profile')}
-          onBack={() => router.back()}
-          title={t('titles.title')}
-          right={
-            hasTitles && !failed ? (
+      largeTitle={{ title: t('titles.title'), back: t('nav.profile'), onBack: () => router.back(), rightAction: (
+hasTitles && !failed ? (
               <IconButton
                 icon={SlidersHorizontalIcon}
                 label={t('titles.filter')}
@@ -130,9 +124,7 @@ export function TitlesScreen() {
                 onPress={() => setFiltersOpen(true)}
               />
             ) : undefined
-          }
-        />
-      }
+) }}
       overlay={
         <MobileSheet
           open={filtersOpen}
@@ -203,14 +195,17 @@ export function TitlesScreen() {
                 paddingBottom: tokens.space[7],
               }}
               ListHeaderComponent={
-                items.length > 0 ? (
-                  <ListSummary
-                    style={{ paddingBottom: tokens.space[2] }}
-                    count={countLabel(count)}
-                    sort={t(SORTS.find((option) => option.value === sort)!.label)}
-                    onSort={() => setFiltersOpen(true)}
-                  />
-                ) : undefined
+                <>
+                  <LargeTitleSpacer />
+                  {items.length > 0 && (
+                    <ListSummary
+                      style={{ paddingBottom: tokens.space[2] }}
+                      count={countLabel(count)}
+                      sort={t(SORTS.find((option) => option.value === sort)!.label)}
+                      onSort={() => setFiltersOpen(true)}
+                    />
+                  )}
+                </>
               }
               ListEmptyComponent={empty()}
               renderItem={({ item, index }) => (
