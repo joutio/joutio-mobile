@@ -87,14 +87,14 @@ export function Chip({ selected = false, variant = 'filter', icon: IconComponent
           overflow: 'hidden',
           backgroundColor: variant === 'suggestion' ? 'transparent' : colors.raised,
           boxShadow: variant === 'suggestion' ? hairlineRing(colors.border) : undefined,
-          opacity: disabled ? 0.4 : 1,
         },
         style,
       ]}
     >
       {/* Fond sélectionné, en fondu par-dessus le fond de repos. */}
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.text }, fill]} />
-      <Crossfade progress={progress} on={content(colors.bg, '600')} off={content(colors.text, offWeight)} />
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: disabled ? colors.raised : colors.text }, fill]} />
+      {/* Désactivée : teintes pleines, sans transparence (`button.md`). */}
+      <Crossfade progress={progress} on={content(disabled ? colors.muted : colors.bg, '600')} off={content(disabled ? colors.muted : colors.text, offWeight)} />
     </PressableScale>
   )
 }

@@ -67,6 +67,7 @@ function harness() {
   mocks['./drag-to-load-more'] = { DragToLoadMore: 'LoadMore', LoadMoreScrollView: 'LoadMoreScroll' }
   mocks['./top-banner'] = { TopBannerFrame: 'TopBannerFrame', useScreenTopInset: () => 0 }
   mocks['./field-reveal'] = { FieldRevealContext: { Provider: 'FieldRevealProvider' } }
+  mocks['./title-room'] = { useTitleRoom: () => ({ extra: 0, onLayout() {}, onContentSizeChange() {} }) }
   mocks['./search-lift'] = { useSearchLift: () => ({ barStyle: {}, contentStyle: {}, overflow: 0 }) }
   mocks['./glass'] = { BottomBarBackground: 'BottomBarBackground' }
   mocks['./field-toolbar'] = { FIELD_TOOLBAR_HEIGHT: 42, FieldToolbar: 'FieldToolbar' }

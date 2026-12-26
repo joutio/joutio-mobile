@@ -15,7 +15,7 @@ index 1ed65b5..51666ef 100644
          super.onAfterUpdateTransaction(view)
          view.onPropsApplied()
 diff --git a/node_modules/react-native-collapsible-tabs-native/android/src/main/java/com/collapsibletabs/ui/CollapsibleTabsHostView.kt b/node_modules/react-native-collapsible-tabs-native/android/src/main/java/com/collapsibletabs/ui/CollapsibleTabsHostView.kt
-index 84f3869..5b53c9a 100644
+index 84f3869..6e9ca98 100644
 --- a/node_modules/react-native-collapsible-tabs-native/android/src/main/java/com/collapsibletabs/ui/CollapsibleTabsHostView.kt
 +++ b/node_modules/react-native-collapsible-tabs-native/android/src/main/java/com/collapsibletabs/ui/CollapsibleTabsHostView.kt
 @@ -66,6 +66,19 @@ class CollapsibleTabsHostView(context: Context) : ViewGroup(context) {
@@ -205,7 +205,19 @@ index 84f3869..5b53c9a 100644
          }
          addView(refreshLayout)
      }
-@@ -1040,19 +1181,17 @@ class CollapsibleTabsHostView(context: Context) : ViewGroup(context) {
+@@ -850,7 +991,10 @@ class CollapsibleTabsHostView(context: Context) : ViewGroup(context) {
+             if (applied == 0) content.height
+             else naturalContentHeight[content] ?: (content.height - applied)
+         val room = natural - sv.height
+-        val needed = if (allowFullCollapse) (collapsibleHeightPx - room).coerceAtLeast(0) else 0
++        // Only a page that already overflows gets the missing range: one that fits (or is empty) must not scroll.
++        // While the header is collapsed it keeps it, so switching tabs does not pop the header back open.
++        val extends = allowFullCollapse && (room > 0 || headerOffset > 0)
++        val needed = if (extends) (collapsibleHeightPx - room).coerceAtLeast(0) else 0
+         if (needed == applied && content.height == natural + needed) return
+         // Extend the CONTENT, not the ScrollView's padding: ScrollView refuses
+         // to even begin a drag while `scrollY == 0 && !canScrollVertically(1)`,
+@@ -1040,19 +1184,17 @@ class CollapsibleTabsHostView(context: Context) : ViewGroup(context) {
          val y = sv.scrollY
          if (!force && y == lastEmittedScrollOffset) return
          lastEmittedScrollOffset = y
@@ -228,7 +240,7 @@ index 84f3869..5b53c9a 100644
      }
  
      private fun updateCollapsed() {
-@@ -1251,23 +1390,30 @@ class CollapsibleTabsHostView(context: Context) : ViewGroup(context) {
+@@ -1251,23 +1393,30 @@ class CollapsibleTabsHostView(context: Context) : ViewGroup(context) {
           */
          private fun disallowPagerInterceptForNestedHorizontal(ev: MotionEvent): Boolean {
              val dx = ev.x - downX
@@ -261,7 +273,7 @@ index 84f3869..5b53c9a 100644
              return true
          }
  
-@@ -1308,6 +1454,7 @@ class CollapsibleTabsHostView(context: Context) : ViewGroup(context) {
+@@ -1308,6 +1457,7 @@ class CollapsibleTabsHostView(context: Context) : ViewGroup(context) {
                      forwarding = false
                      forwardTarget = null
                      nestedDecided = false
@@ -269,7 +281,7 @@ index 84f3869..5b53c9a 100644
                  }
                  MotionEvent.ACTION_MOVE -> {
                      if (!downOnBand) {
-@@ -1419,6 +1566,8 @@ class CollapsibleTabsHostView(context: Context) : ViewGroup(context) {
+@@ -1419,6 +1569,8 @@ class CollapsibleTabsHostView(context: Context) : ViewGroup(context) {
          lastTouch = null
          layoutPassScheduled = false
          reconcileAnimator?.cancel()
@@ -343,7 +355,7 @@ index eb7437b..a6b5390 100644
      [_content setRefreshIndicatorOffset:newProps.refreshIndicatorOffset];
    }
 diff --git a/node_modules/react-native-collapsible-tabs-native/ios/NativeCollapsibleTabsContent.swift b/node_modules/react-native-collapsible-tabs-native/ios/NativeCollapsibleTabsContent.swift
-index b94fd9c..9c76737 100644
+index b94fd9c..6ecd1a8 100644
 --- a/node_modules/react-native-collapsible-tabs-native/ios/NativeCollapsibleTabsContent.swift
 +++ b/node_modules/react-native-collapsible-tabs-native/ios/NativeCollapsibleTabsContent.swift
 @@ -47,7 +47,7 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
@@ -732,7 +744,19 @@ index b94fd9c..9c76737 100644
      // Lock a page's list to one axis per drag. A page lives inside a
      // horizontal pager, and every real horizontal swipe carries some vertical
      // drift; without this the list scrolls along with the page turn. It
-@@ -1190,50 +1234,18 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
+@@ -897,7 +941,10 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
+     // Ceiling as well as floor: a page can never need more than one header
+     // plus one viewport. Without it, a disagreement between what we write and
+     // what UIKit stores compounds on every pass instead of settling.
+-    let needed = min(max(0, collapsibleHeight - natural), collapsibleHeight + sv.bounds.height)
++    // Only a page that already overflows gets the missing range: one that fits (or is empty) must not scroll.
++    // While the header is collapsed it keeps it, so switching tabs does not pop the header back open.
++    let extends = natural > 0.5 || headerOffset > Self.pixelSlop
++    let needed = extends ? min(max(0, collapsibleHeight - natural), collapsibleHeight + sv.bounds.height) : 0
+     guard abs(needed - applied) > 0.5 else { return }
+     applyingSlack = true
+     sv.contentInset.bottom += needed - applied
+@@ -1190,50 +1237,18 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
  
    // MARK: - Pull to refresh
  
@@ -786,7 +810,7 @@ index b94fd9c..9c76737 100644
    }
  
    /// `pull` as the active page sees it right now (0 with no page or at rest).
-@@ -1243,7 +1255,6 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
+@@ -1243,7 +1258,6 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
      } else {
        pull = 0
      }
@@ -794,7 +818,7 @@ index b94fd9c..9c76737 100644
      applyBandTransform()
    }
  
-@@ -1410,11 +1421,8 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
+@@ -1410,11 +1424,8 @@ public final class NativeCollapsibleTabsContent: UIView, UIScrollViewDelegate, U
        guard intent == .drive, let sv = activeScrollView() else { return }
        let velocity = -pan.velocity(in: self).y
        if sv.contentOffset.y < 0 {

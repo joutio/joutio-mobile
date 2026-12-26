@@ -10,6 +10,7 @@ import { FIELD_TOOLBAR_HEIGHT, FieldToolbar } from './field-toolbar'
 import { KEYBOARD_GAP, KeyboardGapContext } from './keyboard-gap'
 import {
   Keyboard,
+  StyleSheet,
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -29,6 +30,12 @@ import { DragToLoadMore, LoadMoreScrollView } from './drag-to-load-more'
 import { LargeTitleContext, LargeTitleSpacer, MorphingHeader, useLargeTitleHeight, useLargeTitleScroll } from './morphing-header'
 import { PullToRefresh, type PullScrollProps } from './pull-to-refresh'
 import { useSearchLift } from './search-lift'
+import { useTitleRoom } from './title-room'
+
+const paddingEnd = (style: StyleProp<ViewStyle>) => {
+  const flat = StyleSheet.flatten(style) ?? {}
+  return Number(flat.paddingBottom ?? flat.paddingVertical ?? flat.padding ?? 0)
+}
 
 /** Liste paginée de l'écran : la suite se charge en tirant en bas (`DragToLoadMore`, `contenu.md`). */
 export interface LoadMoreOptions {
@@ -192,9 +199,8 @@ export function Screen({
     },
     [headerOffset, keyboardGap],
   )
-  // Contenu court : la course reste au moins celle du titre, qui monte jusqu'au bout au lieu de s'arrêter à mi-hauteur.
-  const [viewport, setViewport] = useState(0)
-  const titleRoom = largeTitle !== undefined && largeTitle.scrollY === undefined && !compact && viewport > 0 ? { minHeight: viewport + titleHeight } : undefined
+  const titleRoom = useTitleRoom(largeTitle !== undefined && largeTitle.scrollY === undefined && !compact ? titleHeight : 0)
+  const padded = withBottomInset([{ paddingBottom: 0 }, contentStyle], floating ? floatingBottom + FLOATING_CLEARANCE : bottom)
   const list = (pull: PullScrollProps) => (
     <Scroller
       // Le ref de keyboard-controller étend celui d'un ScrollView (scrollTo, scrollToEnd…).
@@ -207,11 +213,17 @@ export function Screen({
       scrollEventThrottle={scrollProps?.scrollEventThrottle ?? 16}
       {...scrollHandlers}
       onLayout={(event) => {
-        setViewport(event.nativeEvent.layout.height)
+        titleRoom.onLayout(event)
         scrollProps?.onLayout?.(event)
       }}
+      onContentSizeChange={(width, height) => {
+        titleRoom.onContentSizeChange(width, height)
+        scrollProps?.onContentSizeChange?.(width, height)
+      }}
+      // Sans tiré pour rafraîchir, un contenu qui tient ne bouge pas (rebond d'iOS compris).
+      alwaysBounceVertical={onRefresh !== undefined || !hasTitle}
       style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={[withBottomInset([{ paddingBottom: 0 }, contentStyle], floating ? floatingBottom + FLOATING_CLEARANCE : bottom), titleRoom]}
+      contentContainerStyle={titleRoom.extra ? [padded, { paddingBottom: paddingEnd(padded) + titleRoom.extra }] : padded}
     >
       {largeTitle && largeTitle.scrollY === undefined && (
         <LargeTitleContext.Provider value={titleState}>

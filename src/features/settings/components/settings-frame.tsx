@@ -53,7 +53,7 @@ export function SettingsFrame({
       largeTitle={{ title, back, onBack: () => router.back() }}
       overlay={overlay}
       loadMore={loadMore}
-      contentStyle={{ gap: tokens.space[6], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[3], paddingBottom: tokens.space[7] }}
+      contentStyle={{ flexGrow: 1, gap: tokens.space[6], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[3], paddingBottom: tokens.space[7] }}
     >
       {children}
     </Screen>

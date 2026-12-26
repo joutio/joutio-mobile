@@ -62,7 +62,7 @@ const TABS = (): readonly { value: ChallengesTab; label: string }[] => [
   { value: 'rooms', label: t('challenges.rooms') },
 ]
 
-const PAGE = { gap: tokens.space[6], paddingHorizontal: GUTTER, paddingTop: tokens.space[4], paddingBottom: tokens.space[7] }
+const PAGE = { flexGrow: 1, gap: tokens.space[6], paddingHorizontal: GUTTER, paddingTop: tokens.space[4], paddingBottom: tokens.space[7] }
 
 function Loading() {
   const t = useT()

@@ -12,7 +12,7 @@ export default function CatalogEntryScreen() {
   if (!entry) {
     return (
       <Screen largeTitle={{ ...largeTitle, compact: true }} scroll={false}>
-        <EmptyState fill icon={WarningIcon} title="Composant introuvable" />
+        <EmptyState icon={WarningIcon} title="Composant introuvable" />
       </Screen>
     )
   }

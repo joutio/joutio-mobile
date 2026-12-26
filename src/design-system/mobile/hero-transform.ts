@@ -58,3 +58,15 @@ export function heroImageTransform(y: number, reduced: boolean, height: number) 
   const parallax = reduced ? 0 : Math.min(Math.max(y, 0), height) * 0.5
   return [{ translateY: parallax - cover / 2 }, { scale: 1 + cover / height }]
 }
+
+/**
+ * Taille d'un titre qui se replie, de 1 à `min` : **une seule** courbe continue et décroissante de la progression `p`.
+ * `fit` est la taille qu'il ne doit pas dépasser quand il arrive à hauteur des actions (`at`) : un titre trop large
+ * rétrécit plus tôt, par la même courbe, sans palier ni cassure. Sinon le repli est linéaire.
+ */
+export function collapseScale(p: number, min: number, fit: number, at: number) {
+  'worklet'
+  const room = Math.min(1, Math.max(0.02, (fit - min) / (1 - min)))
+  const ease = Math.min(6, Math.max(1, Math.log(room) / Math.log(1 - at)))
+  return min + (1 - min) * Math.pow(1 - p, ease)
+}

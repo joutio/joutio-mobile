@@ -17,7 +17,7 @@ export const focusNextField = () => KeyboardController.setFocusTo('next')
 export function FieldToolbar() {
   const t = useT()
   const { colors } = useTheme()
-  const tint = { primary: colors.text, disabled: alpha(colors.muted, 0.5), background: colors.surface, ripple: alpha(colors.text, 0.12) }
+  const tint = { primary: colors.text, disabled: colors.muted, background: colors.surface, ripple: alpha(colors.text, 0.12) }
   return (
     <KeyboardToolbar theme={{ light: tint, dark: tint }}>
       <KeyboardToolbar.Prev />

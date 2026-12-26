@@ -31,7 +31,7 @@ import { reasonsLabel, reportsLabel, useT } from '@/lib/i18n'
 import { errorText } from '@/lib/errors'
 
 const PAGE_SIZE = 20
-const PAGE = { gap: tokens.space[3], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[2], paddingBottom: tokens.space[7] }
+const PAGE = { flexGrow: 1, gap: tokens.space[3], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[2], paddingBottom: tokens.space[7] }
 type Tab = 'pending' | 'reports'
 
 const answersOf = (question: WorkshopQuestionView) => QUESTION_CHOICES.map((choice) => question.answers[choice] ?? '')

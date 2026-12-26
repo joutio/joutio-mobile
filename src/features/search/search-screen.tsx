@@ -184,6 +184,7 @@ export function SearchScreen({ stack }: { stack: SearchStack }) {
           keyboardDismissMode="on-drag"
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{
+            flexGrow: 1,
             gap: tokens.space[6],
             paddingHorizontal: tokens.space[5],
             paddingTop: tokens.space[2],

@@ -37,6 +37,8 @@ final class UIScrollView: NSObject {
 final class Harness {
   var allowFullCollapse = true
   var applyingSlack = false
+  var headerOffset: CGFloat = 0
+  static let pixelSlop: CGFloat = 0.5
   let collapsibleHeight: CGFloat = 500
   let collapseSlack = NSMapTable<UIScrollView, NSNumber>.weakToStrongObjects()
   let collapseSlackBase = NSMapTable<UIScrollView, NSNumber>.weakToStrongObjects()
@@ -69,6 +71,16 @@ inset.contentInset.bottom = 24
 inset.contentSize.height = 1577
 harness.apply(inset)
 check(inset.contentInset.bottom, 24, "preserve the caller bottom inset")
+let fitting = UIScrollView()
+fitting.contentSize.height = 790
+harness.apply(fitting)
+check(fitting.contentInset.bottom, 0, "a page that fits does not scroll")
+harness.headerOffset = 500
+harness.apply(fitting)
+check(fitting.contentInset.bottom, 500, "a collapsed header stays collapsed on a short page")
+harness.headerOffset = 0
+harness.apply(fitting)
+check(fitting.contentInset.bottom, 0, "back to no scroll once expanded")
 print("Swift collapse-slack regressions OK")
 `,
   )

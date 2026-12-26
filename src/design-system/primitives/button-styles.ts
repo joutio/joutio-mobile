@@ -18,8 +18,12 @@ export interface ButtonColors {
 /** `brightness(.9)` du lab. */
 const darken = (color: string) => mix(color, '#000000', 0.9)
 
-/** Variantes composées du lab (`button-styles.ts`) : variant et tone ne stylent rien seuls. */
-export function buttonColors(colors: ThemeColors, variant: ButtonVariant, tone: ButtonTone, pressed: boolean): ButtonColors {
+/**
+ * Variantes composées du lab (`button-styles.ts`) : variant et tone ne stylent rien seuls. Désactivé : teintes pleines,
+ * jamais de transparence (un bouton flottant laisserait voir le contenu) ; `plain` reste sans fond.
+ */
+export function buttonColors(colors: ThemeColors, variant: ButtonVariant, tone: ButtonTone, pressed: boolean, disabled = false): ButtonColors {
+  if (disabled) return { background: variant === 'plain' ? 'transparent' : colors.raised, foreground: colors.muted, opacity: 1 }
   const ink = { accent: colors.accentInk, neutral: colors.text, destructive: colors.wrong }[tone]
   switch (variant) {
     case 'filled': {

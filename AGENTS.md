@@ -101,6 +101,9 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
   deux `transform`). `TabsScrollView` et `LoadMoreScrollView` s'y branchent seuls ; une liste
   (`ListHeaderComponent`) ou un état hors défilement (squelette, erreur) pose `LargeTitleSpacer` en tête. Sur une image,
   `ParallaxScreen` et `CollapsibleTabsScreen` font monter le nom dans la barre (`design/specs/components/navigation.md`).
+  Course ajoutée seulement à un contenu qui déborde de moins que le titre (`useTitleRoom`, patch des onglets) : un
+  contenu qui tient, un état vide ou en échec ne défile pas et reste centré (`flexGrow: 1`, `EmptyState`). Le
+  repli d'un titre est une seule courbe (`collapseScale`).
 - **Onglets** (barre principale et onglets internes) : les écrans restent montés, une bascule ne rend que ce qui change.
   - Aucun hook de chemin (`usePathname`, `useSegments`) dans un layout : il rend de nouveau tous les écrans en dessous à
     chaque bascule. Le lire dans un composant feuille qui remonte une valeur stable (`BannerGameWatch`).
@@ -108,6 +111,8 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
     `CollapsibleTabsScreen` gardent l'onglet choisi (`initialValue`) ; un onglet imposé (paramètre, notification) passe
     par `tabsRef.current?.setIndex`. `bottomBar` et `floating` sont une fonction de l'onglet actif.
   - Un minuteur d'écran d'onglet ne tourne qu'au premier plan (`useFocusEffect`).
+  - **Aucune animation décorative sans fin** sur un élément répété ou dans une page d'onglet (reflet des badges : deux
+    passages à l'apparition) : les pages gardées continuent de s'animer et saturent le thread UI.
   - La racine d'un onglet n'attend pas de transition (`useTransitionDone(back)` : seul un écran poussé attend) ; jamais
     de montage différé à l'activation (essai `af08265`, annulé : pire).
   - Une liste non bornée d'une page d'onglet est virtualisée : `TabFlashList` et `ListGroupCell` pour la carte. Une

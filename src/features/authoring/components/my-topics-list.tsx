@@ -137,8 +137,8 @@ export function MyTopicsList({ workshop, gutter }: { workshop: ReturnType<typeof
       loading={workshop.isFetchingNextPage}
       onLoadMore={() => workshop.fetchNextPage()}
     >
-      <TabLoadMoreScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: tokens.space[5], paddingBottom: floatingClearance }}>
-        <View style={{ paddingHorizontal: gutter }}>{content()}</View>
+      <TabLoadMoreScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, paddingTop: tokens.space[5], paddingBottom: floatingClearance }}>
+        <View style={{ flexGrow: 1, paddingHorizontal: gutter }}>{content()}</View>
       </TabLoadMoreScrollView>
     </DragToLoadMore>
   )

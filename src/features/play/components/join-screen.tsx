@@ -195,7 +195,6 @@ function JoinContent({ roomId, signedIn }: { roomId: string; signedIn?: SignedIn
     return (
       <Screen header={header} contentStyle={{ flexGrow: 1, paddingHorizontal: tokens.space[5] }}>
         <EmptyState
-          fill
           icon={LinkIcon}
           title={t('join.unavailableTitle')}
           description={signedIn?.error ? errorText(signedIn.error) : t('join.unavailableText')}

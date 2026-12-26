@@ -8,6 +8,7 @@ import { useTheme } from '../theme/theme-provider'
 import { fontFace } from '../theme/fonts'
 import { tokens } from '../tokens.generated'
 import { HeaderSeparator } from './header-separator'
+import { collapseScale } from './hero-transform'
 import { compactHeaderEdge } from './header-geometry'
 import { StickyHeaderContext } from './sticky-header'
 import { TOP_BAR_HEIGHT } from './top-bar'
@@ -28,8 +29,8 @@ const TITLE_PADDING = 11
 /** Tiré vers le bas : course au bout de laquelle le titre a atteint sa plus grande taille. */
 const PULL_RANGE = 100
 const PULL_SCALE = 1.08
-/** Part du repli pendant laquelle un titre trop large rétrécit pour passer sous les actions de droite. */
-const FIT_RANGE = 0.3
+/** Progression du repli à laquelle le titre arrive à hauteur des actions de droite : il doit alors tenir à côté. */
+const FIT_AT = 0.3
 
 const GUTTER = tokens.space[5]
 const LEFT_EDGE = tokens.space[3]
@@ -161,14 +162,12 @@ export function MorphingHeader({
   const titleStyle = useAnimatedStyle(() => {
     const y = scrollY.value
     const p = progress.value
-    let scale = p > 0 ? 1 - p * (1 - COLLAPSED_SCALE) : interpolate(y, [-PULL_RANGE, 0], [reduced ? 1 : PULL_SCALE, 1], Extrapolation.CLAMP)
     // Retour à gauche : le titre s'en écarte avant d'arriver à sa hauteur.
     const across = 1 - (1 - p) * (1 - p)
     const x = across * (collapsedX - GUTTER)
-    if (right > 0 && textWidth.value > 0) {
-      const fit = (barWidth - right - GAP - GUTTER - x) / textWidth.value
-      if (fit < scale) scale = interpolate(p, [0, FIT_RANGE], [scale, Math.max(COLLAPSED_SCALE, fit)], Extrapolation.CLAMP)
-    }
+    const reach = (1 - (1 - FIT_AT) * (1 - FIT_AT)) * (collapsedX - GUTTER)
+    const fit = right > 0 && textWidth.value > 0 ? (barWidth - right - GAP - GUTTER - reach) / textWidth.value : 1
+    const scale = p > 0 ? collapseScale(p, COLLAPSED_SCALE, fit, FIT_AT) : interpolate(y, [-PULL_RANGE, 0], [reduced ? 1 : PULL_SCALE, 1], Extrapolation.CLAMP)
     const follow = followsPull ? Math.max(0, -y) : 0
     return { transform: [{ translateX: x }, { translateY: follow - p * titleRise }, { scale }] }
   }, [reduced, barWidth, collapsedX, right, followsPull, titleRise])

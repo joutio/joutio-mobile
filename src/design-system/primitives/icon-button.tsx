@@ -45,6 +45,7 @@ export function IconButton({
 }: IconButtonProps) {
   const { colors, radius } = useTheme()
   const px = SIZE[size]
+  const unavailable = Boolean(disabled) && !loading
   const badgeLabel = badge === 'dot' ? 'nouveau' : typeof badge === 'number' && badge > 0 ? `${badge}` : undefined
 
   return (
@@ -63,15 +64,15 @@ export function IconButton({
           borderRadius: radius.full,
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: media ? colors.mediaScrim : buttonColors(colors, variant, tone, pressed).background,
-          opacity: disabled || loading ? 0.4 : 1,
+          backgroundColor: media && !unavailable ? colors.mediaScrim : buttonColors(colors, media ? 'gray' : variant, tone, pressed, unavailable).background,
         },
         style,
       ]}
     >
       {({ pressed }) => {
-        const tinted = buttonColors(colors, variant, tone, pressed)
-        const foreground = media ? colors.onMedia : tinted.foreground
+        const tinted = buttonColors(colors, variant, tone, pressed, unavailable)
+        // Sur une image, désactivé : pastille pleine, la variante `plain` comprise.
+        const foreground = media && !unavailable ? colors.onMedia : tinted.foreground
         const { opacity } = tinted
         return (
           <>

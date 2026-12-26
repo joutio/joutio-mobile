@@ -46,7 +46,12 @@ class JoutioRefreshView(context: Context, appContext: AppContext) : ExpoView(con
   private var loading = 0f
   private var kept = 0f
   private var leftHold = -1f
+  /** Ce que JS dit de la lecture (prop). */
   private var refreshing = false
+  /** La pastille tourne et la page est retenue : dès le relâcher, sans attendre JS. */
+  private var spinning = false
+  /** Traction au relâcher, en part du seuil : l'étirement de la pastille se relâche avec la retenue. */
+  private var released = 1f
   private var cancelled = false
   private var armed = false
   private var mark = 0
@@ -55,7 +60,7 @@ class JoutioRefreshView(context: Context, appContext: AppContext) : ExpoView(con
   private var pullAnimator: ValueAnimator? = null
   private var holdAnimator: ValueAnimator? = null
   private val scrollListener = ViewTreeObserver.OnScrollChangedListener { if (held > 0f || loading > 0f) apply() }
-  private val giveUp = Runnable { if (!refreshing) settle() }
+  private val giveUp = Runnable { if (!refreshing) finishSpin() }
 
   init {
     setWillNotDraw(false)
@@ -119,8 +124,9 @@ class JoutioRefreshView(context: Context, appContext: AppContext) : ExpoView(con
     // Après la demande de lecture : JS repart du repos, les crans du tiré suivant vibrent de nouveau.
     if (felt) post { onPullMark(mapOf("progress" to -1)) }
     if (pull <= 0f) return
-    if (!cancelled && !refreshing && pull >= threshold) {
-      animatePull(threshold)
+    if (!cancelled && !refreshing && !spinning && pull >= threshold) {
+      // La retenue part tout de suite de là où le doigt a laissé la page : un seul mouvement jusqu'au repos.
+      startSpin()
       onPullRefresh(mapOf<String, Any>())
       // Lecture refusée par JS : la page ne reste pas tirée.
       postDelayed(giveUp, 500)
@@ -132,9 +138,9 @@ class JoutioRefreshView(context: Context, appContext: AppContext) : ExpoView(con
   private fun drag(next: Float) {
     raw = next
     pull = (1f - 1f / (raw / density * RESISTANCE / DIMENSION + 1f)) * DIMENSION
-    if (!refreshing) report(pull / threshold)
+    if (!spinning) report(pull / threshold)
     val nowArmed = pull >= threshold
-    if (nowArmed && !armed && !reduced && !refreshing) {
+    if (nowArmed && !armed && !reduced && !spinning) {
       popStart = SystemClock.uptimeMillis()
     }
     armed = nowArmed
@@ -177,29 +183,41 @@ class JoutioRefreshView(context: Context, appContext: AppContext) : ExpoView(con
     if (value == refreshing) return
     refreshing = value
     removeCallbacks(giveUp)
+    if (!value) finishSpin() else if (!spinning) startSpin()
+  }
+
+  private fun startSpin() {
+    spinning = true
     holdAnimator?.cancel()
-    if (value) {
-      leftHold = -1f
-      kept = min(1f, pull / threshold)
-      spinStart = SystemClock.uptimeMillis()
-      // La retenue part de là où le doigt a laissé la page.
-      val from = max(held, min(1f, shown(pull) / hold))
-      pullAnimator?.cancel()
-      pull = 0f
-      raw = 0f
-      held = from
-      holdAnimator = animator(0f, 1f, baseDuration) {
-        loading = it
-        held = from + (1f - from) * it
-      }
-    } else {
-      kept = 0f
-      leftHold = max(0f, lift() - scrollDp())
-      val from = held
-      holdAnimator = animator(1f, 0f, exitDuration) {
-        loading = it
-        held = from * it
-      }
+    leftHold = -1f
+    released = max(1f, pull / threshold)
+    kept = min(1f, pull / threshold)
+    spinStart = SystemClock.uptimeMillis()
+    armed = false
+    // Retenue exprimée en part de `hold`, au-delà de 1 tant que la page est plus bas que sa place : aucun saut.
+    val from = max(held, shown(pull) / hold)
+    pullAnimator?.cancel()
+    pull = 0f
+    raw = 0f
+    held = from
+    holdAnimator = animator(0f, 1f, baseDuration) {
+      loading = it
+      held = from + (1f - from) * it
+    }
+    apply()
+  }
+
+  private fun finishSpin() {
+    if (!spinning) return
+    spinning = false
+    holdAnimator?.cancel()
+    kept = 0f
+    leftHold = max(0f, lift() - scrollDp())
+    val from = held
+    val loaded = loading
+    holdAnimator = animator(1f, 0f, exitDuration) {
+      loading = loaded * it
+      held = from * it
     }
     apply()
   }
@@ -254,12 +272,15 @@ class JoutioRefreshView(context: Context, appContext: AppContext) : ExpoView(con
       else -> 1f
     }
     val period = if (reduced) 1200L else 900L
-    val turn = if (refreshing) ((now - spinStart) % period) / period.toFloat() else 0f
+    // Le point tourne encore pendant la sortie : l'arrêter le ramènerait d'un coup à sa place.
+    val turning = spinning || loading > 0f
+    val turn = if (turning) ((now - spinStart) % period) / period.toFloat() else 0f
+    val progress = if (spinning) 1f + (released - 1f) * (1f - loading) else pull / threshold
     pill.draw(
       canvas, width / 2f, (pillTop + 8f + 20f) * density, density,
-      JoutioPill.State(pull / threshold, loading, kept, turn, pop, shown, refreshing, reduced),
+      JoutioPill.State(progress, loading, kept, turn, pop, shown, spinning, reduced),
     )
-    if (refreshing || popped < 280) postInvalidateOnAnimation()
+    if (turning || popped < 280) postInvalidateOnAnimation()
   }
 
   private companion object {

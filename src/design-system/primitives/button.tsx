@@ -51,6 +51,8 @@ export function Button({
   const { colors, radius } = useTheme()
   const iconSize = size === 'S' ? 16 : 20
   const inactive = Boolean(disabled || loading)
+  // Un bouton qui charge garde ses couleurs : seul un bouton indisponible prend les teintes désactivées.
+  const unavailable = Boolean(disabled) && !loading
   const label = typeof children === 'string' ? children : undefined
 
   return (
@@ -63,7 +65,7 @@ export function Button({
       hitSlop={slopFor(HEIGHT[size])}
       pressedScale={0.98}
       style={({ pressed }) => {
-        const { background } = buttonColors(colors, variant, tone, pressed)
+        const { background } = buttonColors(colors, variant, tone, pressed, unavailable)
         return [
           {
             minHeight: HEIGHT[size],
@@ -76,7 +78,6 @@ export function Button({
             alignItems: 'center',
             justifyContent: 'center',
             gap: tokens.space[3],
-            opacity: inactive ? 0.4 : 1,
             // Ne s'étire pas dans une colonne ; dans une rangée, passer `alignSelf: 'center'` en `style`.
             alignSelf: full ? 'stretch' : 'flex-start',
           },
@@ -85,7 +86,7 @@ export function Button({
       }}
     >
       {({ pressed }) => {
-        const { foreground, opacity } = buttonColors(colors, variant, tone, pressed)
+        const { foreground, opacity } = buttonColors(colors, variant, tone, pressed, unavailable)
         const indicator = loading ? <Spinner size={iconSize} color={foreground} /> : IconComponent && <IconComponent size={iconSize} color={foreground} />
         const textVariant = size === 'L' ? 'headline' : 'callout'
         return (

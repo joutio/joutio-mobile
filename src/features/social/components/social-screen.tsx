@@ -105,26 +105,26 @@ function PeopleList({
             <Skeleton key={index} shape="row" style={{ height: 64 }} />
           ))}
         </View>
-      ) : list.isError && !list.isFetchNextPageError ? (
-        <View style={{ paddingHorizontal: GUTTER }}>
-          <EmptyState
-            icon={WarningCircleIcon}
-            title={t('mobile.social.loadFailed')}
-            description={errorText(list.error)}
-            action={
-              <Button style={{ alignSelf: 'center' }} loading={list.isRefetching} onPress={() => void list.refetch()}>
-                {t('callback.retry')}
-              </Button>
-            }
-          />
-        </View>
-      ) : players.length === 0 ? (
-        <View style={{ paddingHorizontal: GUTTER }}>
-          <EmptyState icon={UsersThreeIcon} title={emptyTitle} description={emptyDescription} />
-        </View>
       ) : null}
     </>
   )
+
+  const emptyState =
+    list.isPending ? null : list.isError && !list.isFetchNextPageError ? (
+      <EmptyState
+        style={{ paddingHorizontal: GUTTER }}
+        icon={WarningCircleIcon}
+        title={t('mobile.social.loadFailed')}
+        description={errorText(list.error)}
+        action={
+          <Button style={{ alignSelf: 'center' }} loading={list.isRefetching} onPress={() => void list.refetch()}>
+            {t('callback.retry')}
+          </Button>
+        }
+      />
+    ) : (
+      <EmptyState style={{ paddingHorizontal: GUTTER }} icon={UsersThreeIcon} title={emptyTitle} description={emptyDescription} />
+    )
 
   return (
     <DragToLoadMore enabled={Boolean(list.hasNextPage) && !list.isFetchNextPageError} loading={list.isFetchingNextPage} onLoadMore={() => list.fetchNextPage()}>
@@ -135,8 +135,9 @@ function PeopleList({
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingTop: tokens.space[2], paddingBottom: tokens.space[7] }}
+        contentContainerStyle={{ flexGrow: 1, paddingTop: tokens.space[2], paddingBottom: tokens.space[7] }}
         ListHeaderComponent={header}
+        ListEmptyComponent={emptyState}
         renderItem={({ item, index }) => (
           <ListGroupCell surface="surface" first={index === 0} last={index === players.length - 1} style={{ marginHorizontal: GUTTER }}>
             <ContactRow row={item} last={index === players.length - 1} onOpen={onOpen} onChallenge={onChallenge} />

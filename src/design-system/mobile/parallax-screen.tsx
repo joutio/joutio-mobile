@@ -1,5 +1,5 @@
 import { compactHeaderEdge } from './header-geometry'
-import { heroHold, heroImageTransform, heroScroll } from './hero-transform'
+import { heroHold, heroImageTransform, heroScroll, collapseScale } from './hero-transform'
 import { BottomBarBackground } from './glass'
 import { TopBannerFrame, useScreenTopInset } from './top-banner'
 import { HeaderSeparator } from './header-separator'
@@ -158,13 +158,14 @@ export function ParallaxIconButton({ icon: IconComponent, label, onPress, filled
       onPress={onPress}
     >
       <Animated.View
-        style={[{ width: 44, height: 44, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.45 : 1 }, background]}
+        // Désactivé : pastille pleine et icône atténuée, sur l'image comme sur la barre.
+        style={[{ width: 44, height: 44, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' }, disabled ? { backgroundColor: colors.raised } : background]}
       >
         <Animated.View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }, onImage]}>
-          <IconComponent size={22} weight={filled ? 'fill' : 'regular'} color={colors.onMedia} />
+          <IconComponent size={22} weight={filled ? 'fill' : 'regular'} color={disabled ? colors.muted : colors.onMedia} />
         </Animated.View>
         <Animated.View style={onBar}>
-          <IconComponent size={22} weight={filled ? 'fill' : 'regular'} color={colors.text} />
+          <IconComponent size={22} weight={filled ? 'fill' : 'regular'} color={disabled ? colors.muted : colors.text} />
         </Animated.View>
         {badge !== undefined && badge > 0 && <CountBadge count={badge} style={{ position: 'absolute', top: -2, right: -2 }} />}
       </Animated.View>
@@ -211,6 +212,8 @@ export function CompactBarRow({ back = true, onBack, right, onRightWidth }: Comp
 const HERO_TITLE_SCALE = 17 / tokens.typography.title1.fontSize
 /** Course, avant d'atteindre la barre, sur laquelle le titre rétrécit et gagne sa place à gauche. */
 const HERO_MORPH_RANGE = 80
+/** Progression à laquelle il arrive à hauteur des actions. */
+const HERO_FIT_AT = 0.5
 
 /** Place du titre replié : après le retour, sinon à la marge ; tronqué avant les actions. */
 function useHeroTitleRoom(back: boolean, rightWidth: number) {
@@ -289,12 +292,10 @@ export function MorphingHeroTitle({
     // Défilement auquel le milieu du titre atteint le milieu de la barre.
     const end = blockTop.value + offset.value + length.value / 2 - screenTop - TOP_BAR_HEIGHT / 2
     const p = interpolate(y, [end - HERO_MORPH_RANGE, end], [0, 1], 'clamp')
-    let scale = p > 0 ? 1 - p * (1 - HERO_TITLE_SCALE) : interpolate(y, [-100, 0], [reduced ? 1 : 1.08, 1], 'clamp')
     const x = (1 - (1 - p) * (1 - p)) * (collapsedX - left.value)
-    if (p > 0 && width.value > 0) {
-      const fit = (limit - left.value - x) / width.value
-      if (fit < scale) scale = Math.max(HERO_TITLE_SCALE, fit)
-    }
+    const reach = (1 - (1 - HERO_FIT_AT) * (1 - HERO_FIT_AT)) * (collapsedX - left.value)
+    const fit = width.value > 0 ? (limit - left.value - reach) / width.value : 1
+    const scale = p > 0 ? collapseScale(p, HERO_TITLE_SCALE, fit, HERO_FIT_AT) : interpolate(y, [-100, 0], [reduced ? 1 : 1.08, 1], 'clamp')
     return { transform: [{ translateX: x }, { translateY: -Math.min(y, end) }, { scale }] }
   }, [screenTop, reduced, collapsedX, limit])
   return (

@@ -98,7 +98,7 @@ export function PlayedTopicsScreen() {
       largeTitle={{ title: t('profile.playedTopics'), back: t('nav.profile'), onBack: () => router.back() }}
       loadMore={loadMoreOptions(source)}
       onRefresh={() => topics.refetch()}
-      contentStyle={{ gap: tokens.space[4], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[1], paddingBottom: tokens.space[7] }}
+      contentStyle={{ flexGrow: 1, gap: tokens.space[4], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[1], paddingBottom: tokens.space[7] }}
     >
       {content()}
     </Screen>

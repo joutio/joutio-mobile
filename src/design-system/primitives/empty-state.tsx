@@ -10,22 +10,20 @@ export interface EmptyStateProps {
   title: string
   description?: string
   action?: ReactNode
-  /**
-   * Prend toute la hauteur restante de son parent et s'y centre. Seulement quand ce parent a une hauteur bornée
-   * (écran sans défilement du parcours d'entrée) ; dans une liste ou un onglet, l'état vide se place en haut.
-   */
-  fill?: boolean
   style?: StyleProp<ViewStyle>
 }
 
-/** Aucun contenu : pictogramme, titre, explication, action. */
-export function EmptyState({ icon: IconComponent, title, description, action, fill = false, style }: EmptyStateProps) {
+/**
+ * Aucun contenu : pictogramme, titre, explication, action. Centré dans la place libre : l'écran ou la page donne à son
+ * contenu `flexGrow: 1`, et rien ne défile.
+ */
+export function EmptyState({ icon: IconComponent, title, description, action, style }: EmptyStateProps) {
   const { colors, radius } = useTheme()
   return (
     <View
       style={[
         {
-          flexGrow: fill ? 1 : 0,
+          flexGrow: 1,
           alignSelf: 'stretch',
           alignItems: 'center',
           justifyContent: 'center',

@@ -108,7 +108,6 @@ export function RoomScreen() {
     <Frame>
       {screen.isError ? (
         <EmptyState
-          fill
           icon={WarningCircleIcon}
           title={t('room.presenceError')}
           description={errorText(screen.error)}

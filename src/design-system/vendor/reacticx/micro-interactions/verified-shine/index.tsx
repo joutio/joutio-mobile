@@ -29,6 +29,8 @@ import {
   VERIFIED_SHINE_VIEW_BOX,
 } from "./conf";
 
+const PASSES = 2;
+
 export const VerifiedShine: React.FC<IVerifiedShine> = ({
   size = DEFAULT_SIZE,
   color = DEFAULT_COLOR,
@@ -53,9 +55,11 @@ export const VerifiedShine: React.FC<IVerifiedShine> = ({
 
     if (paused) return;
 
+    // Joutio : quelques passages à l'apparition, puis plus rien. Chaque badge monté (pages d'onglets gardées comprises)
+    // animé sans fin redessinait son masque à chaque image et saturait le thread UI.
     progress.value = withRepeat<number>(
       withDelay<number>(delay, withTiming<number>(1, { duration, easing })),
-      -1,
+      PASSES,
       false,
     );
 

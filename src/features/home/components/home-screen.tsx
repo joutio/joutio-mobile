@@ -249,7 +249,7 @@ function StatePage({ children }: { children: ReactNode }) {
   return (
     <TabLoadMoreScrollView
       showsVerticalScrollIndicator={false}
-      contentContainerStyle={{ gap: tokens.space[7], paddingTop: tokens.space[5], paddingBottom: tokens.space[7] }}
+      contentContainerStyle={{ flexGrow: 1, gap: tokens.space[7], paddingTop: tokens.space[5], paddingBottom: tokens.space[7] }}
     >
       {children}
     </TabLoadMoreScrollView>

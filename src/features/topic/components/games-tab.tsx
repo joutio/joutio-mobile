@@ -36,7 +36,7 @@ export function GamesTab({
   return (
     <TabScrollView
       showsVerticalScrollIndicator={false}
-      contentContainerStyle={{ gap: tokens.space[5], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[2], paddingBottom: tokens.space[7] }}
+      contentContainerStyle={{ flexGrow: 1, gap: tokens.space[5], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[2], paddingBottom: tokens.space[7] }}
     >
       <SectionHeader
         title={t('topic.lastGames')}

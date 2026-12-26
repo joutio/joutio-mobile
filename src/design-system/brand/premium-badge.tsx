@@ -19,7 +19,8 @@ const SHINE_COLORS = ['transparent', alpha(SHINE, 0.15), alpha(SHINE, 0.85), alp
 /**
  * Marque des joueurs **Premium**, à droite du pseudonyme partout où un joueur est nommé (`marque.md` § PremiumBadge).
  * Badge certifié de Reacticx (`verified-shine`, copié dans `vendor/`) aux couleurs des tokens : fond `accent`, coche
- * `onAccent`, reflet qui passe toutes les 2 s environ ; immobile sous mouvement réduit.
+ * `onAccent`, reflet qui passe deux fois à l'apparition puis s'arrête (jamais d'animation sans fin) ; immobile sous
+ * mouvement réduit.
  */
 export function PremiumBadge({ size = 18, style }: PremiumBadgeProps) {
   const { colors } = useTheme()

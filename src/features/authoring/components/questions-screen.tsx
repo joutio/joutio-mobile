@@ -247,7 +247,7 @@ export function QuestionsScreen() {
       largeTitle={{ title: t('topic.questions'), back: t('pending.topic'), onBack: () => router.back(), accessory: searchField, searching: focusing }}
       loadMore={loadMoreOptions(source)}
       onRefresh={() => list.refetch()}
-      contentStyle={{ gap: tokens.space[3], paddingHorizontal: GUTTER, paddingTop: tokens.space[1], paddingBottom: tokens.space[7] }}
+      contentStyle={{ flexGrow: 1, gap: tokens.space[3], paddingHorizontal: GUTTER, paddingTop: tokens.space[1], paddingBottom: tokens.space[7] }}
       overlay={
         <MobileSheet
           open={filterOpen}

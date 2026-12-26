@@ -62,6 +62,7 @@ export function BoardTab({
     <TabScrollView
       showsVerticalScrollIndicator={false}
       contentContainerStyle={{
+        flexGrow: 1,
         gap: tokens.space[4],
         paddingHorizontal: tokens.space[5],
         paddingTop: tokens.space[2],

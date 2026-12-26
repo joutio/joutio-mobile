@@ -40,7 +40,7 @@ import { useWorkshopCommand } from '../hooks/use-authoring'
 import { useT } from '@/lib/i18n'
 import { errorText } from '@/lib/errors'
 
-const PAGE = { paddingHorizontal: tokens.space[5], paddingTop: tokens.space[1], paddingBottom: tokens.space[8] }
+const PAGE = { flexGrow: 1, paddingHorizontal: tokens.space[5], paddingTop: tokens.space[1], paddingBottom: tokens.space[8] }
 
 /** Un joueur à inviter ; un compte suspendu n'est pas proposé. */
 function CandidateRow({

@@ -81,7 +81,7 @@ export function WallTab({ wall, onComment }: { wall: Wall; onComment: (post: Wal
       <TabLoadMoreScrollView
         showsVerticalScrollIndicator={false}
         // Le bas laisse la place au bouton flottant.
-        contentContainerStyle={{ gap: tokens.space[4], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[2], paddingBottom: tokens.space[12] }}
+        contentContainerStyle={{ flexGrow: 1, gap: tokens.space[4], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[2], paddingBottom: tokens.space[12] }}
       >
         {wall.posts.length === 0 ? (
           <EmptyState icon={ChatCircleIcon} title={t('mobile.wall.empty')} description={t('mobile.wall.emptyText')} />
