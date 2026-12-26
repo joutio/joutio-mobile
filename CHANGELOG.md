@@ -1,3 +1,9 @@
+## [0.16.2](https://github.com/joutio/joutio-mobile/compare/v0.16.1...v0.16.2) (2026-12-26)
+
+### Bug Fixes
+
+* let the large title collapse fully when content is short ([422e28b](https://github.com/joutio/joutio-mobile/commit/422e28b65c093fb7276971d66b3be8b019b1c136))
+
 ## [0.16.1](https://github.com/joutio/joutio-mobile/compare/v0.16.0...v0.16.1) (2026-12-26)
 
 ### Bug Fixes
