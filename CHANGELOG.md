@@ -1,3 +1,9 @@
+## [0.16.0](https://github.com/joutio/joutio-mobile/compare/v0.15.0...v0.16.0) (2026-12-26)
+
+### Features
+
+* add morphing large titles, the search lift, pull haptics and the writer view ([1bc16b6](https://github.com/joutio/joutio-mobile/commit/1bc16b64e29376179f51cc3520f308447e5011c3))
+
 ## [0.15.0](https://github.com/joutio/joutio-mobile/compare/v0.14.0...v0.15.0) (2026-12-26)
 
 ### ⚠ BREAKING CHANGES
