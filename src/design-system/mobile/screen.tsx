@@ -192,6 +192,9 @@ export function Screen({
     },
     [headerOffset, keyboardGap],
   )
+  // Contenu court : la course reste au moins celle du titre, qui monte jusqu'au bout au lieu de s'arrêter à mi-hauteur.
+  const [viewport, setViewport] = useState(0)
+  const titleRoom = largeTitle !== undefined && largeTitle.scrollY === undefined && !compact && viewport > 0 ? { minHeight: viewport + titleHeight } : undefined
   const list = (pull: PullScrollProps) => (
     <Scroller
       // Le ref de keyboard-controller étend celui d'un ScrollView (scrollTo, scrollToEnd…).
@@ -203,8 +206,12 @@ export function Screen({
       {...scrollProps}
       scrollEventThrottle={scrollProps?.scrollEventThrottle ?? 16}
       {...scrollHandlers}
+      onLayout={(event) => {
+        setViewport(event.nativeEvent.layout.height)
+        scrollProps?.onLayout?.(event)
+      }}
       style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={withBottomInset([{ paddingBottom: 0 }, contentStyle], floating ? floatingBottom + FLOATING_CLEARANCE : bottom)}
+      contentContainerStyle={[withBottomInset([{ paddingBottom: 0 }, contentStyle], floating ? floatingBottom + FLOATING_CLEARANCE : bottom), titleRoom]}
     >
       {largeTitle && largeTitle.scrollY === undefined && (
         <LargeTitleContext.Provider value={titleState}>

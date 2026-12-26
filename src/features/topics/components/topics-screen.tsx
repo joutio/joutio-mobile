@@ -118,6 +118,8 @@ export function TopicsScreen() {
   const offset = useSharedValue(0)
   const titleHeight = useLargeTitleHeight()
   const [searching, setSearching] = useState(false)
+  // Peu de résultats : la course reste au moins celle du grand titre (comme `Screen`).
+  const [viewport, setViewport] = useState(0)
 
   const search = useDebounced(query.trim())
   const size = pageSizeFor(columns)
@@ -334,7 +336,8 @@ export function TopicsScreen() {
                 data={items}
                 keyExtractor={(topic) => topic.topicId}
                 numColumns={columns}
-                contentContainerStyle={{ paddingTop: tokens.space[3], paddingBottom: tokens.space[7] }}
+                contentContainerStyle={{ paddingTop: tokens.space[3], paddingBottom: tokens.space[7], minHeight: viewport > 0 ? viewport + titleHeight : undefined }}
+                onLayout={(event) => setViewport(event.nativeEvent.layout.height)}
                 showsVerticalScrollIndicator={false}
                 keyboardDismissMode="on-drag"
                 keyboardShouldPersistTaps="handled"
