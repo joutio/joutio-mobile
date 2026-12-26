@@ -1,3 +1,9 @@
+## [0.16.4](https://github.com/joutio/joutio-mobile/compare/v0.16.3...v0.16.4) (2026-12-26)
+
+### Bug Fixes
+
+* keep titles at their size on pull and clean up the header, tabs and refresh code ([badb5f9](https://github.com/joutio/joutio-mobile/commit/badb5f9f0009cadf28943fd90f852178e9571b5d))
+
 ## [0.16.3](https://github.com/joutio/joutio-mobile/compare/v0.16.2...v0.16.3) (2026-12-26)
 
 ### Bug Fixes
