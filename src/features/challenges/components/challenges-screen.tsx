@@ -9,6 +9,7 @@ import {
   type ChallengeItem,
   type RoomItem,
 } from '@joutio/client/game'
+import type { PlayerCard } from '@joutio/client/player'
 import { useFocusEffect, useLocalSearchParams } from 'expo-router'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { View } from 'react-native'
@@ -19,10 +20,12 @@ import {
   DragToLoadMore,
   EmptyState,
   FeedFooter,
+  FloatingButton,
   LightningIcon,
   ListGroup,
   ListRow,
   MobileTopBar,
+  PlusIcon,
   Screen,
   SectionHeader,
   showDialog,
@@ -41,6 +44,8 @@ import { useOpenPlayer } from '@/features/me'
 import { NotificationButton } from '@/features/notifications/components/notification-button'
 import { useCreatePrivateRoom } from '@/features/play/hooks/use-play'
 import { SettingsButton } from '@/features/settings/components/settings-button'
+import { ChallengePlayerSheet } from '@/features/social/components/challenge-player-sheet'
+import { ContactPickerSheet } from '@/features/topic/components/duel-sheet'
 import { TopicPickerSheet } from '@/features/topics/components/topic-picker-sheet'
 import { t, useT } from '@/lib/i18n'
 import { readServerNow } from '@/lib/realtime/server-clock'
@@ -199,6 +204,9 @@ export function ChallengesScreen() {
     router.setParams({ tab: undefined })
   }, [params.tab])
   const [pickerOpen, setPickerOpen] = useState(false)
+  // Envoyés : un contact, puis le sujet du défi.
+  const [contactsOpen, setContactsOpen] = useState(false)
+  const [opponent, setOpponent] = useState<PlayerCard | null>(null)
 
   const first = screen.data?.pages[0]
   const received = contentOfPages(screen.data?.pages, (page) => page.received)
@@ -266,13 +274,17 @@ export function ChallengesScreen() {
   )
 
   const overlay = (
-    <TopicPickerSheet
-      open={pickerOpen}
-      onClose={() => setPickerOpen(false)}
-      title={t('challenges.createRoom')}
-      busy={createRoom.isPending}
-      onPick={(topic) => createRoom.mutate(topic.topicId, { onSuccess: () => setPickerOpen(false) })}
-    />
+    <>
+      <TopicPickerSheet
+        open={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        title={t('challenges.createRoom')}
+        busy={createRoom.isPending}
+        onPick={(topic) => createRoom.mutate(topic.topicId, { onSuccess: () => setPickerOpen(false) })}
+      />
+      <ContactPickerSheet open={contactsOpen} onClose={() => setContactsOpen(false)} onPick={setOpponent} />
+      <ChallengePlayerSheet player={opponent} onClose={() => setOpponent(null)} onSent={() => setContactsOpen(false)} />
+    </>
   )
 
   // Chargement, erreur ou aucun défi : un seul écran, sans onglets.
@@ -360,16 +372,7 @@ export function ChallengesScreen() {
   const roomsPage = (
     <TabScrollView showsVerticalScrollIndicator={false} contentContainerStyle={PAGE}>
       {counts.rooms === 0 ? (
-        <EmptyState
-          icon={DoorOpenIcon}
-          title={t('challenges.noRoom')}
-          description={t('challenges.noRoomText')}
-          action={
-            <Button style={{ alignSelf: 'center' }} loading={createRoom.isPending} onPress={() => setPickerOpen(true)}>
-              {t('challenges.createRoom')}
-            </Button>
-          }
-        />
+        <EmptyState icon={DoorOpenIcon} title={t('challenges.noRoom')} description={t('challenges.noRoomText')} />
       ) : (
         <View style={{ gap: tokens.space[6] }}>
           {(
@@ -403,6 +406,17 @@ export function ChallengesScreen() {
         tabsRef={tabsRef}
         initialValue={initialTab}
         onRefresh={reload}
+        floating={(tab) =>
+          tab === 'sent' ? (
+            <FloatingButton icon={SwordIcon} onPress={() => setContactsOpen(true)}>
+              {t('challenges.challengeFollowed')}
+            </FloatingButton>
+          ) : tab === 'rooms' ? (
+            <FloatingButton icon={PlusIcon} loading={createRoom.isPending} onPress={() => setPickerOpen(true)}>
+              {t('challenges.createRoom')}
+            </FloatingButton>
+          ) : null
+        }
         // Le nombre suit le libellé (« Reçus · 5 ») ; sans élément, le libellé seul.
         pages={TABS().map((item) => ({
           value: item.value,

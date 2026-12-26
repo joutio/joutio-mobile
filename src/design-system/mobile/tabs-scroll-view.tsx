@@ -194,7 +194,7 @@ export function TabsScrollView<T extends string>({
                     onLayout={(event) => setTabBarHeight(event.nativeEvent.layout.height)}
                   >
                     <Segmented tabs label={label} options={pages} value={value} position={position} scrollable={scrollableTabs} onChange={select} />
-                    <HeaderSeparator progress={bottomSeparator} />
+                    <HeaderSeparator progress={bottomSeparator} overPages />
                   </View>
                 )}
                 // Collés dès que l'en-tête est entièrement replié.

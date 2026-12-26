@@ -87,20 +87,29 @@ function PickerRow({
   )
 }
 
-/**
- * « Qui veux-tu défier ? » : choix de l'adversaire parmi les contacts, puis envoi du défi (aussi utilisé par le
- * matchmaking). Grande feuille paginée au geste (`loadMore`).
- */
-export function PlayerPickerSheet({ open, onClose, topic, onSent }: { open: boolean; onClose: () => void; topic: PlayTopic; onSent: () => void }) {
+/** « Qui veux-tu défier ? » : abonnements et abonnés, grande feuille paginée au geste (`loadMore`). */
+export function ContactPickerSheet({
+  open,
+  onClose,
+  subtitle,
+  sendingTo,
+  onPick,
+}: {
+  open: boolean
+  onClose: () => void
+  subtitle?: string
+  /** Contact dont le défi part : sa ligne charge, les autres sont désactivées. */
+  sendingTo?: string
+  onPick: (player: PlayerRowItem['player']) => void
+}) {
   const t = useT()
   const [contacts, setContacts] = useState<SocialTab>('FOLLOWING')
   const list = useSocialScreen(contacts, { enabled: open })
-  const challenge = useChallengePlayer()
   const players = contentOfPages(list.data?.pages, (page) => page.players)
   const paged = pagedQuery(list)
 
   return (
-    <MobileSheet open={open} onClose={onClose} title={t('play.playerTitle')} subtitle={topic.name} tall loadMore={loadMoreOptions(paged)}>
+    <MobileSheet open={open} onClose={onClose} title={t('play.playerTitle')} subtitle={subtitle} tall loadMore={loadMoreOptions(paged)}>
       <View style={{ gap: tokens.space[4] }}>
         <Segmented label={t('play.contacts')} options={CONTACTS()} value={contacts} onChange={setContacts} />
         {list.isPending ? null : players.length === 0 ? (
@@ -116,10 +125,10 @@ export function PlayerPickerSheet({ open, onClose, topic, onSent }: { open: bool
                 <PickerRow
                   key={row.player.playerId}
                   row={row}
-                  loading={challenge.opponentId === row.player.playerId}
-                  disabled={challenge.isPending}
+                  loading={sendingTo === row.player.playerId}
+                  disabled={sendingTo !== undefined}
                   last={index === players.length - 1}
-                  onPick={() => challenge.mutate({ topic, opponent: row.player }, { onSuccess: onSent })}
+                  onPick={() => onPick(row.player)}
                 />
               ))}
             </ListGroup>
@@ -128,6 +137,22 @@ export function PlayerPickerSheet({ open, onClose, topic, onSent }: { open: bool
         )}
       </View>
     </MobileSheet>
+  )
+}
+
+/** Adversaire d'un duel sur ce sujet, puis envoi du défi (aussi utilisé par le matchmaking). */
+export function PlayerPickerSheet({ open, onClose, topic, onSent }: { open: boolean; onClose: () => void; topic: PlayTopic; onSent: () => void }) {
+  const challenge = useChallengePlayer()
+  return (
+    <ContactPickerSheet
+      open={open}
+      onClose={onClose}
+      subtitle={topic.name}
+      sendingTo={challenge.opponentId}
+      onPick={(opponent) => {
+        if (!challenge.isPending) challenge.mutate({ topic, opponent }, { onSuccess: onSent })
+      }}
+    />
   )
 }
 

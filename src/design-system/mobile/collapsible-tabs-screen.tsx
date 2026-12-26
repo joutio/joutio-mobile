@@ -34,7 +34,7 @@ import { useTransitionDone } from './use-transition-done'
 import { ScrollToTopPill } from './scroll-to-top-pill'
 import { Skeleton } from '../primitives/skeleton'
 import { PullDragContext, TabPageActiveContext, withActivePageScrollsToTop } from './tab-page'
-import { CompactBarRow, compactBarProgress, HERO_HEIGHT, heroImageTransform, heroTitleOpacity, ParallaxProgressProvider } from './parallax-screen'
+import { CompactBarRow, compactBarProgress, HERO_HEIGHT, heroImageTransform, heroTitleOpacity, ParallaxProgressProvider, useTitleHandoff, HeroEyebrow, type TitleHandoff } from './parallax-screen'
 import { heroHold, heroPull } from './hero-transform'
 
 export type { CollapsibleTabsRef }
@@ -132,10 +132,8 @@ interface HeroProps {
   /** Tiré d'Android, qui ne déplace pas le contenu (iOS le rend en défilement négatif). */
   /** Place retenue par le contenu pendant la lecture. */
   hold: SharedValue<number>
-  /** Début et durée du passage du titre sous la barre compacte, mesurés. */
-  titleStart: SharedValue<number>
-  titleLength: SharedValue<number>
-  barHeight: number
+  /** Passage du titre sous la barre compacte, mesuré. */
+  handoff: TitleHandoff
 }
 
 /**
@@ -153,10 +151,9 @@ const Hero = memo(function Hero({
   intro,
   scroll,
   hold,
-  titleStart,
-  titleLength,
-  barHeight,
+  handoff,
 }: HeroProps) {
+  const { start: titleStart, length: titleLength, onBlockLayout, onTitleLayout } = handoff
   const { colors } = useTheme()
   const reduced = useReducedMotion()
   const imageStyle = useAnimatedStyle(() => ({ transform: heroImageTransform(scroll.value - hold.value, reduced, heroHeight) }))
@@ -179,11 +176,7 @@ const Hero = memo(function Hero({
           )}
           <View style={[StyleSheet.absoluteFill, { experimental_backgroundImage: fadeOf(colors.bg) }]} />
           <Animated.View
-            onLayout={(event) => {
-              const { y, height } = event.nativeEvent.layout
-              titleStart.value = y - barHeight
-              titleLength.value = height
-            }}
+            onLayout={onBlockLayout}
             style={[
               {
                 position: 'absolute',
@@ -198,17 +191,23 @@ const Hero = memo(function Hero({
               titleStyle,
             ]}
           >
-            {eyebrow}
-            {premium ? (
-              <PlayerName name={title} premium badgeSize={22} variant="title1" justify={centered ? 'center' : 'flex-start'} />
-            ) : (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.space[2] }}>
-                <Text variant="title1" align={centered ? 'center' : 'left'} style={{ flexShrink: 1 }}>
-                  {title}
-                </Text>
-                {official && <OfficialBadge size={22} />}
-              </View>
+            {eyebrow && (
+              <HeroEyebrow scroll={scroll} handoff={handoff}>
+                {eyebrow}
+              </HeroEyebrow>
             )}
+            <View onLayout={onTitleLayout} style={{ alignSelf: 'stretch', alignItems: centered ? 'center' : 'flex-start' }}>
+              {premium ? (
+                <PlayerName name={title} premium badgeSize={22} variant="title1" justify={centered ? 'center' : 'flex-start'} />
+              ) : (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.space[2] }}>
+                  <Text variant="title1" align={centered ? 'center' : 'left'} style={{ flexShrink: 1 }}>
+                    {title}
+                  </Text>
+                  {official && <OfficialBadge size={22} />}
+                </View>
+              )}
+            </View>
           </Animated.View>
         </View>
       </View>
@@ -317,8 +316,8 @@ export function CollapsibleTabsScreen<T extends string>({
 
   // Courbes partagées avec ParallaxScreen (Parallax Header de Reacticx). Position du titre dans l'image, mesurée :
   // la barre prend le relais au moment exact où il passe dessous.
-  const titleStart = useSharedValue(heroHeight - barHeight)
-  const titleLength = useSharedValue(56)
+  const handoff = useTitleHandoff(heroHeight, barHeight)
+  const { start: titleStart, length: titleLength } = handoff
   const progress = useDerivedValue(() => compactBarProgress(scroll.value, titleStart.value, titleLength.value))
   const separators = useDerivedValue(() => headerSeparators(headerGeometry.value, scroll.value))
   const topSeparator = useDerivedValue(() => compactHeaderEdge(progress.value) * separators.value.top)
@@ -374,7 +373,7 @@ export function CollapsibleTabsScreen<T extends string>({
           else changeIndex(next)
         }}
       />
-      <HeaderSeparator progress={bottomSeparator} />
+      <HeaderSeparator progress={bottomSeparator} overPages />
     </View>
   )
 
@@ -396,9 +395,7 @@ export function CollapsibleTabsScreen<T extends string>({
                 title={title}
                 scroll={scroll}
                 hold={hold}
-                titleStart={titleStart}
-                titleLength={titleLength}
-                barHeight={barHeight}
+                handoff={handoff}
               />
             )}
             renderTabBar={renderTabBar}

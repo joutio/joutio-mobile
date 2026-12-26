@@ -1,5 +1,5 @@
 import { TrueSheet, type SheetDetent } from '@lodev09/react-native-true-sheet'
-import { useEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Dimensions, Platform, useWindowDimensions, View, type ScrollViewInstance } from 'react-native'
 import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -108,6 +108,8 @@ export function MobileSheet({
     offset.value = event.contentOffset.y
   })
   const titleRef = useRef<ViewRef>(null)
+  /** Hauteur de la zone collée : « Haut de page » se place dessous, pas sur la recherche. */
+  const [stickyHeight, setStickyHeight] = useState(0)
   const presented = useRef(false)
   const scrim = splitScrim(colors.scrim)
 
@@ -140,7 +142,7 @@ export function MobileSheet({
   const content = [
     stickyHeader ? (
       // `sticky top-0 bg-jo-surface pb-1` du lab ; l'espace sous la zone reprend le `gap-3` du contenu.
-      <View key="sticky" style={{ backgroundColor: colors.surface, paddingBottom: tokens.space[4] }}>
+      <View key="sticky" onLayout={(event) => setStickyHeight(event.nativeEvent.layout.height)} style={{ backgroundColor: colors.surface, paddingBottom: tokens.space[4] }}>
         <KeptWhileClosed open={open}>{stickyHeader}</KeptWhileClosed>
       </View>
     ) : null,
@@ -267,7 +269,7 @@ export function MobileSheet({
         </Animated.ScrollView>
       )}
       {/* Grande feuille = liste paginée (joueurs, commentaires) : « Haut de page » comme dans les écrans. */}
-      {tall && <ScrollToTopPill scroll={offset} top={tokens.space[3]} onPress={() => scroller.current?.scrollTo({ y: 0, animated: true })} />}
+      {tall && <ScrollToTopPill scroll={offset} top={stickyHeader ? stickyHeight : tokens.space[3]} onPress={() => scroller.current?.scrollTo({ y: 0, animated: true })} />}
     </TrueSheet>
   )
 }

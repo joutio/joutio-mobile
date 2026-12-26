@@ -36,9 +36,15 @@ export function usePullRefresh(onRefresh?: () => Promise<unknown> | void) {
   const offset = useSharedValue(0)
   const scrolling = useSharedValue(false)
   const release = (distance: number) => {
-    if (distance >= PULL_THRESHOLD) refresh()
+    if (distance < PULL_THRESHOLD) return
+    // Lecture déjà en cours : rien ne viendra relâcher la traction retenue.
+    if (refreshing) stretch.settle()
+    else refresh()
   }
   const stretch = useOverscrollStretch(offset, release)
+  // La lecture est partie (ou finie) : la retenue de `useRefreshHold` prend le relais de la traction.
+  const { settle } = stretch
+  useEffect(settle, [refreshing, settle])
   // Les valeurs seules : capturer `stretch` entraînerait son geste dans le worklet, qui ne se copie pas.
   const { pull: stretched, dragging: touching } = stretch
   const pull = useDerivedValue(() => Math.max(stretched.value, -offset.value, 0))
@@ -86,6 +92,8 @@ export function PullIndicator({ pull, refreshing, top = 0, bottom, threshold = P
   const loading = useSharedValue(0)
   const turn = useSharedValue(0)
   const pop = useSharedValue(1)
+  // Taille atteinte quand la lecture part : la pastille la garde pendant que la traction retenue se relâche.
+  const kept = useSharedValue(0)
   // Place occupée par le contenu à la fin de la lecture (-1 sinon) : la pastille sort au rythme où il la quitte.
   const leftHold = useSharedValue(-1)
 
@@ -93,6 +101,10 @@ export function PullIndicator({ pull, refreshing, top = 0, bottom, threshold = P
     // Sous mouvement réduit, la boucle reste lente et ne fait que varier l'opacité du point.
     if (refreshing) {
       leftHold.value = -1
+      scheduleOnUI(() => {
+        'worklet'
+        kept.value = Math.min(1, pull.value / threshold)
+      })
       animateTo(loading, 1, 'base', reduced)
       turn.value = 0
       loop(turn, 1, reduced ? 1200 : 900, false, reduced)
@@ -100,6 +112,7 @@ export function PullIndicator({ pull, refreshing, top = 0, bottom, threshold = P
     }
     // Fin de lecture : le point achève son tour et la pastille s'efface telle quelle, sans rien rembobiner.
     cancelAnimation(turn)
+    kept.value = 0
     if (turn.value > 0) turn.value = withTiming(1, { duration: tokens.motion.exit.duration })
     // Lue sur le thread d'affichage : côté JS, la position du défilement serait en retard.
     scheduleOnUI(() => {
@@ -107,7 +120,7 @@ export function PullIndicator({ pull, refreshing, top = 0, bottom, threshold = P
       leftHold.value = scroll ? Math.max(0, -scroll.value) : -1
     })
     animateTo(loading, 0, 'exit', reduced)
-  }, [refreshing, reduced, loading, turn, scroll, leftHold])
+  }, [refreshing, reduced, loading, turn, scroll, leftHold, kept, pull, threshold])
 
   useAnimatedReaction(
     () => pull.value >= threshold,
@@ -119,7 +132,7 @@ export function PullIndicator({ pull, refreshing, top = 0, bottom, threshold = P
 
   // Une valeur dérivée, pas une fonction : une animation ne suit pas les valeurs lues à travers une fonction capturée,
   // la pastille restait alors affichée après la lecture.
-  const amount = useDerivedValue(() => Math.max(loading.value, Math.min(1, pull.value / threshold)))
+  const amount = useDerivedValue(() => Math.max(loading.value, kept.value, Math.min(1, pull.value / threshold)))
   // Inclinaison de la marque : elle se redresse avec la traction, puis reste droite pendant et après la lecture (la
   // sortie ne rembobine rien). Un quart de tour au plus : au-delà, le « j » ne se lit plus.
   const tilt = useDerivedValue(() => (reduced || loading.value > 0 ? 0 : (Math.min(1, pull.value / threshold) - 1) * TILT))
@@ -140,7 +153,8 @@ export function PullIndicator({ pull, refreshing, top = 0, bottom, threshold = P
     transform: reduced ? [] : [{ rotate: `${tilt.value}deg` }, { scale: 1 - 0.12 * loading.value }],
   }))
   const dot = useAnimatedStyle(() => {
-    const lit = loading.value > 0 || pull.value >= threshold
+    // `refreshing` arrive avec le rendu, avant que `loading` ne parte : le point ne s'éteint pas entre-temps.
+    const lit = refreshing || loading.value > 0 || pull.value >= threshold
     const radiusNow = reduced ? HOME_RADIUS : HOME_RADIUS + (ORBIT_RADIUS - HOME_RADIUS) * loading.value
     // Avant l'orbite, le point suit la rotation de la marque.
     const angle = HOME_ANGLE + (reduced ? 0 : (tilt.value * Math.PI) / 180 + turn.value * 2 * Math.PI)
@@ -189,8 +203,10 @@ export function useRefreshHold(refreshing: boolean, scroll: SharedValue<number>,
   const held = useSharedValue(0)
 
   useEffect(() => {
+    // La retenue part de là où le doigt a laissé la page (Android) : partie de 0, elle remonterait puis redescendrait.
+    if (refreshing && pull && size > 0) held.value = Math.min(1, pull.value / size)
     animateTo(held, refreshing ? 1 : 0, refreshing ? 'base' : 'exit', reduced)
-  }, [refreshing, reduced, held])
+  }, [refreshing, reduced, held, pull, size])
 
   // Android n'a pas de rebond : la traction (`pull`, 0 sur iOS) descend le contenu ici.
   const hold = useDerivedValue(() => Math.max(holdLift(held.value, scroll.value, size), pull?.value ?? 0))

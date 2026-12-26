@@ -6,8 +6,8 @@ import { HeaderSeparator } from './header-separator'
 import { PullIndicator, usePullRefresh, useRefreshHold } from './pull-to-refresh'
 import { useBottomInset } from './tab-bar-inset'
 import { Image } from 'expo-image'
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
+import { StyleSheet, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native'
 import { GestureDetector } from 'react-native-gesture-handler'
 import Animated, {
   interpolate,
@@ -48,11 +48,37 @@ export { heroImageTransform }
 
 /**
  * Passage du titre sous la barre compacte : il commence quand le haut du titre atteint le bas de la barre
- * (`start` = haut du titre − hauteur de la barre) et dure la hauteur du titre (`length`). Mesuré, jamais supposé.
+ * (`start` = haut du titre − hauteur de la barre) et dure les 60 % de la hauteur du titre (`length`). Mesuré sur le titre
+ * seul, sans le sur-titre ni l'avatar posés au-dessus dans le même bloc : `onBlockLayout` sur le bloc, `onTitleLayout`
+ * sur le titre.
  */
-export interface TitleHandoff {
-  start: number
-  length: number
+export function useTitleHandoff(heroHeight: number, barHeight: number) {
+  const blockTop = useSharedValue(heroHeight)
+  const offset = useSharedValue(0)
+  const length = useSharedValue(34)
+  const start = useDerivedValue(() => blockTop.value + offset.value - barHeight)
+  const onBlockLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      blockTop.value = event.nativeEvent.layout.y
+    },
+    [blockTop],
+  )
+  const onTitleLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      offset.value = event.nativeEvent.layout.y
+      length.value = event.nativeEvent.layout.height
+    },
+    [offset, length],
+  )
+  return useMemo(() => ({ start, length, offset, onBlockLayout, onTitleLayout }), [start, length, offset, onBlockLayout, onTitleLayout])
+}
+
+export type TitleHandoff = ReturnType<typeof useTitleHandoff>
+
+/** Sur-titre ou avatar posé au-dessus du titre : il passe sous la barre avant lui et s'efface à ce passage. */
+export function HeroEyebrow({ scroll, handoff: { start, offset }, children }: { scroll: SharedValue<number>; handoff: TitleHandoff; children: ReactNode }) {
+  const style = useAnimatedStyle(() => ({ opacity: heroTitleOpacity(scroll.value, start.value - offset.value, Math.max(1, offset.value)) }))
+  return <Animated.View style={style}>{children}</Animated.View>
 }
 
 /** Titre sur l'image : s'efface **uniquement** en passant sous la barre ; il reste visible au tiré et au rechargement. */
@@ -61,10 +87,10 @@ export function heroTitleOpacity(y: number, start: number, length: number) {
   return interpolate(y, [start, start + length * 0.6], [1, 0], 'clamp')
 }
 
-/** Barre compacte (fond, titre, boutons) : apparaît pendant ce même passage, en fondu enchaîné avec le titre. */
+/** Barre compacte (fond, titre, boutons) : apparaît sur les mêmes bornes, en fondu enchaîné avec le grand titre. */
 export function compactBarProgress(y: number, start: number, length: number) {
   'worklet'
-  return interpolate(y, [start + length * 0.2, start + length], [0, 1], 'clamp')
+  return interpolate(y, [start, start + length * 0.6], [0, 1], 'clamp')
 }
 
 interface ParallaxContextValue {
@@ -132,6 +158,9 @@ export function ParallaxIconButton({ icon: IconComponent, label, onPress, filled
   )
 }
 
+/** Course du titre qui monte dans la barre compacte. */
+const TITLE_RISE = 12
+
 export interface CompactBarRowProps {
   title: string
   /** Joueur Premium (Profil, Fiche joueur) : `PremiumBadge` après le titre. */
@@ -151,6 +180,10 @@ export interface CompactBarRowProps {
  */
 export function CompactBarRow({ title, premium = false, back = true, onBack, right, titleStart = false, titleStyle }: CompactBarRowProps) {
   const t = useT()
+  const progress = useContext(ParallaxContext)?.progress
+  const reduced = useReducedMotion()
+  // Le titre monte dans la barre pendant son fondu, au rythme du défilement.
+  const rise = useAnimatedStyle(() => ({ transform: [{ translateY: reduced ? 0 : (1 - (progress?.value ?? 1)) * TITLE_RISE }] }))
   const [sides, setSides] = useState({ left: 44, right: 0 })
   const inset = Math.max(sides.left, sides.right) + tokens.space[4] + tokens.space[3]
   const label = premium ? (
@@ -179,7 +212,7 @@ export function CompactBarRow({ title, premium = false, back = true, onBack, rig
         {back && <ParallaxIconButton icon={CaretLeftIcon} label={t('topic.back')} onPress={onBack} />}
       </View>
       {titleStart ? (
-        <Animated.View style={[{ flex: 1, minWidth: 0 }, titleStyle]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+        <Animated.View style={[{ flex: 1, minWidth: 0 }, titleStyle, rise]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
           {label}
         </Animated.View>
       ) : (
@@ -196,7 +229,7 @@ export function CompactBarRow({ title, premium = false, back = true, onBack, rig
           pointerEvents="none"
           importantForAccessibility="no-hide-descendants"
           accessibilityElementsHidden
-          style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', paddingHorizontal: inset }, titleStyle]}
+          style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', paddingHorizontal: inset }, titleStyle, rise]}
         >
           {label}
         </Animated.View>
@@ -280,8 +313,8 @@ export function ParallaxScreen({
   // Sous la bande du haut, la barre compacte n'a plus de safe area à couvrir.
   const barHeight = useScreenTopInset() + TOP_BAR_HEIGHT
   // Position du titre dans l'image, mesurée : la barre prend le relais au moment exact où il passe dessous.
-  const titleStart = useSharedValue(heroHeight - barHeight)
-  const titleLength = useSharedValue(56)
+  const handoff = useTitleHandoff(heroHeight, barHeight)
+  const { start: titleStart, length: titleLength, onBlockLayout, onTitleLayout } = handoff
 
   const refresh = usePullRefresh(onRefresh)
   // Les worklets ne capturent que ces valeurs : `refresh` entier porte un geste, qui ne se copie pas.
@@ -352,11 +385,7 @@ export function ParallaxScreen({
                       ]}
                     />
                     <Animated.View
-                      onLayout={(event) => {
-                        const { y, height } = event.nativeEvent.layout
-                        titleStart.value = y - barHeight
-                        titleLength.value = height
-                      }}
+                      onLayout={onBlockLayout}
                       style={[
                         {
                           position: 'absolute',
@@ -369,14 +398,20 @@ export function ParallaxScreen({
                         titleStyle,
                       ]}
                     >
-                      {eyebrow}
-                      {premium ? (
-                        <PlayerName name={title} premium badgeSize={22} variant="title1" justify={centered ? 'center' : 'flex-start'} />
-                      ) : (
-                        <Text variant="title1" align={centered ? 'center' : 'left'}>
-                          {title}
-                        </Text>
+                      {eyebrow && (
+                        <HeroEyebrow scroll={scroll} handoff={handoff}>
+                          {eyebrow}
+                        </HeroEyebrow>
                       )}
+                      <View onLayout={onTitleLayout} style={{ alignSelf: 'stretch', alignItems: centered ? 'center' : 'flex-start' }}>
+                        {premium ? (
+                          <PlayerName name={title} premium badgeSize={22} variant="title1" justify={centered ? 'center' : 'flex-start'} />
+                        ) : (
+                          <Text variant="title1" align={centered ? 'center' : 'left'}>
+                            {title}
+                          </Text>
+                        )}
+                      </View>
                     </Animated.View>
                   </View>
                 </View>
