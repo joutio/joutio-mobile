@@ -30,7 +30,7 @@ import { PlayerName } from '../primitives/player-name'
 import { alpha } from '../theme/color'
 import { useTheme } from '../theme/theme-provider'
 import { tokens } from '../tokens.generated'
-import { MORPHING_BAR_HEIGHT } from './morphing-header'
+import { TOP_BAR_HEIGHT } from './top-bar'
 import { OfficialBadge } from '../brand/premium-badge'
 import { HAIRLINE } from '../theme/hairline'
 import { Skeleton } from '../primitives/skeleton'
@@ -191,7 +191,7 @@ export function CompactBarRow({ back = true, onBack, right, onRightWidth }: Comp
         left: 0,
         right: 0,
         bottom: 0,
-        height: MORPHING_BAR_HEIGHT,
+        height: TOP_BAR_HEIGHT,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
@@ -287,7 +287,7 @@ export function MorphingHeroTitle({
   const motion = useAnimatedStyle(() => {
     const y = scroll.value
     // Défilement auquel le milieu du titre atteint le milieu de la barre.
-    const end = blockTop.value + offset.value + length.value / 2 - screenTop - MORPHING_BAR_HEIGHT / 2
+    const end = blockTop.value + offset.value + length.value / 2 - screenTop - TOP_BAR_HEIGHT / 2
     const p = interpolate(y, [end - HERO_MORPH_RANGE, end], [0, 1], 'clamp')
     let scale = p > 0 ? 1 - p * (1 - HERO_TITLE_SCALE) : interpolate(y, [-100, 0], [reduced ? 1 : 1.08, 1], 'clamp')
     const x = (1 - (1 - p) * (1 - p)) * (collapsedX - left.value)
@@ -382,7 +382,7 @@ export function ParallaxScreen({
   const [rightWidth, setRightWidth] = useState(0)
 
   // Sous la bande du haut, la barre compacte n'a plus de safe area à couvrir.
-  const barHeight = useScreenTopInset() + MORPHING_BAR_HEIGHT
+  const barHeight = useScreenTopInset() + TOP_BAR_HEIGHT
   // Position du titre dans l'image, mesurée : la barre prend le relais au moment exact où il passe dessous.
   const handoff = useTitleHandoff(heroHeight, barHeight)
   const { start: titleStart, length: titleLength, onBlockLayout } = handoff

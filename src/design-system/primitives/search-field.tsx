@@ -1,6 +1,6 @@
 import { useRef, useState, type RefObject } from 'react'
-import { TextInput, type TextInputInstance, type StyleProp, type ViewStyle } from 'react-native'
-import Animated, { Easing, FadeInRight, FadeOutRight, LinearTransition } from 'react-native-reanimated'
+import { TextInput, View, type TextInputInstance, type StyleProp, type ViewStyle } from 'react-native'
+import Animated, { Easing, FadeInRight, FadeOutRight } from 'react-native-reanimated'
 import { useReducedMotion } from '../motion'
 import { MagnifyingGlassIcon, XCircleIcon } from '../icons'
 import { useTheme } from '../theme/theme-provider'
@@ -30,16 +30,16 @@ export interface SearchFieldProps {
   style?: StyleProp<ViewStyle>
 }
 
-/** Comme la barre de recherche iOS : le champ se rétracte pendant qu'« Annuler » glisse depuis la droite. */
-const DURATION = tokens.motion.base.duration
+/** « Annuler » prend la place libérée : il entre quand elle est vide, et la rend avant qu'on la reprenne. */
+const HALF = tokens.motion.base.duration / 2
 const EASING = Easing.bezier(...tokens.motion.base.easing.points)
-const RESIZE = LinearTransition.duration(DURATION).easing(EASING)
-const CANCEL_IN = FadeInRight.duration(DURATION).easing(EASING)
-const CANCEL_OUT = FadeOutRight.duration(DURATION).easing(EASING)
+const CANCEL_IN = FadeInRight.delay(HALF).duration(HALF).easing(EASING)
+const CANCEL_OUT = FadeOutRight.duration(HALF).easing(EASING)
 
 /**
  * Recherche en pilule, 44 pt. Dans un écran, collée sous la barre de titre (`StickyBar`). « Annuler » apparaît et
- * disparaît en glissant, le champ suit en douceur ; rien ne bouge sous mouvement réduit (réglage système).
+ * disparaît en glissant ; le champ prend sa largeur d'un coup, sans animation de mise en page ; rien ne bouge sous
+ * mouvement réduit (réglage système).
  */
 export function SearchField({
   value,
@@ -65,12 +65,8 @@ export function SearchField({
   const engaged = active || focused || value !== ''
 
   return (
-    <Animated.View
-      layout={reduced ? undefined : RESIZE}
-      style={[{ alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: tokens.space[3] }, style]}
-    >
-      <Animated.View
-        layout={reduced ? undefined : RESIZE}
+    <View style={[{ alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: tokens.space[3] }, style]}>
+      <View
         style={{
           flex: 1,
           minWidth: 0,
@@ -123,12 +119,14 @@ export function SearchField({
             <XCircleIcon size={18} weight="fill" color={colors.muted} />
           </PressableScale>
         )}
-      </Animated.View>
+      </View>
       {onCancel && (cancelVisible ?? engaged) && (
         <Animated.View entering={reduced ? undefined : CANCEL_IN} exiting={reduced ? undefined : CANCEL_OUT} style={{ alignSelf: 'center' }}>
           <Button
             variant="plain"
             size="S"
+            // Sans marge propre : « Annuler » s'aligne sur la marge de l'écran et laisse sa largeur au champ.
+            style={{ paddingHorizontal: 0 }}
             onPress={() => {
               input.current?.blur()
               onCancel()
@@ -138,6 +136,6 @@ export function SearchField({
           </Button>
         </Animated.View>
       )}
-    </Animated.View>
+    </View>
   )
 }

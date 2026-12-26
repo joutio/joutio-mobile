@@ -1,7 +1,7 @@
 import { useLayoutEffect, useState } from 'react'
 import { useAnimatedReaction, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated'
 import { animateTo, useReducedMotion } from '../motion'
-import { MORPHING_BAR_HEIGHT } from './morphing-header'
+import { TOP_BAR_HEIGHT } from './top-bar'
 
 /**
  * Prise de focus d'un champ de recherche sous un grand titre (`UISearchController`) : barre, champ et contenu montent
@@ -10,7 +10,7 @@ import { MORPHING_BAR_HEIGHT } from './morphing-header'
  */
 export function useSearchLift(active: boolean, scrollY: SharedValue<number>, titleHeight: number) {
   const reduced = useReducedMotion()
-  const full = MORPHING_BAR_HEIGHT + titleHeight
+  const full = TOP_BAR_HEIGHT + titleHeight
   const progress = useSharedValue(active ? 1 : 0)
   /** Montée du contenu : celle de la barre au moment du focus. */
   const shift = useSharedValue(0)

@@ -10,11 +10,10 @@ import { tokens } from '../tokens.generated'
 import { HeaderSeparator } from './header-separator'
 import { compactHeaderEdge } from './header-geometry'
 import { StickyHeaderContext } from './sticky-header'
+import { TOP_BAR_HEIGHT } from './top-bar'
 import { useScreenTopInset } from './top-banner'
 import { useT } from '@/lib/i18n'
 
-/** Barre fixe d'un écran à grand titre (`navigation.md` § MorphingHeader). */
-export const MORPHING_BAR_HEIGHT = 44
 /** Grand titre 34 Bold, réduit de moitié dans la barre : 17. */
 const TITLE_SIZE = 34
 const TITLE_LINE = 41
@@ -154,10 +153,10 @@ export function MorphingHeader({
   const subtitleLine = hasSubtitle ? SUBTITLE_LINE * fontScale : 0
   const padding = (height - titleLine - subtitleLine) / 2
   const collapsedBlock = titleLine * COLLAPSED_SCALE + subtitleLine * SUBTITLE_SCALE
-  const collapsedTop = (MORPHING_BAR_HEIGHT - collapsedBlock) / 2
-  const titleRise = MORPHING_BAR_HEIGHT + padding + titleLine / 2 - (collapsedTop + (titleLine * COLLAPSED_SCALE) / 2)
+  const collapsedTop = (TOP_BAR_HEIGHT - collapsedBlock) / 2
+  const titleRise = TOP_BAR_HEIGHT + padding + titleLine / 2 - (collapsedTop + (titleLine * COLLAPSED_SCALE) / 2)
   const subtitleRise =
-    MORPHING_BAR_HEIGHT + padding + titleLine + subtitleLine / 2 - (collapsedTop + titleLine * COLLAPSED_SCALE + (subtitleLine * SUBTITLE_SCALE) / 2)
+    TOP_BAR_HEIGHT + padding + titleLine + subtitleLine / 2 - (collapsedTop + titleLine * COLLAPSED_SCALE + (subtitleLine * SUBTITLE_SCALE) / 2)
 
   const titleStyle = useAnimatedStyle(() => {
     const y = scrollY.value
@@ -197,7 +196,7 @@ export function MorphingHeader({
 
   return (
     <View style={{ paddingTop: top, backgroundColor: colors.bg, zIndex: 1 }} onLayout={(event) => setBarWidth(event.nativeEvent.layout.width)}>
-      <View style={{ height: MORPHING_BAR_HEIGHT, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+      <View style={{ height: TOP_BAR_HEIGHT, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <View onLayout={(event) => setLeftWidth(event.nativeEvent.layout.width)} style={{ flexDirection: 'row', alignItems: 'center', gap: GAP, marginLeft: LEFT_EDGE }}>
           {leading}
         </View>
@@ -211,7 +210,7 @@ export function MorphingHeader({
         </View>
       </View>
       {separator && <HeaderSeparator progress={edge} />}
-      <View pointerEvents="none" style={{ position: 'absolute', top: top + MORPHING_BAR_HEIGHT, left: GUTTER, right: 0, height, paddingTop: padding, alignItems: 'flex-start' }}>
+      <View pointerEvents="none" style={{ position: 'absolute', top: top + TOP_BAR_HEIGHT, left: GUTTER, right: 0, height, paddingTop: padding, alignItems: 'flex-start' }}>
         <Animated.View
           onLayout={onTitleLayout}
           style={[{ maxWidth, height: titleLine, flexDirection: 'row', alignItems: 'center', gap: GAP, transformOrigin: 'left center' }, titleStyle]}

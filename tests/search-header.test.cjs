@@ -53,6 +53,9 @@ function harness(os = 'ios') {
   }
   const jsx = (type, props) => ({ type, props })
   const transition = {
+    delay() {
+      return this
+    },
     duration() {
       return this
     },
@@ -95,11 +98,9 @@ function harness(os = 'ios') {
       __esModule: true,
       default: { View: 'View' },
       Easing: { bezier() {} },
-      LinearTransition: transition,
-      FadeInDown: transition,
-      FadeOutUp: transition,
       FadeInRight: transition,
       FadeOutRight: transition,
+      LayoutAnimationConfig: 'LayoutAnimationConfig',
     },
     '../icons': {},
     '../motion': { useReducedMotion: () => false },

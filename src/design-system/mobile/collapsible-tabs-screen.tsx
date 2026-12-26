@@ -19,7 +19,7 @@ import { alpha } from '../theme/color'
 import { HAIRLINE } from '../theme/hairline'
 import { useTheme } from '../theme/theme-provider'
 import { tokens } from '../tokens.generated'
-import { MORPHING_BAR_HEIGHT } from './morphing-header'
+import { TOP_BAR_HEIGHT } from './top-bar'
 import { compactHeaderEdge, headerSeparators } from './header-geometry'
 import { HeaderSeparator } from './header-separator'
 import { usePageRefresh } from './page-refresh'
@@ -243,7 +243,7 @@ export function CollapsibleTabsScreen<T extends string>({
   // Dans un onglet, la barre d'onglets porte déjà la zone sûre du bas.
   const bottomInset = useBottomInset()
   // Sous la bande du haut, la barre compacte n'a plus de safe area à couvrir.
-  const barHeight = useScreenTopInset() + MORPHING_BAR_HEIGHT
+  const barHeight = useScreenTopInset() + TOP_BAR_HEIGHT
   const [rightWidth, setRightWidth] = useState(0)
   const refresh = usePageRefresh(onRefresh)
   const headerGeometry = refresh.header

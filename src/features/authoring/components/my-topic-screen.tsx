@@ -186,10 +186,14 @@ export function MyTopicScreen() {
             {data?.role && data.role !== 'CREATOR' && <Pill tone="neutral">{data.role === 'ADMIN' ? t('workshop.roleAdmin') : t('workshop.roleWriter')}</Pill>}
           </View>
         }
-        // Zone d'actions du sujet, selon le rôle : publier ou supprimer le brouillon, repasser le publié en brouillon.
+        // Zone d'actions du sujet, selon le rôle : publier ou supprimer le brouillon, repasser le publié en brouillon,
+        // quitter le sujet (rédacteur).
         // Chaque action qui retire ou supprime passe par une confirmation.
         bottomBar={
-          !manager ? undefined : draft ? (
+          // Un rédacteur n'a qu'une action sur le sujet : le quitter.
+          writer && can('LEAVE') ? (
+            <LeaveTopicButton topicId={topicId} name={name} />
+          ) : !manager ? undefined : draft ? (
             <View style={{ gap: tokens.space[1] }}>
               {/* Tant qu'il manque quelque chose, ce qui manque remplace un bouton Publier inactif. */}
               {ready ? (
@@ -365,7 +369,7 @@ export function MyTopicScreen() {
           </View>
           {writer && data.ownQuestions && <OwnQuestions topicId={topicId} name={name} own={data.ownQuestions} />}
           {writer && <WriterTeam members={data.members} />}
-          {can('LEAVE') && <LeaveTopicButton topicId={topicId} name={name} />}
+          {!writer && can('LEAVE') && <LeaveTopicButton topicId={topicId} name={name} />}
         </View>
       </ParallaxScreen>
 

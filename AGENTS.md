@@ -95,7 +95,7 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
     (`FloatingSlot`). Une page d'onglets réserve sa place par `useFloatingClearance()`.
   - Toujours `router` de `@/shared/navigation/router`, jamais d'`expo-router` : il ignore un
     double appui vers la même destination en moins de 700 ms.
-- **Grand titre** (tout écran titré) : `Screen` `largeTitle` (`MorphingHeader`, barre de 44, titre replié à gauche) ;
+- **Grand titre** (tout écran titré) : `Screen` `largeTitle` (`MorphingHeader`, barre `size.topBar`, titre replié à gauche) ;
   pas d'autre barre de titre. Recherche sous
   le titre : `largeTitle.accessory` et `searching`, la barre, le champ et le contenu montent d'un bloc (`useSearchLift`,
   deux `transform`). `TabsScrollView` et `LoadMoreScrollView` s'y branchent seuls ; une liste

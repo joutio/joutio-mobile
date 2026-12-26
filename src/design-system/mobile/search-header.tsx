@@ -1,7 +1,7 @@
 import { useFocusEffect } from 'expo-router'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { BackHandler, Keyboard, Platform, View, type TextInputInstance } from 'react-native'
-import Animated, { Easing, FadeInRight, FadeOutRight } from 'react-native-reanimated'
+import Animated, { Easing, FadeInRight, FadeOutRight, LayoutAnimationConfig } from 'react-native-reanimated'
 import { SlidersHorizontalIcon } from '../icons'
 import { useReducedMotion } from '../motion'
 import { IconButton } from '../primitives/icon-button'
@@ -20,9 +20,11 @@ export interface SearchHeaderProps {
   filterDot?: boolean
 }
 
+/** Le filtre sort avant qu'« Annuler » entre, et revient après sa sortie : jamais les deux à la fois. */
+const HALF = tokens.motion.base.duration / 2
 const EASING = Easing.bezier(...tokens.motion.base.easing.points)
-const FILTER_IN = FadeInRight.duration(tokens.motion.base.duration).easing(EASING)
-const FILTER_OUT = FadeOutRight.duration(tokens.motion.base.duration).easing(EASING)
+const FILTER_IN = FadeInRight.delay(HALF).duration(HALF).easing(EASING)
+const FILTER_OUT = FadeOutRight.duration(HALF).easing(EASING)
 
 /** Joutio controls throughout: one input, Cancel in place of the filter. */
 export function SearchHeader({
@@ -106,8 +108,9 @@ export function SearchHeader({
     }
   }, [cancel, end])
 
+  // Le filtre n'attend pas son tour à l'ouverture de l'écran.
   return (
-    <View>
+    <LayoutAnimationConfig skipEntering>
       {searchVisible && (
         <View
           style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.space[3], paddingHorizontal: tokens.space[5], paddingVertical: tokens.space[3] }}
@@ -139,6 +142,6 @@ export function SearchHeader({
           )}
         </View>
       )}
-    </View>
+    </LayoutAnimationConfig>
   )
 }
