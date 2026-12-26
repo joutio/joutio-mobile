@@ -1,3 +1,9 @@
+## [0.16.3](https://github.com/joutio/joutio-mobile/compare/v0.16.2...v0.16.3) (2026-12-26)
+
+### Bug Fixes
+
+* stop the Accueil tab freezes, smooth the Android spinner and long titles, keep empty screens still ([97dcdb6](https://github.com/joutio/joutio-mobile/commit/97dcdb6a173a5dda6d916450bb862f7453289ca9))
+
 ## [0.16.2](https://github.com/joutio/joutio-mobile/compare/v0.16.1...v0.16.2) (2026-12-26)
 
 ### Bug Fixes
