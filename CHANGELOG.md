@@ -1,3 +1,9 @@
+## [0.16.1](https://github.com/joutio/joutio-mobile/compare/v0.16.0...v0.16.1) (2026-12-26)
+
+### Bug Fixes
+
+* restore the 64pt top bar, widen the search field and move leaving a topic to the action bar ([ec2ca36](https://github.com/joutio/joutio-mobile/commit/ec2ca36d409f226f5b35b3f9abd8a54e7a9b74f4))
+
 ## [0.16.0](https://github.com/joutio/joutio-mobile/compare/v0.15.0...v0.16.0) (2026-12-26)
 
 ### Features
