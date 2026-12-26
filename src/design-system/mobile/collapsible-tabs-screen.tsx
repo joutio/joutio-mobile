@@ -1,7 +1,7 @@
 import { Image } from 'expo-image'
 import { BottomBarBackground } from './glass'
 import { TopBannerFrame, useScreenTopInset } from './top-banner'
-import { memo, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react'
+import { memo, useState, type ReactNode, type Ref } from 'react'
 import { Platform, SectionList, StyleSheet, View } from 'react-native'
 import {
   CollapsibleTabView,
@@ -11,11 +11,9 @@ import {
   type CollapsibleTabsRef,
   type Route,
 } from 'react-native-collapsible-tabs-native'
-import Animated, { useAnimatedReaction, useAnimatedStyle, useDerivedValue, useEvent, useSharedValue, type SharedValue } from 'react-native-reanimated'
-import { scheduleOnRN } from 'react-native-worklets'
+import Animated, { useAnimatedStyle, useDerivedValue, useSharedValue, type SharedValue } from 'react-native-reanimated'
 import { useReducedMotion } from '../motion'
 import { Segmented } from '../primitives/segmented'
-import { alpha } from '../theme/color'
 import { HAIRLINE } from '../theme/hairline'
 import { useTheme } from '../theme/theme-provider'
 import { tokens } from '../tokens.generated'
@@ -34,15 +32,18 @@ import {
   CompactBarRow,
   compactBarProgress,
   HERO_HEIGHT,
-  heroImageTransform,
+  heroFadeGradient,
+  HeroEyebrow,
   HeroTitlePlaceholder,
   MorphingHeroTitle,
   ParallaxProgressProvider,
+  StatusBarScrim,
+  useDocked,
   useTitleHandoff,
-  HeroEyebrow,
   type TitleHandoff,
 } from './parallax-screen'
-import { heroHold, heroPull } from './hero-transform'
+import { heroHold, heroImageTransform, heroPull } from './hero-transform'
+import { useForwardedTabsRef, usePagerPosition, useScrollOffsetEvent } from './tabs-pager'
 
 export type { CollapsibleTabsRef }
 
@@ -115,9 +116,6 @@ export interface CollapsibleTabsScreenProps<T extends string> {
   onRefresh?: () => Promise<unknown> | void
 }
 
-/** Fondu de l'image vers le fond, en bas de la bannière. */
-const fadeOf = (bg: string) => `linear-gradient(to top, ${bg}, ${alpha(bg, 0.4)}, transparent)`
-
 const INTRO_PADDING_TOP = tokens.space[2]
 /** Bord adouci par iOS sous la place retenue : le haut de l'écran recouvert pendant la lecture couvre les deux. */
 const EDGE_SOFTNESS = 34
@@ -134,7 +132,6 @@ interface HeroProps {
   intro?: ReactNode
   /** Défilement de la liste active (négatif au tiré), lu sur le thread UI. */
   scroll: SharedValue<number>
-  /** Tiré d'Android, qui ne déplace pas le contenu (iOS le rend en défilement négatif). */
   /** Place retenue par le contenu pendant la lecture. */
   hold: SharedValue<number>
   /** Place du titre sur l'image, mesurée. */
@@ -169,19 +166,19 @@ const Hero = memo(function Hero({ heroHeight, image, title, premium = false, off
               <Image source={image} contentFit="cover" style={StyleSheet.absoluteFill} />
             </Animated.View>
           )}
-          <View style={[StyleSheet.absoluteFill, { experimental_backgroundImage: fadeOf(colors.bg) }]} />
+          <View style={[StyleSheet.absoluteFill, { experimental_backgroundImage: heroFadeGradient(colors.bg) }]} />
           <Animated.View
             onLayout={onBlockLayout}
             style={{
-                position: 'absolute',
-                left: tokens.space[5],
-                right: tokens.space[5],
-                bottom: tokens.space[4],
-                // Identité centrée (Profil, Fiche joueur) : l'avatar porte un cadre de rang qui déborde de son cercle ;
-                // l'écart le décolle du pseudonyme (2026-11-12). Sinon, un sur-titre texte reste au plus près.
-                gap: centered ? tokens.space[6] : tokens.space[2],
-                alignItems: centered ? 'center' : 'flex-start',
-              }}
+              position: 'absolute',
+              left: tokens.space[5],
+              right: tokens.space[5],
+              bottom: tokens.space[4],
+              // Identité centrée (Profil, Fiche joueur) : l'avatar porte un cadre de rang qui déborde de son cercle ;
+              // l'écart le décolle du pseudonyme (2026-11-12). Sinon, un sur-titre texte reste au plus près.
+              gap: centered ? tokens.space[6] : tokens.space[2],
+              alignItems: centered ? 'center' : 'flex-start',
+            }}
           >
             {eyebrow && (
               <HeroEyebrow scroll={scroll} handoff={handoff}>
@@ -259,13 +256,7 @@ export function CollapsibleTabsScreen<T extends string>({
     ),
   )
   const routes: Route[] = tabs.map((tab) => ({ key: tab.value, title: tab.label }))
-  const inner = useRef<CollapsibleTabsRef>(null)
-  useImperativeHandle(tabsRef, () => ({
-    scrollToTop: (options) => inner.current?.scrollToTop(options),
-    setIndex: (value, options) => inner.current?.setIndex(value, options),
-    collapse: (options) => inner.current?.collapse(options),
-    expand: (options) => inner.current?.expand(options),
-  }))
+  const inner = useForwardedTabsRef(tabsRef)
 
   // Défilement de la liste active et position du pager, lus depuis le callback natif, sur le thread UI.
   const scroll = useSharedValue(0)
@@ -275,33 +266,20 @@ export function CollapsibleTabsScreen<T extends string>({
   const { pull } = refresh
   // iOS : le natif freine le rebond et retient le contenu (`heroHold`), `scroll` est déjà la position visible. Android :
   // la place s'ouvre ici, sous le doigt puis pendant la lecture.
-  const none = useSharedValue(0)
+  const noHold = useSharedValue(0)
   const pulled = useDerivedValue(() => Math.max(held.hold.value, heroPull(pull.value, heroHeight)))
-  const hold = bounces ? none : pulled
+  const hold = bounces ? noHold : pulled
   const lowered = useAnimatedStyle(() => ({ transform: [{ translateY: hold.value }] }))
   const shown = useDerivedValue(() => scroll.value - hold.value)
   // Le conteneur natif découpe à son bord : la bande qu'il libère en descendant est couverte par la même image, placée
   // et zoomée comme celle de l'en-tête.
   const reduced = useReducedMotion()
-  const heroFade = fadeOf(colors.bg)
+  const heroFade = heroFadeGradient(colors.bg)
   const cover = useAnimatedStyle(() => ({ opacity: hold.value > 0 ? 1 : 0 }))
   const coverOffset = useAnimatedStyle(() => ({ transform: [{ translateY: hold.value - scroll.value }] }))
   const coverImage = useAnimatedStyle(() => ({ transform: heroImageTransform(scroll.value - hold.value, reduced, heroHeight) }))
-  const position = useSharedValue(index)
-  const onScrollOffsetChange = useEvent<{ offset: number }>(
-    (event) => {
-      'worklet'
-      scroll.value = event.offset
-    },
-    ['topScrollOffsetChange', 'onScrollOffsetChange'],
-  )
-  const onPageScroll = useEvent<{ position: number; offset: number }>(
-    (event) => {
-      'worklet'
-      position.value = event.position + event.offset
-    },
-    ['topPageScroll', 'onPageScroll'],
-  )
+  const { position, onPageScroll } = usePagerPosition(index)
+  const onScrollOffsetChange = useScrollOffsetEvent(scroll)
 
   // Courbes partagées avec ParallaxScreen (Parallax Header de Reacticx). Position du titre dans l'image, mesurée :
   // la barre prend le relais au moment exact où il passe dessous.
@@ -314,21 +292,13 @@ export function CollapsibleTabsScreen<T extends string>({
   const opaque = useAnimatedStyle(() => ({ opacity: progress.value }))
 
   // Actions principales passées sous la barre : ses icônes prennent le relais (`right(docked)`).
-  const [docked, setDocked] = useState(false)
   const [bottomBarHeight, setBottomBarHeight] = useState(0)
   const dockLine = dockAt === undefined ? Infinity : heroHeight + INTRO_PADDING_TOP + dockAt - barHeight
-  useAnimatedReaction(
-    () => scroll.value > dockLine,
-    (next, previous) => {
-      if (next !== previous) scheduleOnRN(setDocked, next)
-    },
-    [dockLine],
-  )
+  const docked = useDocked(scroll, dockLine)
   const rightContent = typeof right === 'function' ? right(docked) : right
   const activeTab = (tabs[index]?.value ?? tabs[0]?.value) as T
   const floatingContent = typeof floating === 'function' ? floating(activeTab) : floating
   const bottomBarContent = typeof bottomBar === 'function' ? bottomBar(activeTab) : bottomBar
-  const statusScrim = useAnimatedStyle(() => ({ opacity: 1 - progress.value }))
 
   const changeIndex = (next: number) => {
     setIndex(next)
@@ -353,7 +323,7 @@ export function CollapsibleTabsScreen<T extends string>({
         scrollable
         label={tabsLabel}
         options={tabs}
-        value={(tabs[index]?.value ?? tabs[0]?.value ?? '') as T}
+        value={activeTab}
         position={position}
         onChange={(value) => {
           const next = tabs.findIndex((tab) => tab.value === value)
@@ -419,22 +389,7 @@ export function CollapsibleTabsScreen<T extends string>({
       {/* « Haut de page » sous les onglets collés, comme sur l'Accueil : toute page longue (Mur, Parties…) en profite. */}
       <ScrollToTopPill scroll={scroll} top={barHeight + tabBarHeight + tokens.space[2]} onPress={() => inner.current?.scrollToTop({ animated: true })} />
 
-      {/* Lisibilité de la barre d'état : épinglé à l'écran (pas dans l'en-tête), il reste en place au tiré et s'efface
-          quand la barre compacte devient opaque. */}
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          {
-            position: 'absolute',
-            left: 0,
-            right: 0,
-            top: 0,
-            height: 112,
-            experimental_backgroundImage: `linear-gradient(to bottom, ${alpha(colors.bg, 0.8)}, transparent)`,
-          },
-          statusScrim,
-        ]}
-      />
+      <StatusBarScrim progress={progress} />
 
       {/* Barre compacte, hors de l'en-tête : fixe en haut de l'écran, elle s'opacifie quand le titre passe dessous. */}
       <ParallaxProgressProvider progress={progress}>

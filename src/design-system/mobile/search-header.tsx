@@ -48,34 +48,36 @@ export function SearchHeader({
     setSearching(false)
     onSearchingChange?.(false)
   }, [onSearchingChange])
-  const begin = useCallback(() => {
+  const cancelPendingBlur = useCallback(() => {
     if (blurFrame.current !== null) cancelAnimationFrame(blurFrame.current)
     blurFrame.current = null
+  }, [])
+  const begin = useCallback(() => {
+    cancelPendingBlur()
     // Un ancien keyboardDidHide peut arriver pendant la prise de focus suivante.
     // Seul un clavier montré pour CE focus peut ensuite fermer cette recherche.
     keyboardVisible.current = false
     active.current = true
     setSearching(true)
     onSearchingChange?.(true)
-  }, [onSearchingChange])
+  }, [onSearchingChange, cancelPendingBlur])
   const blur = useCallback(() => {
     if (!active.current) return
-    if (blurFrame.current !== null) cancelAnimationFrame(blurFrame.current)
+    cancelPendingBlur()
     // Laisser RN actualiser le focus : une perte transitoire pendant le layout,
     // suivie d'un nouveau focus, ne doit pas annuler la remontée du champ.
     blurFrame.current = requestAnimationFrame(() => {
       blurFrame.current = null
       if (!input.current?.isFocused()) restore()
     })
-  }, [restore])
+  }, [restore, cancelPendingBlur])
   const end = useCallback(() => {
-    if (blurFrame.current !== null) cancelAnimationFrame(blurFrame.current)
-    blurFrame.current = null
+    cancelPendingBlur()
     keyboardVisible.current = false
     restore()
     input.current?.blur()
     Keyboard.dismiss()
-  }, [restore])
+  }, [restore, cancelPendingBlur])
   const cancel = useCallback(() => {
     onChange('')
     end()
@@ -104,9 +106,9 @@ export function SearchHeader({
       show.remove()
       hide.remove()
       back?.remove()
-      if (blurFrame.current !== null) cancelAnimationFrame(blurFrame.current)
+      cancelPendingBlur()
     }
-  }, [cancel, end])
+  }, [cancel, end, cancelPendingBlur])
 
   // Le filtre n'attend pas son tour à l'ouverture de l'écran.
   return (

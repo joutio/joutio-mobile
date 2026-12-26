@@ -177,10 +177,7 @@ class JoutioLoadMoreView(context: Context, appContext: AppContext) : ExpoView(co
             tracking = true
             backAnimator?.cancel()
             node.parent?.requestDisallowInterceptTouchEvent(true)
-            val cancel = MotionEvent.obtain(event)
-            cancel.action = MotionEvent.ACTION_CANCEL
-            node.onTouchEvent(cancel)
-            cancel.recycle()
+            sendCancel(event) { node.onTouchEvent(it) }
           }
         } else if (tracking) {
           distance = max(0f, distance + dy)
@@ -221,24 +218,27 @@ class JoutioLoadMoreView(context: Context, appContext: AppContext) : ExpoView(co
     super.dispatchDraw(canvas)
     val now = SystemClock.uptimeMillis()
     val popped = now - popStart
-    val pop = when {
-      popped < 120 -> 1f + 0.35f * popped / 120f
-      popped < 280 -> 1.35f - 0.35f * (popped - 120) / 160f
-      else -> 1f
-    }
-    val period = if (reduced) 1200L else 900L
-    val turn = if (busy) ((now - spinStart) % period) / period.toFloat() else 0f
+    val pop = JoutioPill.popScale(popped)
+    val turn = if (busy) JoutioPill.turn(now - spinStart, reduced) else 0f
     pill.draw(
       canvas, width / 2f, height / 2f, density,
       JoutioPill.State(pull / THRESHOLD, loading, kept, turn, pop, 1f, busy, reduced),
     )
-    if (busy || popped < 280) postInvalidateOnAnimation()
+    if (busy || JoutioPill.popping(popped)) postInvalidateOnAnimation()
   }
 
   private companion object {
     /** Traction qui demande la suite (dp), la même que `LOAD_MORE_THRESHOLD`. */
     const val THRESHOLD = 64f
   }
+}
+
+/** Envoie à `receive` l'annulation du toucher en cours. */
+private fun sendCancel(event: MotionEvent, receive: (MotionEvent) -> Unit) {
+  val cancel = MotionEvent.obtain(event)
+  cancel.action = MotionEvent.ACTION_CANCEL
+  receive(cancel)
+  cancel.recycle()
 }
 
 /**
@@ -269,10 +269,7 @@ private object WindowRouter {
         }
         val consumed = current?.observe(event) == true
         if (consumed && !intercepted) {
-          val cancel = MotionEvent.obtain(event)
-          cancel.action = MotionEvent.ACTION_CANCEL
-          delegate.dispatchTouchEvent(cancel)
-          cancel.recycle()
+          sendCancel(event) { delegate.dispatchTouchEvent(it) }
           intercepted = true
         }
         val result = if (consumed || intercepted) true else delegate.dispatchTouchEvent(event)

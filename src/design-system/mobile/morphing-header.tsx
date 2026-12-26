@@ -2,13 +2,12 @@ import { createContext, useCallback, useContext, useState, type ReactNode } from
 import { I18nManager, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native'
 import Animated, { Extrapolation, interpolate, useAnimatedRef, useAnimatedStyle, useDerivedValue, useScrollOffset, useSharedValue, type SharedValue } from 'react-native-reanimated'
 import { CaretLeftIcon, CaretRightIcon } from '../icons'
-import { useReducedMotion } from '../motion'
 import { IconButton } from '../primitives/icon-button'
 import { useTheme } from '../theme/theme-provider'
 import { fontFace } from '../theme/fonts'
 import { tokens } from '../tokens.generated'
 import { HeaderSeparator } from './header-separator'
-import { collapseScale } from './hero-transform'
+import { collapseScale, easeOutQuad } from './hero-transform'
 import { compactHeaderEdge } from './header-geometry'
 import { StickyHeaderContext } from './sticky-header'
 import { TOP_BAR_HEIGHT } from './top-bar'
@@ -26,9 +25,6 @@ const SUBTITLE_SCALE = 13 / 15
 /** La barre ne grandit pas : le titre suit le texte système moins loin que le reste de l'app. */
 const TITLE_MAX_FONT_SCALE = 1.2
 const TITLE_PADDING = 11
-/** Tiré vers le bas : course au bout de laquelle le titre a atteint sa plus grande taille. */
-const PULL_RANGE = 100
-const PULL_SCALE = 1.08
 /** Progression du repli à laquelle le titre arrive à hauteur des actions de droite : il doit alors tenir à côté. */
 const FIT_AT = 0.3
 
@@ -127,7 +123,6 @@ export function MorphingHeader({
 }: MorphingHeaderProps) {
   const t = useT()
   const { colors } = useTheme()
-  const reduced = useReducedMotion()
   const top = useScreenTopInset()
   const window = useWindowDimensions()
   const hasSubtitle = Boolean(subtitle)
@@ -162,22 +157,20 @@ export function MorphingHeader({
   const titleStyle = useAnimatedStyle(() => {
     const y = scrollY.value
     const p = progress.value
-    // Retour à gauche : le titre s'en écarte avant d'arriver à sa hauteur.
-    const across = 1 - (1 - p) * (1 - p)
-    const x = across * (collapsedX - GUTTER)
-    const reach = (1 - (1 - FIT_AT) * (1 - FIT_AT)) * (collapsedX - GUTTER)
+    const x = easeOutQuad(p) * (collapsedX - GUTTER)
+    const reach = easeOutQuad(FIT_AT) * (collapsedX - GUTTER)
     const fit = right > 0 && textWidth.value > 0 ? (barWidth - right - GAP - GUTTER - reach) / textWidth.value : 1
-    const scale = p > 0 ? collapseScale(p, COLLAPSED_SCALE, fit, FIT_AT) : interpolate(y, [-PULL_RANGE, 0], [reduced ? 1 : PULL_SCALE, 1], Extrapolation.CLAMP)
+    // Tiré vers le bas, le titre garde sa taille.
+    const scale = p > 0 ? collapseScale(p, COLLAPSED_SCALE, fit, FIT_AT) : 1
     const follow = followsPull ? Math.max(0, -y) : 0
     return { transform: [{ translateX: x }, { translateY: follow - p * titleRise }, { scale }] }
-  }, [reduced, barWidth, collapsedX, right, followsPull, titleRise])
+  }, [barWidth, collapsedX, right, followsPull, titleRise])
 
   const subtitleStyle = useAnimatedStyle(() => {
     const p = progress.value
-    const across = 1 - (1 - p) * (1 - p)
     const follow = followsPull ? Math.max(0, -scrollY.value) : 0
     return {
-      transform: [{ translateX: across * (collapsedX - GUTTER) }, { translateY: follow - p * subtitleRise }, { scale: 1 - p * (1 - SUBTITLE_SCALE) }],
+      transform: [{ translateX: easeOutQuad(p) * (collapsedX - GUTTER) }, { translateY: follow - p * subtitleRise }, { scale: 1 - p * (1 - SUBTITLE_SCALE) }],
     }
   }, [collapsedX, followsPull, subtitleRise])
 

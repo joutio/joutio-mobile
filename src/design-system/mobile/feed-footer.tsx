@@ -142,13 +142,14 @@ function PullHint({ onLoadMore, remainingLabel, style }: { onLoadMore?: () => vo
       </View>
     )
   }
+  const fullLabel = remainingLabel ? t('ds.loadMoreRemaining', { remaining: remainingLabel }) : t('ds.loadMore')
   return (
     <View style={style}>
       <LoadMoreZone>
         <View style={{ alignItems: 'center' }}>
           <PressableScale
             accessibilityRole="button"
-            accessibilityLabel={busy ? t('ds.loadingMore') : remainingLabel ? t('ds.loadMoreRemaining', { remaining: remainingLabel }) : t('ds.loadMore')}
+            accessibilityLabel={busy ? t('ds.loadingMore') : fullLabel}
             accessibilityHint={t('ds.pullHint')}
             accessibilityState={{ busy }}
             pressedScale={0.98}

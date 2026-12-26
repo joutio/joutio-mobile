@@ -12,6 +12,7 @@ import { useReducedMotion } from '../motion'
 import { useTheme } from '../theme/theme-provider'
 import { tokens } from '../tokens.generated'
 import { withActivePageScrollsToTop } from './tab-page'
+import { assignRef } from './assign-ref'
 
 interface NativeProps extends ViewProps {
   enabled: boolean
@@ -160,8 +161,7 @@ function TitleLoadMoreScrollView({ scrollY, ref, ...props }: ScrollViewProps & {
   const attach = useCallback(
     (node: ScrollViewInstance | null) => {
       if (node) titleScroll.ref(node as never)
-      if (typeof ref === 'function') ref(node)
-      else if (ref) (ref as { current: ScrollViewInstance | null }).current = node
+      assignRef(ref, node)
     },
     [ref, titleScroll],
   )

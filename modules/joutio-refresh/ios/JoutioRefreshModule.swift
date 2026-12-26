@@ -22,32 +22,6 @@ public class JoutioRefreshModule: Module {
   }
 }
 
-/** Valeur animée, avancée par le `CADisplayLink` de la vue. */
-struct Tween {
-  private(set) var value = 0.0
-  private var from = 0.0
-  private var to = 0.0
-  private var start = 0.0
-  private var duration = 0.0
-
-  var running: Bool { duration > 0 }
-
-  mutating func animate(to target: Double, duration: Double, now: Double) {
-    from = value
-    to = target
-    start = now
-    self.duration = duration
-    if duration <= 0 { value = target }
-  }
-
-  mutating func step(_ now: Double) {
-    guard running else { return }
-    let t = min(1, (now - start) / duration)
-    value = from + (to - from) * (1 - pow(1 - t, 3))
-    if t >= 1 { duration = 0 }
-  }
-}
-
 final class JoutioRefreshView: ExpoView {
   let onPullRefresh = EventDispatcher()
   let onPullMark = EventDispatcher()
@@ -194,7 +168,7 @@ final class JoutioRefreshView: ExpoView {
     held.step(now)
     loading.step(now)
     render()
-    if !refreshing && !held.running && !loading.running && now - popStart > 0.28 {
+    if !refreshing && !held.running && !loading.running && !JoutioPill.popping(now - popStart) {
       link?.invalidate()
       link = nil
     }
@@ -203,7 +177,7 @@ final class JoutioRefreshView: ExpoView {
   private func render() {
     subviews.first?.transform = CGAffineTransform(translationX: 0, y: CGFloat(lift))
     let shownScroll = offset - lift
-    var shown = 1.0
+    let shown: Double
     if leftHold >= 0 && loading.value > 0 {
       shown = leftHold > 0 ? min(1, max(0, -shownScroll / leftHold)) : 0
     } else {
@@ -211,11 +185,11 @@ final class JoutioRefreshView: ExpoView {
     }
     let now = CACurrentMediaTime()
     let popped = now - popStart
-    let pop = popped < 0.12 ? 1 + 0.35 * popped / 0.12 : popped < 0.28 ? 1.35 - 0.35 * (popped - 0.12) / 0.16 : 1
-    let turn = refreshing ? (now - spinStart) / (reduced ? 1.2 : 0.9) : 0
+    let pop = JoutioPill.popScale(popped)
+    let turn = refreshing ? JoutioPill.turn(now - spinStart, reduced: reduced) : 0
     pill.layer.position = CGPoint(x: bounds.midX, y: CGFloat(pillTop + 8) + JoutioPill.disc / 2)
     pill.render(
-      progress: pull / threshold, loading: loading.value, kept: kept, turn: turn.truncatingRemainder(dividingBy: 1),
+      progress: pull / threshold, loading: loading.value, kept: kept, turn: turn,
       pop: pop, shown: shown, refreshing: refreshing, reduced: reduced
     )
   }

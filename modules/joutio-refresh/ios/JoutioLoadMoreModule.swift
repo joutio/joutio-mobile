@@ -177,7 +177,7 @@ final class JoutioLoadMoreView: ExpoView {
     let now = CACurrentMediaTime()
     loading.step(now)
     render()
-    if !busy && !loading.running && now - popStart > 0.28 {
+    if !busy && !loading.running && !JoutioPill.popping(now - popStart) {
       link?.invalidate()
       link = nil
     }
@@ -187,14 +187,14 @@ final class JoutioLoadMoreView: ExpoView {
     subviews.first?.alpha = CGFloat(1 - min(1, pull / (threshold * 0.35)))
     let now = CACurrentMediaTime()
     let popped = now - popStart
-    let pop = popped < 0.12 ? 1 + 0.35 * popped / 0.12 : popped < 0.28 ? 1.35 - 0.35 * (popped - 0.12) / 0.16 : 1
-    let turn = busy ? (now - spinStart) / (reduced ? 1.2 : 0.9) : 0
+    let pop = JoutioPill.popScale(popped)
+    let turn = busy ? JoutioPill.turn(now - spinStart, reduced: reduced) : 0
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     pill.layer.position = CGPoint(x: bounds.midX, y: bounds.midY)
     CATransaction.commit()
     pill.render(
-      progress: pull / threshold, loading: loading.value, kept: kept, turn: turn.truncatingRemainder(dividingBy: 1),
+      progress: pull / threshold, loading: loading.value, kept: kept, turn: turn,
       pop: pop, shown: 1, refreshing: busy, reduced: reduced
     )
   }

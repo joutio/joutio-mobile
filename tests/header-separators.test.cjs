@@ -54,6 +54,8 @@ function harness() {
   mocks['./header-geometry'] = load('../src/design-system/mobile/header-geometry.ts')
   mocks['./guarded-refresh'] = load('../src/design-system/mobile/guarded-refresh.ts')
   mocks['./page-refresh'] = load('../src/design-system/mobile/page-refresh.tsx')
+  mocks['./assign-ref'] = load('../src/design-system/mobile/assign-ref.ts')
+  mocks['./tabs-pager'] = load('../src/design-system/mobile/tabs-pager.ts')
   mocks['expo-router/react-navigation'] = { HeaderHeightContext: {} }
   mocks['react-native-keyboard-controller'] = {
     KeyboardAwareScrollView: 'KeyboardScroll',

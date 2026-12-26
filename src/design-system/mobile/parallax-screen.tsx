@@ -1,5 +1,5 @@
 import { compactHeaderEdge } from './header-geometry'
-import { heroHold, heroImageTransform, heroScroll, collapseScale } from './hero-transform'
+import { collapseScale, easeOutQuad, heroHold, heroImageTransform, heroScroll } from './hero-transform'
 import { BottomBarBackground } from './glass'
 import { TopBannerFrame, useScreenTopInset } from './top-banner'
 import { HeaderSeparator } from './header-separator'
@@ -39,8 +39,6 @@ import { useT } from '@/lib/i18n'
 
 /** Hauteur de la zone image, safe area comprise (`fiche-sujet.md` § 1). */
 export const HERO_HEIGHT = 320
-
-export { heroImageTransform }
 
 /*
  * Courbes du Parallax Header de Reacticx (rit3zh/glow-ui, MIT), reprises en Reanimated. `y` est le défilement :
@@ -105,6 +103,48 @@ export function heroTitleOpacity(y: number, start: number, length: number) {
 export function compactBarProgress(y: number, start: number, length: number) {
   'worklet'
   return interpolate(y, [start, start + length * 0.6], [0, 1], 'clamp')
+}
+
+/** Fondu de l'image vers le fond, en bas de la bannière. */
+export const heroFadeGradient = (bg: string) => `linear-gradient(to top, ${bg}, ${alpha(bg, 0.4)}, transparent)`
+
+/**
+ * Lisibilité de la barre d'état : épinglé à l'écran (pas dans le contenu), le voile reste en place au rebond et s'efface
+ * quand la barre compacte devient opaque.
+ */
+export function StatusBarScrim({ progress, style }: { progress: SharedValue<number>; style?: StyleProp<ViewStyle> }) {
+  const { colors } = useTheme()
+  const fading = useAnimatedStyle(() => ({ opacity: 1 - progress.value }))
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        {
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          top: 0,
+          height: 112,
+          experimental_backgroundImage: `linear-gradient(to bottom, ${alpha(colors.bg, 0.8)}, transparent)`,
+        },
+        style,
+        fading,
+      ]}
+    />
+  )
+}
+
+/** Vrai une fois le défilement passé `dockLine`. Le JS n'est prévenu qu'au passage, jamais à chaque image. */
+export function useDocked(scroll: SharedValue<number>, dockLine: number) {
+  const [docked, setDocked] = useState(false)
+  useAnimatedReaction(
+    () => scroll.value > dockLine,
+    (next, previous) => {
+      if (next !== previous) scheduleOnRN(setDocked, next)
+    },
+    [dockLine],
+  )
+  return docked
 }
 
 interface ParallaxContextValue {
@@ -279,7 +319,6 @@ export function MorphingHeroTitle({
   ...title
 }: HeroTitleProps & { scroll: SharedValue<number>; handoff: TitleHandoff; back: boolean; rightWidth: number }) {
   const screenTop = useScreenTopInset()
-  const reduced = useReducedMotion()
   const { collapsedX, limit } = useHeroTitleRoom(back, rightWidth)
   const frame = useAnimatedStyle(() => ({
     left: left.value,
@@ -292,12 +331,13 @@ export function MorphingHeroTitle({
     // Défilement auquel le milieu du titre atteint le milieu de la barre.
     const end = blockTop.value + offset.value + length.value / 2 - screenTop - TOP_BAR_HEIGHT / 2
     const p = interpolate(y, [end - HERO_MORPH_RANGE, end], [0, 1], 'clamp')
-    const x = (1 - (1 - p) * (1 - p)) * (collapsedX - left.value)
-    const reach = (1 - (1 - HERO_FIT_AT) * (1 - HERO_FIT_AT)) * (collapsedX - left.value)
+    const x = easeOutQuad(p) * (collapsedX - left.value)
+    const reach = easeOutQuad(HERO_FIT_AT) * (collapsedX - left.value)
     const fit = width.value > 0 ? (limit - left.value - reach) / width.value : 1
-    const scale = p > 0 ? collapseScale(p, HERO_TITLE_SCALE, fit, HERO_FIT_AT) : interpolate(y, [-100, 0], [reduced ? 1 : 1.08, 1], 'clamp')
+    // Tiré vers le bas, le titre suit l'image et garde sa taille.
+    const scale = p > 0 ? collapseScale(p, HERO_TITLE_SCALE, fit, HERO_FIT_AT) : 1
     return { transform: [{ translateX: x }, { translateY: -Math.min(y, end) }, { scale }] }
-  }, [screenTop, reduced, collapsedX, limit])
+  }, [screenTop, collapsedX, limit])
   return (
     <Animated.View
       pointerEvents="none"
@@ -378,7 +418,6 @@ export function ParallaxScreen({
   const reduced = useReducedMotion()
   const scroll = useSharedValue(0)
   const progress = useSharedValue(0)
-  const [docked, setDocked] = useState(false)
   const [viewport, setViewport] = useState(0)
   const [rightWidth, setRightWidth] = useState(0)
 
@@ -396,15 +435,7 @@ export function ParallaxScreen({
   const hold = held.held
   // Position visible du contenu.
   const shown = useDerivedValue(() => heroScroll(scroll.value, hold.value, heroHeight))
-  // Le JS n'est prévenu qu'au passage du seuil, jamais à chaque image.
-  const dockLine = dockAt ?? heroHeight - barHeight
-  useAnimatedReaction(
-    () => scroll.value > dockLine,
-    (next, previous) => {
-      if (next !== previous) scheduleOnRN(setDocked, next)
-    },
-    [dockLine],
-  )
+  const docked = useDocked(scroll, dockAt ?? heroHeight - barHeight)
   const onScroll = useAnimatedScrollHandler({
     onScroll: (event) => {
       scroll.value = event.contentOffset.y
@@ -427,7 +458,6 @@ export function ParallaxScreen({
   const contentStyle = useAnimatedStyle(() => ({ transform: [{ translateY: scroll.value - shown.value }] }))
   const separator = useDerivedValue(() => compactHeaderEdge(progress.value))
   const barStyle = useAnimatedStyle(() => ({ opacity: progress.value }))
-  const statusScrim = useAnimatedStyle(() => ({ opacity: 1 - progress.value }))
 
   const content = (pullProps: PullScrollProps) => (
     <Animated.ScrollView
@@ -457,12 +487,7 @@ export function ParallaxScreen({
               </Animated.View>
             )}
             {/* Fondu vers le fond en bas ; en haut, la barre d'état reste lisible sur n'importe quelle image. */}
-            <View
-              style={[
-                StyleSheet.absoluteFill,
-                { experimental_backgroundImage: `linear-gradient(to top, ${colors.bg}, ${alpha(colors.bg, 0.4)}, transparent)` },
-              ]}
-            />
+            <View style={[StyleSheet.absoluteFill, { experimental_backgroundImage: heroFadeGradient(colors.bg) }]} />
             <Animated.View
               onLayout={onBlockLayout}
               style={{
@@ -515,23 +540,7 @@ export function ParallaxScreen({
 
           <FloatingSlot bottom={bottomBar ? 0 : safeBottom}>{floating}</FloatingSlot>
 
-          {/* Lisibilité de la barre d'état : épinglé à l'écran (pas dans le contenu), il reste en place au rebond et
-            s'efface quand la barre compacte devient opaque. */}
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              {
-                position: 'absolute',
-                left: 0,
-                right: 0,
-                top: 0,
-                height: 112,
-                zIndex: 15,
-                experimental_backgroundImage: `linear-gradient(to bottom, ${alpha(colors.bg, 0.8)}, transparent)`,
-              },
-              statusScrim,
-            ]}
-          />
+          <StatusBarScrim progress={progress} style={{ zIndex: 15 }} />
 
           <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: barHeight, zIndex: 20 }}>
             <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.bg }, barStyle]} />

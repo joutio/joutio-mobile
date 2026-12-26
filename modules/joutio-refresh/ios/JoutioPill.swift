@@ -1,5 +1,31 @@
 import UIKit
 
+/** Valeur animée, avancée par le `CADisplayLink` de la vue. */
+struct Tween {
+  private(set) var value = 0.0
+  private var from = 0.0
+  private var to = 0.0
+  private var start = 0.0
+  private var duration = 0.0
+
+  var running: Bool { duration > 0 }
+
+  mutating func animate(to target: Double, duration: Double, now: Double) {
+    from = value
+    to = target
+    start = now
+    self.duration = duration
+    if duration <= 0 { value = target }
+  }
+
+  mutating func step(_ now: Double) {
+    guard running else { return }
+    let t = min(1, (now - start) / duration)
+    value = from + (to - from) * (1 - pow(1 - t, 3))
+    if t >= 1 { duration = 0 }
+  }
+}
+
 /** Pastille et marque « j » du logo (repère 100 de `logo-mark.svg`) ; mêmes courbes que `JoutioPill.kt`. */
 final class JoutioPill {
   static let disc: CGFloat = 40
@@ -47,6 +73,22 @@ final class JoutioPill {
     dot.bounds = CGRect(x: 0, y: 0, width: Self.dotSize, height: Self.dotSize)
     dot.cornerRadius = Self.dotSize / 2
     layer.addSublayer(dot)
+  }
+
+  /** Durée du « pop » du point quand la traction s'arme. */
+  private static let popDuration = 0.28
+
+  static func popping(_ elapsed: Double) -> Bool { elapsed < popDuration }
+
+  static func popScale(_ elapsed: Double) -> Double {
+    if elapsed < 0.12 { return 1 + 0.35 * elapsed / 0.12 }
+    if popping(elapsed) { return 1.35 - 0.35 * (elapsed - 0.12) / 0.16 }
+    return 1
+  }
+
+  /** Part du tour accomplie par le point, plus lent sous mouvement réduit. */
+  static func turn(_ elapsed: Double, reduced: Bool) -> Double {
+    (elapsed / (reduced ? 1.2 : 0.9)).truncatingRemainder(dividingBy: 1)
   }
 
   func render(progress: Double, loading: Double, kept: Double, turn: Double, pop: Double, shown: Double, refreshing: Bool, reduced: Bool) {

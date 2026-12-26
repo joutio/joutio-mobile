@@ -6,6 +6,13 @@ import { PULL_HAPTIC_REST, pullHapticStep, type PullTick } from './pull-haptic-s
 
 const NAMES: Record<PullTick, HapticName> = { selection: 'selection', light: 'light', medium: 'medium', armed: 'heavy', disarm: 'selection' }
 
+/** Joue un cran, et retient dans `felt` si l'armement est ressenti. */
+function playTick(tick: PullTick, felt: RefObject<boolean>) {
+  if (tick === 'armed') felt.current = true
+  if (tick === 'disarm') felt.current = false
+  haptic(NAMES[tick])
+}
+
 /**
  * Vibration qui monte avec la traction, jusqu'à l'armement. Seul un tiré **au doigt** (`dragging`) vibre : ni le rebond
  * d'un défilement lancé, ni le retour du ressort, ni une lecture en cours. `felt` retient que l'armement a été
@@ -13,14 +20,7 @@ const NAMES: Record<PullTick, HapticName> = { selection: 'selection', light: 'li
  */
 export function usePullHaptics(pull: SharedValue<number>, dragging: SharedValue<boolean>, refreshing: boolean, felt: RefObject<boolean>, threshold: number) {
   const state = useSharedValue(PULL_HAPTIC_REST)
-  const play = useCallback(
-    (tick: PullTick) => {
-      if (tick === 'armed') felt.current = true
-      if (tick === 'disarm') felt.current = false
-      haptic(NAMES[tick])
-    },
-    [felt],
-  )
+  const play = useCallback((tick: PullTick) => playTick(tick, felt), [felt])
   useAnimatedReaction(
     () => pull.value,
     (value) => {
@@ -50,9 +50,6 @@ export function usePullMarks(felt: RefObject<boolean>) {
     }
     const next = pullHapticStep(state.current, event.nativeEvent.progress)
     state.current = next.state
-    if (!next.tick) return
-    if (next.tick === 'armed') felt.current = true
-    if (next.tick === 'disarm') felt.current = false
-    haptic(NAMES[next.tick])
+    if (next.tick) playTick(next.tick, felt)
   }
 }

@@ -259,28 +259,23 @@ class JoutioRefreshView(context: Context, appContext: AppContext) : ExpoView(con
   override fun dispatchDraw(canvas: Canvas) {
     super.dispatchDraw(canvas)
     val shownScroll = scrollDp() - shift()
-    val shown = if (leftHold >= 0f && loading > 0f) {
+    val pillShown = if (leftHold >= 0f && loading > 0f) {
       if (leftHold > 0f) min(1f, max(0f, -shownScroll / leftHold)) else 0f
     } else {
       1f - min(1f, max(0f, shownScroll + hold * loading) / 32f)
     }
     val now = SystemClock.uptimeMillis()
     val popped = now - popStart
-    val pop = when {
-      popped < 120 -> 1f + 0.35f * popped / 120f
-      popped < 280 -> 1.35f - 0.35f * (popped - 120) / 160f
-      else -> 1f
-    }
-    val period = if (reduced) 1200L else 900L
+    val pop = JoutioPill.popScale(popped)
     // Le point tourne encore pendant la sortie : l'arrêter le ramènerait d'un coup à sa place.
     val turning = spinning || loading > 0f
-    val turn = if (turning) ((now - spinStart) % period) / period.toFloat() else 0f
+    val turn = if (turning) JoutioPill.turn(now - spinStart, reduced) else 0f
     val progress = if (spinning) 1f + (released - 1f) * (1f - loading) else pull / threshold
     pill.draw(
       canvas, width / 2f, (pillTop + 8f + 20f) * density, density,
-      JoutioPill.State(progress, loading, kept, turn, pop, shown, spinning, reduced),
+      JoutioPill.State(progress, loading, kept, turn, pop, pillShown, spinning, reduced),
     )
-    if (turning || popped < 280) postInvalidateOnAnimation()
+    if (turning || JoutioPill.popping(popped)) postInvalidateOnAnimation()
   }
 
   private companion object {

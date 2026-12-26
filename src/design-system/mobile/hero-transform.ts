@@ -59,6 +59,12 @@ export function heroImageTransform(y: number, reduced: boolean, height: number) 
   return [{ translateY: parallax - cover / 2 }, { scale: 1 + cover / height }]
 }
 
+/** Départ vif, arrivée douce : le titre s'écarte du retour avant d'arriver à sa hauteur. */
+export function easeOutQuad(p: number) {
+  'worklet'
+  return 1 - (1 - p) * (1 - p)
+}
+
 /**
  * Taille d'un titre qui se replie, de 1 à `min` : **une seule** courbe continue et décroissante de la progression `p`.
  * `fit` est la taille qu'il ne doit pas dépasser quand il arrive à hauteur des actions (`at`) : un titre trop large

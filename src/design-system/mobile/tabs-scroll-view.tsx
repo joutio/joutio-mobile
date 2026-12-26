@@ -1,9 +1,9 @@
 import { StickyHeaderContext } from './sticky-header'
 import { LargeTitleContext, LargeTitleSpacer } from './morphing-header'
-import { memo, useContext, useEffect, useCallback, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
+import { memo, useContext, useEffect, useCallback, useMemo, useState, type ReactNode, type Ref } from 'react'
 import { View } from 'react-native'
 import { CollapsibleTabView, type CollapsibleTabsRef, type Route } from 'react-native-collapsible-tabs-native'
-import { useAnimatedReaction, useDerivedValue, useEvent, useSharedValue, type SharedValue } from 'react-native-reanimated'
+import { useAnimatedReaction, useDerivedValue, useSharedValue, type SharedValue } from 'react-native-reanimated'
 import { Segmented } from '../primitives/segmented'
 import { headerSeparators } from './header-geometry'
 import { HeaderSeparator } from './header-separator'
@@ -17,6 +17,7 @@ import { ScrollToTopPill } from './scroll-to-top-pill'
 import { TabPageActiveContext } from './tab-page'
 import { useBottomInset } from './tab-bar-inset'
 import { FloatingSlot } from './floating-slot'
+import { useForwardedTabsRef, usePagerPosition, useScrollOffsetEvent } from './tabs-pager'
 
 export interface TabsScrollPage<T extends string> {
   value: T
@@ -125,13 +126,7 @@ export function TabsScrollView<T extends string>({
   )
   const [headerHeight, setHeaderHeight] = useState(0)
   const [tabBarHeight, setTabBarHeight] = useState(0)
-  const inner = useRef<CollapsibleTabsRef>(null)
-  useImperativeHandle(tabsRef, () => ({
-    scrollToTop: (options) => inner.current?.scrollToTop(options),
-    setIndex: (next, options) => inner.current?.setIndex(next, options),
-    collapse: (options) => inner.current?.collapse(options),
-    expand: (options) => inner.current?.expand(options),
-  }))
+  const inner = useForwardedTabsRef(tabsRef)
   const ownScroll = useSharedValue(0)
   // Sous un grand titre, l'en-tête lui réserve sa place et le défilement des pages le replie.
   const title = useContext(LargeTitleContext)
@@ -147,21 +142,8 @@ export function TabsScrollView<T extends string>({
       }
     },
   )
-  const position = useSharedValue(index)
-  const onPageScroll = useEvent<{ position: number; offset: number }>(
-    (event) => {
-      'worklet'
-      position.value = event.position + event.offset
-    },
-    ['topPageScroll', 'onPageScroll'],
-  )
-  const onScrollOffsetChange = useEvent<{ offset: number }>(
-    (event) => {
-      'worklet'
-      offset.value = event.offset
-    },
-    ['topScrollOffsetChange', 'onScrollOffsetChange'],
-  )
+  const { position, onPageScroll } = usePagerPosition(index)
+  const onScrollOffsetChange = useScrollOffsetEvent(offset)
 
   return (
     <HorizontalGestureContext.Provider value={horizontalGesture}>
@@ -170,50 +152,50 @@ export function TabsScrollView<T extends string>({
           <View style={{ flex: 1 }}>
             {/* Les listes des pages publient leur défilement par le pager, pas au grand titre. */}
             <LargeTitleContext.Provider value={null}>
-            <CollapsibleTabView
-              ref={inner}
-              navigationState={{ index, routes }}
-              onIndexChange={(next) => {
-                const page = pages[next]
-                if (page) select(page.value)
-              }}
-              renderScene={({ route }) => <TabScene active={route.key === value} content={pages.find((page) => page.value === route.key)?.content ?? null} />}
-              renderHeader={() => (
-                <View style={{ backgroundColor: colors.bg }} onLayout={(event) => setHeaderHeight(event.nativeEvent.layout.height)}>
-                  {title && (
-                    <LargeTitleContext.Provider value={title}>
-                      <LargeTitleSpacer />
-                    </LargeTitleContext.Provider>
-                  )}
-                  {header}
-                </View>
-              )}
-              renderTabBar={() => (
-                <View
-                  // Déborde d'1 pt sur l'en-tête (dessinée après lui) : la hauteur fractionnaire de l'en-tête laisse sinon une
-                  // rangée de pixels transparente entre les deux, par où la page transparaît sous les onglets collés.
-                  style={{
-                    backgroundColor: colors.bg,
-                    marginTop: -1,
-                    paddingHorizontal: tokens.space[5],
-                    paddingTop: tokens.space[3] + 1,
-                    paddingBottom: tokens.space[3],
-                  }}
-                  onLayout={(event) => setTabBarHeight(event.nativeEvent.layout.height)}
-                >
-                  <Segmented tabs label={label} options={pages} value={value} position={position} scrollable={scrollableTabs} onChange={select} />
-                  <HeaderSeparator progress={bottomSeparator} overPages />
-                </View>
-              )}
-              // Collés dès que l'en-tête est entièrement replié.
-              collapseThreshold={Math.max(1, headerHeight - 1)}
-              onCollapsedChange={onStuckChange}
-              pinTabBar={pinned}
-              onPageScroll={onPageScroll}
-              onScrollOffsetChange={onScrollOffsetChange}
-              {...refresh.tabProps}
-              lazy
-            />
+              <CollapsibleTabView
+                ref={inner}
+                navigationState={{ index, routes }}
+                onIndexChange={(next) => {
+                  const page = pages[next]
+                  if (page) select(page.value)
+                }}
+                renderScene={({ route }) => <TabScene active={route.key === value} content={pages.find((page) => page.value === route.key)?.content ?? null} />}
+                renderHeader={() => (
+                  <View style={{ backgroundColor: colors.bg }} onLayout={(event) => setHeaderHeight(event.nativeEvent.layout.height)}>
+                    {title && (
+                      <LargeTitleContext.Provider value={title}>
+                        <LargeTitleSpacer />
+                      </LargeTitleContext.Provider>
+                    )}
+                    {header}
+                  </View>
+                )}
+                renderTabBar={() => (
+                  <View
+                    // Déborde d'1 pt sur l'en-tête (dessinée après lui) : la hauteur fractionnaire de l'en-tête laisse sinon une
+                    // rangée de pixels transparente entre les deux, par où la page transparaît sous les onglets collés.
+                    style={{
+                      backgroundColor: colors.bg,
+                      marginTop: -1,
+                      paddingHorizontal: tokens.space[5],
+                      paddingTop: tokens.space[3] + 1,
+                      paddingBottom: tokens.space[3],
+                    }}
+                    onLayout={(event) => setTabBarHeight(event.nativeEvent.layout.height)}
+                  >
+                    <Segmented tabs label={label} options={pages} value={value} position={position} scrollable={scrollableTabs} onChange={select} />
+                    <HeaderSeparator progress={bottomSeparator} overPages />
+                  </View>
+                )}
+                // Collés dès que l'en-tête est entièrement replié.
+                collapseThreshold={Math.max(1, headerHeight - 1)}
+                onCollapsedChange={onStuckChange}
+                pinTabBar={pinned}
+                onPageScroll={onPageScroll}
+                onScrollOffsetChange={onScrollOffsetChange}
+                {...refresh.tabProps}
+                lazy
+              />
             </LargeTitleContext.Provider>
           </View>
           {/* Sous le bloc d'en-tête et ses onglets, qui ne bougent pas : seule la page se tire et se retient. */}

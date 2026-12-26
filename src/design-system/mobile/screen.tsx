@@ -26,6 +26,7 @@ import Animated, { useAnimatedStyle, useDerivedValue, useSharedValue, type Share
 import { HeaderSeparator } from './header-separator'
 import { useTheme } from '../theme/theme-provider'
 import { FLOATING_CLEARANCE } from '../primitives/floating-button'
+import { assignRef } from './assign-ref'
 import { DragToLoadMore, LoadMoreScrollView } from './drag-to-load-more'
 import { LargeTitleContext, LargeTitleSpacer, MorphingHeader, useLargeTitleHeight, useLargeTitleScroll } from './morphing-header'
 import { PullToRefresh, type PullScrollProps } from './pull-to-refresh'
@@ -171,8 +172,6 @@ export function Screen({
       headerOffset.value = event.nativeEvent.contentOffset.y + event.nativeEvent.contentInset.top
       scrollProps?.onScroll?.(event)
     },
-    onContentSizeChange: scrollProps?.onContentSizeChange,
-    onLayout: scrollProps?.onLayout,
     onScrollBeginDrag: scrollProps?.onScrollBeginDrag,
     onScrollEndDrag: scrollProps?.onScrollEndDrag,
     onMomentumScrollEnd: scrollProps?.onMomentumScrollEnd,
@@ -183,8 +182,7 @@ export function Screen({
     (node: ScrollViewInstance | null) => {
       ownScroll.current = node
       if (node && hasTitle) titleScroll.ref(node as never)
-      if (typeof scrollRef === 'function') scrollRef(node)
-      else if (scrollRef) (scrollRef as { current: ScrollViewInstance | null }).current = node
+      assignRef(scrollRef, node)
     },
     [scrollRef, titleScroll, hasTitle],
   )

@@ -31,6 +31,25 @@ class JoutioPill {
     val pop: Float, val shown: Float, val refreshing: Boolean, val reduced: Boolean,
   )
 
+  companion object {
+    /** Durée du « pop » du point quand la traction s'arme (ms). */
+    private const val POP_MS = 280L
+
+    fun popping(elapsed: Long) = elapsed < POP_MS
+
+    fun popScale(elapsed: Long) = when {
+      elapsed < 120 -> 1f + 0.35f * elapsed / 120f
+      popping(elapsed) -> 1.35f - 0.35f * (elapsed - 120) / 160f
+      else -> 1f
+    }
+
+    /** Part du tour accomplie par le point, plus lent sous mouvement réduit. */
+    fun turn(elapsed: Long, reduced: Boolean): Float {
+      val period = if (reduced) 1200L else 900L
+      return (elapsed % period) / period.toFloat()
+    }
+  }
+
   /** Centre de la pastille en (`x`, `y`) pixels. */
   fun draw(canvas: Canvas, x: Float, y: Float, density: Float, state: State) {
     val reached = min(1f, state.progress)
