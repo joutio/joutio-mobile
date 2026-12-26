@@ -1,3 +1,9 @@
+## [0.14.0](https://github.com/joutio/joutio-mobile/compare/v0.13.0...v0.14.0) (2026-12-26)
+
+### Features
+
+* challenge from the challenges screen and hand the title over to the top bar ([c479567](https://github.com/joutio/joutio-mobile/commit/c479567ac2dc3214a69b71b47c38cf4424151c05))
+
 ## [0.13.0](https://github.com/joutio/joutio-mobile/compare/v0.12.0...v0.13.0) (2026-12-25)
 
 ### Features
