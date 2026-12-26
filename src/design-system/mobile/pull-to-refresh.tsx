@@ -1,7 +1,6 @@
-import type { ReactElement } from 'react'
-import { useEffect } from 'react'
-import { Platform, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native'
-import { GestureDetector } from 'react-native-gesture-handler'
+import { requireNativeViewManager } from 'expo-modules-core'
+import { useEffect, useRef, type ReactElement } from 'react'
+import { View, type ViewProps } from 'react-native'
 import Animated, {
   cancelAnimation,
   useAnimatedReaction,
@@ -18,48 +17,59 @@ import { animateTo, loop, useReducedMotion } from '../motion'
 import { useTheme } from '../theme/theme-provider'
 import { tokens } from '../tokens.generated'
 import { useGuardedRefresh } from './guarded-refresh'
-import { useOverscrollStretch } from './overscroll-stretch'
+import { haptic, type HapticName } from '../haptics'
+import { PULL_HAPTIC_MARKS, PULL_HAPTIC_REST, pullHapticStep, type PullTick } from './pull-haptic-step'
 import { usePullHaptics } from './pull-haptics'
 import { holdLift } from './hero-transform'
 import { PULL_THRESHOLD, pullAway, pullRemaining } from './pull-threshold'
 
 export { PULL_THRESHOLD }
 
+interface NativeProps extends ViewProps {
+  refreshing: boolean
+  reducedMotion: boolean
+  threshold: number
+  pillTop: number
+  hold?: number
+  heroHeight?: number
+  marks: number[]
+  baseDuration: number
+  exitDuration: number
+  surfaceColor: string
+  borderColor: string
+  textColor: string
+  accentColor: string
+  mutedColor: string
+  onPullRefresh: () => void
+  onPullMark: (event: { nativeEvent: { progress: number } }) => void
+}
+
+const NativeRefresh = requireNativeViewManager<NativeProps>('JoutioRefresh')
+
+const NAMES: Record<PullTick, HapticName> = { selection: 'selection', light: 'light', medium: 'medium', armed: 'heavy', disarm: 'selection' }
+
 /**
- * Geste de tiré pour rafraîchir des écrans, sans contrôle système : aucun inset n'est ajouté au défilement, le contenu
- * revient toujours à sa place. iOS lit le rebond natif (doigt comme pavé tactile) ; Android, qui ne descend pas sous 0,
- * passe par le pan de `useOverscrollStretch`. `offset` reçoit le défilement (négatif au tiré) ; `scrolling` dit que le
- * doigt fait défiler, pour ne pas vibrer au rebond d'un défilement lancé.
+ * Tiré iOS des écrans à en-tête image (`ParallaxScreen`), sans contrôle système : il lit le rebond natif d'iOS (doigt comme
+ * pavé tactile), dont le zoom de l'image a besoin ; aucun geste JS n'est posé sur la liste. `offset` reçoit le
+ * défilement (négatif au tiré) ; `scrolling` dit que le doigt fait défiler, pour ne pas vibrer au rebond d'un
+ * défilement lancé. Android et les autres écrans passent par `PullToRefresh`.
  */
 export function usePullRefresh(onRefresh?: () => Promise<unknown> | void) {
   const { refreshing, refresh, felt } = useGuardedRefresh(onRefresh)
   const offset = useSharedValue(0)
   const scrolling = useSharedValue(false)
   const release = (distance: number) => {
-    if (distance < PULL_THRESHOLD) return
-    // Lecture déjà en cours : rien ne viendra relâcher la traction retenue.
-    if (refreshing) stretch.settle()
-    else refresh()
+    if (distance >= PULL_THRESHOLD) refresh()
   }
-  const stretch = useOverscrollStretch(offset, release)
-  // La lecture est partie (ou finie) : la retenue de `useRefreshHold` prend le relais de la traction.
-  const { settle } = stretch
-  useEffect(settle, [refreshing, settle])
-  // Les valeurs seules : capturer `stretch` entraînerait son geste dans le worklet, qui ne se copie pas.
-  const { pull: stretched, dragging: touching } = stretch
-  const pull = useDerivedValue(() => Math.max(stretched.value, -offset.value, 0))
-  const dragging = useDerivedValue(() => (Platform.OS === 'android' ? touching.value : scrolling.value))
-  usePullHaptics(pull, dragging, refreshing || !onRefresh, felt, PULL_THRESHOLD)
-  return { refreshing, refresh, offset, scrolling, pull, release, stretch }
+  const pull = useDerivedValue(() => Math.max(-offset.value, 0))
+  usePullHaptics(pull, scrolling, refreshing || !onRefresh, felt, PULL_THRESHOLD)
+  return { refreshing, refresh, offset, scrolling, pull, release }
 }
 
 export interface PullIndicatorProps {
   pull: SharedValue<number>
   refreshing: boolean
   top?: number
-  /** Posée en bas (suite d'une liste) au lieu du haut. */
-  bottom?: number
-  threshold?: number
   /** Défilement de la liste : la pastille s'efface quand le joueur descend dans la page pendant la lecture. */
   scroll?: SharedValue<number>
 }
@@ -82,11 +92,11 @@ const HOLD = DISC + 2 * tokens.space[3]
 const TILT = 90
 
 /**
- * Pastille Joutio d'une lecture tirée (rafraîchissement, suite d'une liste) : la marque grandit et se redresse avec la
+ * Pastille Joutio d'un rafraîchissement tiré hors du module natif (onglets, image d'en-tête sur iOS) : la marque grandit et se redresse avec la
  * traction, son point doré s'allume au seuil, puis tourne autour d'elle jusqu'à la fin de la lecture. Sous mouvement
  * réduit : ni rotation ni orbite, le point clignote.
  */
-export function PullIndicator({ pull, refreshing, top = 0, bottom, threshold = PULL_THRESHOLD, scroll }: PullIndicatorProps) {
+export function PullIndicator({ pull, refreshing, top = 0, scroll }: PullIndicatorProps) {
   const { colors, radius } = useTheme()
   const reduced = useReducedMotion()
   const loading = useSharedValue(0)
@@ -103,7 +113,7 @@ export function PullIndicator({ pull, refreshing, top = 0, bottom, threshold = P
       leftHold.value = -1
       scheduleOnUI(() => {
         'worklet'
-        kept.value = Math.min(1, pull.value / threshold)
+        kept.value = Math.min(1, pull.value / PULL_THRESHOLD)
       })
       animateTo(loading, 1, 'base', reduced)
       turn.value = 0
@@ -120,25 +130,25 @@ export function PullIndicator({ pull, refreshing, top = 0, bottom, threshold = P
       leftHold.value = scroll ? Math.max(0, -scroll.value) : -1
     })
     animateTo(loading, 0, 'exit', reduced)
-  }, [refreshing, reduced, loading, turn, scroll, leftHold, kept, pull, threshold])
+  }, [refreshing, reduced, loading, turn, scroll, leftHold, kept, pull])
 
   useAnimatedReaction(
-    () => pull.value >= threshold,
+    () => pull.value >= PULL_THRESHOLD,
     (armed, was) => {
       if (armed && was === false && !reduced) pop.value = withSequence(withTiming(1.35, { duration: 120 }), withTiming(1, { duration: 160 }))
     },
-    [threshold, reduced],
+    [reduced],
   )
 
   // Une valeur dérivée, pas une fonction : une animation ne suit pas les valeurs lues à travers une fonction capturée,
   // la pastille restait alors affichée après la lecture.
-  const amount = useDerivedValue(() => Math.max(loading.value, kept.value, Math.min(1, pull.value / threshold)))
+  const amount = useDerivedValue(() => Math.max(loading.value, kept.value, Math.min(1, pull.value / PULL_THRESHOLD)))
   // Inclinaison de la marque : elle se redresse avec la traction, puis reste droite pendant et après la lecture (la
   // sortie ne rembobine rien). Un quart de tour au plus : au-delà, le « j » ne se lit plus.
-  const tilt = useDerivedValue(() => (reduced || loading.value > 0 ? 0 : (Math.min(1, pull.value / threshold) - 1) * TILT))
+  const tilt = useDerivedValue(() => (reduced || loading.value > 0 ? 0 : (Math.min(1, pull.value / PULL_THRESHOLD) - 1) * TILT))
   const disc = useAnimatedStyle(() => {
     // Au-delà du seuil, la pastille résiste comme un ressort.
-    const over = Math.max(0, pull.value / threshold - 1)
+    const over = Math.max(0, pull.value / PULL_THRESHOLD - 1)
     const stretch = over / (1 + over)
     // Pendant la lecture, elle s'efface à mesure que le défilement referme la place retenue, avant que le contenu passe
     // dessous ; à la fin, elle s'efface avec la remontée du contenu. `scroll` est sa position visible.
@@ -154,7 +164,7 @@ export function PullIndicator({ pull, refreshing, top = 0, bottom, threshold = P
   }))
   const dot = useAnimatedStyle(() => {
     // `refreshing` arrive avec le rendu, avant que `loading` ne parte : le point ne s'éteint pas entre-temps.
-    const lit = refreshing || loading.value > 0 || pull.value >= threshold
+    const lit = refreshing || loading.value > 0 || pull.value >= PULL_THRESHOLD
     const radiusNow = reduced ? HOME_RADIUS : HOME_RADIUS + (ORBIT_RADIUS - HOME_RADIUS) * loading.value
     // Avant l'orbite, le point suit la rotation de la marque.
     const angle = HOME_ANGLE + (reduced ? 0 : (tilt.value * Math.PI) / 180 + turn.value * 2 * Math.PI)
@@ -166,18 +176,21 @@ export function PullIndicator({ pull, refreshing, top = 0, bottom, threshold = P
   })
 
   return (
-    <View
-      pointerEvents="none"
-      style={[
-        { position: 'absolute', left: 0, right: 0, alignItems: 'center', zIndex: 30 },
-        bottom === undefined ? { top: top + tokens.space[3] } : { bottom: bottom + tokens.space[3] },
-      ]}
-    >
+    <View pointerEvents="none" style={[{ position: 'absolute', left: 0, right: 0, alignItems: 'center', zIndex: 30 }, { top: top + tokens.space[3] }]}>
       <Animated.View
         accessibilityElementsHidden={!refreshing}
         accessibilityState={{ busy: refreshing }}
         style={[
-          { width: DISC, height: DISC, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+          {
+            width: DISC,
+            height: DISC,
+            borderRadius: radius.full,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: colors.surface,
+            borderWidth: 1,
+            borderColor: colors.border,
+          },
           disc,
         ]}
       >
@@ -198,18 +211,15 @@ export function PullIndicator({ pull, refreshing, top = 0, bottom, threshold = P
  * la laisse immobile, le rebond natif s'y ajoute sans saut, et défiler la referme à mesure (`holdLift`). Les onglets
  * retiennent leur page en natif (patch de la bibliothèque).
  */
-export function useRefreshHold(refreshing: boolean, scroll: SharedValue<number>, size = HOLD, pull?: SharedValue<number>) {
+export function useRefreshHold(refreshing: boolean, scroll: SharedValue<number>, size = HOLD) {
   const reduced = useReducedMotion()
   const held = useSharedValue(0)
 
   useEffect(() => {
-    // La retenue part de là où le doigt a laissé la page (Android) : partie de 0, elle remonterait puis redescendrait.
-    if (refreshing && pull && size > 0) held.value = Math.min(1, pull.value / size)
     animateTo(held, refreshing ? 1 : 0, refreshing ? 'base' : 'exit', reduced)
-  }, [refreshing, reduced, held, pull, size])
+  }, [refreshing, reduced, held])
 
-  // Android n'a pas de rebond : la traction (`pull`, 0 sur iOS) descend le contenu ici.
-  const hold = useDerivedValue(() => Math.max(holdLift(held.value, scroll.value, size), pull?.value ?? 0))
+  const hold = useDerivedValue(() => holdLift(held.value, scroll.value, size))
   const style = useAnimatedStyle(() => ({ transform: [{ translateY: hold.value }] }))
   // Position visible du contenu, pour la pastille.
   const shown = useDerivedValue(() => scroll.value - hold.value)
@@ -217,58 +227,76 @@ export function useRefreshHold(refreshing: boolean, scroll: SharedValue<number>,
 }
 
 export interface PullScrollProps {
-  onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void
-  onScrollBeginDrag?: () => void
-  onScrollEndDrag?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void
-  scrollEventThrottle?: number
+  nestedScrollEnabled?: boolean
   alwaysBounceVertical?: boolean
   overScrollMode?: 'never'
 }
 
-const distanceOf = (event: NativeSyntheticEvent<NativeScrollEvent>) => -(event.nativeEvent.contentOffset.y + (event.nativeEvent.contentInset?.top ?? 0))
+const SCROLL_PROPS: PullScrollProps = { nestedScrollEnabled: true, alwaysBounceVertical: true, overScrollMode: 'never' }
 
-/**
- * Enveloppe d'un défilement (`ScrollView`, `FlashList`) : `children` reçoit les propriétés à poser sur la liste, et
- * les compose avec les siennes. Sans `onRefresh`, rien ne change.
- */
-export function PullToRefresh({
-  onRefresh,
-  top,
-  children,
-}: {
+interface PullToRefreshProps {
   onRefresh?: () => Promise<unknown> | void
   top?: number
+  /** Image d'en-tête au-dessus du contenu (Android) : hauteur et place que son zoom sait couvrir. */
+  hero?: { height: number; hold: number }
   children: (props: PullScrollProps) => ReactElement
-}) {
-  const { refreshing, offset, scrolling, pull, release, stretch } = usePullRefresh(onRefresh)
-  const held = useRefreshHold(refreshing, offset, undefined, stretch.pull)
-  const props: PullScrollProps = onRefresh
-    ? {
-        onScroll: (event) => {
-          offset.value = -distanceOf(event)
-        },
-        onScrollBeginDrag: () => {
-          scrolling.value = true
-        },
-        onScrollEndDrag: (event) => {
-          scrolling.value = false
-          release(distanceOf(event))
-        },
-        scrollEventThrottle: 16,
-        alwaysBounceVertical: true,
-        overScrollMode: 'never',
-      }
-    : {}
-  if (!onRefresh) return children(props)
+}
+
+/**
+ * Tiré pour rafraîchir d'un défilement (`ScrollView`, `FlashList`), natif (`modules/joutio-refresh`) : geste, retenue
+ * et pastille sont faits par le système, JS ne reçoit que le relâcher et les crans de vibration. `children` pose les
+ * propriétés reçues sur sa liste. Sans `onRefresh`, rien ne change.
+ */
+export function PullToRefresh({ onRefresh, top, hero, children }: PullToRefreshProps) {
+  if (!onRefresh) return children({})
   return (
-    // Retenu pendant la lecture, le bas du contenu ne passe pas sur la barre basse.
-    <View style={{ flex: 1, overflow: 'hidden' }}>
-      <GestureDetector gesture={stretch.pan}>
-        <Animated.View style={[{ flex: 1 }, held.style]} collapsable={false}>
-          {children(props)}
-        </Animated.View>
-      </GestureDetector>
-      <PullIndicator pull={pull} refreshing={refreshing} top={top} scroll={held.shown} />
-    </View>
+    <NativePull onRefresh={onRefresh} top={top} hero={hero}>
+      {children}
+    </NativePull>
+  )
+}
+
+function NativePull({ onRefresh, top = 0, hero, children }: PullToRefreshProps & { onRefresh: () => Promise<unknown> | void }) {
+  const { colors } = useTheme()
+  const reducedMotion = useReducedMotion()
+  const { refreshing, refresh, felt } = useGuardedRefresh(onRefresh)
+  const state = useRef(PULL_HAPTIC_REST)
+
+  return (
+    <NativeRefresh
+      style={{ flex: 1 }}
+      refreshing={refreshing}
+      reducedMotion={reducedMotion}
+      threshold={PULL_THRESHOLD}
+      pillTop={top}
+      hold={hero?.hold}
+      heroHeight={hero?.height}
+      marks={PULL_HAPTIC_MARKS}
+      baseDuration={tokens.motion.base.duration}
+      exitDuration={tokens.motion.exit.duration}
+      surfaceColor={colors.surface}
+      borderColor={colors.border}
+      textColor={colors.text}
+      accentColor={colors.accent}
+      mutedColor={colors.muted}
+      onPullRefresh={() => {
+        refresh()
+      }}
+      onPullMark={(event) => {
+        // Relâcher : rien à faire vibrer, la montée repart de zéro.
+        if (event.nativeEvent.progress < 0) {
+          state.current = PULL_HAPTIC_REST
+          return
+        }
+        const next = pullHapticStep(state.current, event.nativeEvent.progress)
+        state.current = next.state
+        if (!next.tick) return
+        if (next.tick === 'armed') felt.current = true
+        if (next.tick === 'disarm') felt.current = false
+        haptic(NAMES[next.tick])
+      }}
+    >
+      {children(SCROLL_PROPS)}
+    </NativeRefresh>
   )
 }

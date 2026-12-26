@@ -66,8 +66,8 @@ export function ListRow({
   const { colors } = useTheme()
   const stateRole = STATE_ROLES[control]
   const SelectIcon = control === 'radio' ? (on ? RadioButtonIcon : CircleIcon) : on ? CheckCircleIcon : CircleIcon
-  // Un choix (case, radio) se lit en entier : son libellé et son aide passent à la ligne.
-  const lines = control === 'check' || control === 'radio' ? undefined : 1
+  // Le libellé se lit en entier. L'aide aussi pour un choix (case, radio) et une ligne d'information ; ailleurs elle est tronquée.
+  const subLines = control === 'check' || control === 'radio' || control === 'none' ? undefined : 1
   const textColor = destructive ? colors.wrong : colors.text
   // Sans action ni état : ligne d'information, lue comme du texte.
   const interactive = Boolean(stateRole || onPress)
@@ -104,11 +104,11 @@ export function ListRow({
       )}
       {IconComponent && <IconComponent size={20} color={destructive ? colors.wrong : colors.muted} />}
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text numberOfLines={lines} color={textColor} weight={strong ? '600' : undefined}>
+        <Text color={textColor} weight={strong ? '600' : undefined}>
           {label}
         </Text>
         {!!sub && (
-          <Text variant="caption" color="muted" numberOfLines={lines}>
+          <Text variant="caption" color="muted" numberOfLines={subLines}>
             {sub}
           </Text>
         )}
@@ -117,12 +117,21 @@ export function ListRow({
       {control === 'toggle' && <Switch embedded label={label} checked={on} disabled={disabled} loading={loading} onChange={(value) => onToggle?.(value)} />}
       {!loading && control === 'chevron' && (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.space[2] }}>
-          {!!value && <Text color="muted">{value}</Text>}
+          {/* Une seule ligne : Android mesure parfois trop court et renvoyait la fin (« 7 / 7 ») à une ligne masquée. */}
+          {!!value && (
+            <Text color="muted" numberOfLines={1}>
+              {value}
+            </Text>
+          )}
           {badge !== undefined && badge > 0 && <CountBadge count={badge} />}
           <CaretRightIcon size={14} color={colors.muted} />
         </View>
       )}
-      {!loading && control === 'value' && <Text color="muted">{value}</Text>}
+      {!loading && control === 'value' && (
+        <Text color="muted" numberOfLines={1}>
+          {value}
+        </Text>
+      )}
       {!loading && (control === 'check' || control === 'radio') && <SelectIcon size={24} weight={on ? 'fill' : 'regular'} color={on ? colors.accentInk : colors.muted} />}
       {!last && (
         <View

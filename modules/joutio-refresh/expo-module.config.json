@@ -1,0 +1,1 @@
+{"platforms":["apple","android"],"apple":{"modules":["JoutioRefreshModule","JoutioLoadMoreModule"]},"android":{"modules":["com.joutio.refresh.JoutioRefreshModule","com.joutio.refresh.JoutioLoadMoreModule"]}}

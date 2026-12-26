@@ -1,4 +1,5 @@
 import { nextStreakMilestone, type BadgeItem } from '@joutio/client/player'
+import { errorText } from '@/lib/errors'
 import { isBonusRound, ROUNDS, useResultScreen, type ResultScreen, type ReviewRound } from '@joutio/client/game'
 import { titleLabel, type MasteryTier } from '@joutio/client/topics'
 import { useState } from 'react'
@@ -11,6 +12,7 @@ import {
   EloSummary,
   EmptyState,
   FlagIcon,
+  GiftIcon,
   IconButton,
   LightningIcon,
   MasteryRing,
@@ -42,10 +44,11 @@ import { formatNumber, tierLabel } from '@/features/topic/lib/format'
 import { useLanguage, useT } from '@/lib/i18n'
 import { router } from '@/shared/navigation/router'
 import { playerAvatar } from '@/shared/utils/avatar'
-import { botTier, tierOf } from '@/shared/utils/tier'
+import { botTier, rankOf, tierOf } from '@/shared/utils/tier'
 import { useRematchRequest } from '../hooks/use-rematch-request'
 import { DuelReview } from './duel-review'
 import { ResultPages } from './result-pages'
+import { ResultProgress } from './result-progress'
 
 /** Hauteur des pages sous laquelle le résultat passe en compact (`resultat.md` § 4 bis) : l'iPhone Duo plié y passe. */
 const COMPACT_RESULT_HEIGHT = 640
@@ -90,10 +93,9 @@ function streakOf(rounds: readonly ReviewRound[], side: 'myAnswer' | 'opponentAn
   })
 }
 
-
 interface DuelResultProps {
   gameId: string
-  /** Faux pour une partie consultée depuis l'historique : les déblocages ont déjà été célébrés. */
+  /** Faux pour une partie consultée depuis l'historique : les déblocages ne s'ouvrent pas d'eux-mêmes. */
   celebrate?: boolean
 }
 
@@ -114,7 +116,7 @@ export function DuelResult({ gameId, celebrate = true }: DuelResultProps) {
         <EmptyState
           icon={WarningCircleIcon}
           title={t('result.loadError')}
-          description={t('home.errorText')}
+          description={errorText(result.error)}
           action={
             <View style={{ gap: tokens.space[3], alignSelf: 'stretch' }}>
               <Button style={{ alignSelf: 'center' }} loading={result.isRefetching} onPress={() => void result.refetch()}>
@@ -178,7 +180,13 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
   const ratedTier = opponentRating === null ? undefined : tierOf(opponentRating)
   // Le robot n'a pas d'Elo : son cadre suit sa difficulté.
   const opponentTier = data.botDifficulty ? botTier(data.botDifficulty) : ratedTier
-  const unlocks = celebrate && !sequenceDone ? unlocksOf(data) : []
+  // Récompenses de la partie : célébrées à la fin du duel, revues ensuite par le bouton de la barre.
+  const rewards = unlocksOf(data)
+  const unlocks = sequenceDone ? [] : rewards
+  const replayRewards = () => {
+    setStep(0)
+    setSequenceDone(false)
+  }
   const mastery = data.mastery
 
   // ─── Séquence de déblocages : une page par déblocage, balayables ───
@@ -195,7 +203,7 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
             : current.kind === 'rank'
               ? t('result.shareRank', { tier: tierLabel(current.tier) })
               : current.kind === 'badge'
-                ? t('result.shareBadge', { badge: badgeUnlockOf(current.badge, t).name })
+                ? t('result.shareBadge', { badge: badgeUnlockOf(current.badge, t, language).name })
                 : t('result.shareTitle', { topic: topicName }),
       })
     const pages = unlocks.map((unlock) => {
@@ -217,7 +225,7 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
         )
       }
       if (unlock.kind === 'badge') {
-        const shown = badgeUnlockOf(unlock.badge, t)
+        const shown = badgeUnlockOf(unlock.badge, t, language)
         return (
           <BadgeUnlock
             key={`badge-${unlock.badge.code}`}
@@ -226,6 +234,8 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
             family={shown.family}
             icon={shown.icon}
             text={shown.text}
+            next={shown.next}
+            nextRule={shown.nextRule}
           />
         )
       }
@@ -257,34 +267,25 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
   // ─── Résultat ───
   const outcomeLabel = { win: t('result.win'), loss: t('mobile.result.loss'), draw: t('mobile.result.draw'), forfeit: t('result.forfeit') }[outcome]
   const chatRecap = t('result.chatRecap', { topic: topicName, outcome: outcomeLabel, mine: myScore, theirs: theirScore })
-  const nextTier = myTier ? ORDER[ORDER.indexOf(myTier) + 1] : undefined
-  const nextElo = nextTier
-    ? tokens.tier[nextTier].minElo > rating
-      ? t('result.nextEloLeft', {
-          tier: tierLabel(nextTier),
-          elo: formatNumber(tokens.tier[nextTier].minElo),
-          left: formatNumber(tokens.tier[nextTier].minElo - rating),
-        })
-      : t('result.nextElo', { tier: tierLabel(nextTier), elo: formatNumber(tokens.tier[nextTier].minElo) })
-    : undefined
   const pendingReward = data.reward === null
+  const { tier, floor, next } = rankOf(rating)
   const eloSummary = (
     <EloSummary
       compact={compact}
       elo={rating}
       delta={data.elo?.rated ? data.elo.ratingChange : 0}
-      // Écran court : sans le prochain rang, la place manque (2026-11-14).
-      next={compact ? undefined : nextElo}
+      rank={tierLabel(tier)}
+      floor={floor}
+      next={next && { rank: tierLabel(next.tier), at: next.at }}
     />
   )
-  const masteryRing = (
+  const masteryRing = (size: number) => (
     <MasteryRing
       tier={mastery ? tierLabel(mastery.tier as TierCode) : '—'}
       next={mastery?.nextTier ? tierLabel(mastery.nextTier as TierCode) : undefined}
       gained={mastery?.xpGained ?? 0}
       remaining={mastery?.remainingXp ?? 0}
-      size={compact ? 104 : 150}
-      compact={compact}
+      size={size}
       state={pendingReward ? 'pending' : 'done'}
     />
   )
@@ -312,14 +313,27 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
                       }
                     />
                   )}
-                  {opponentId && <IconButton icon={FlagIcon} label={t('result.reportPlayer', { name: opponentName })} onPress={() =>
-                      router.push({
-                        pathname: '/report/player/[playerId]',
-                        params: { playerId: opponentId, name: opponentName, gameId, subtitle: t('result.reportContext', { topic: topicName }), canBlock: '1' },
-                      })
-                    } />}
+                  {opponentId && (
+                    <IconButton
+                      icon={FlagIcon}
+                      label={t('result.reportPlayer', { name: opponentName })}
+                      onPress={() =>
+                        router.push({
+                          pathname: '/report/player/[playerId]',
+                          params: {
+                            playerId: opponentId,
+                            name: opponentName,
+                            gameId,
+                            subtitle: t('result.reportContext', { topic: topicName }),
+                            canBlock: '1',
+                          },
+                        })
+                      }
+                    />
+                  )}
                 </>
               )}
+              {rewards.length > 0 && <IconButton icon={GiftIcon} label={t('result.rewards')} onPress={replayRewards} />}
             </View>
             <IconButton icon={XIcon} label={t('result.quit')} onPress={() => router.back()} />
           </View>
@@ -354,26 +368,17 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
                         onOpen: bot ? undefined : openPlayer(opponentId),
                       }}
                     />
-                    <View style={{ flex: 1, justifyContent: 'space-evenly', gap: tokens.space[5], paddingVertical: tokens.space[5] }}>
                     {bot || cancelled ? (
-                      <Notice
-                        tone="training"
-                        title={cancelled ? t('result.cancelled') : t('room.training')}
-                        message={cancelled ? t('result.cancelledText') : t('result.trainingText')}
-                      />
-                    ) : // Écran court : l'Elo et la maîtrise côte à côte, sans jamais passer à la ligne (la page ne défile pas) ; sinon deux blocs répartis dans la page.
-                    compact ? (
-                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: tokens.space[4] }}>
-                        {eloSummary}
-                        {masteryRing}
+                      <View style={{ flex: 1, justifyContent: 'center', paddingVertical: tokens.space[5] }}>
+                        <Notice
+                          tone="training"
+                          title={cancelled ? t('result.cancelled') : t('room.training')}
+                          message={cancelled ? t('result.cancelledText') : t('result.trainingText')}
+                        />
                       </View>
                     ) : (
-                      <>
-                        {eloSummary}
-                        {masteryRing}
-                      </>
+                      <ResultProgress compact={compact} rank={eloSummary} mastery={masteryRing} />
                     )}
-                    </View>
                     <View style={{ flexDirection: 'row', gap: tokens.space[3] }}>
                       <View style={{ flex: 1 }}>
                         {bot ? (

@@ -23,15 +23,11 @@ export function ChallengePlayerSheet({ player, onClose, onSent }: { player: Play
       busy={challenge.isPending}
       onPick={(topic) => {
         if (!target || challenge.isPending) return
-        challenge.mutate(
-          { topic, opponent: target },
-          {
-            onSuccess: () => {
-              onSent?.()
-              onClose()
-            },
-          },
-        )
+        const closeSheets = () => {
+          onSent?.()
+          onClose()
+        }
+        challenge.mutate({ topic, opponent: target }, { onSuccess: closeSheets, onLeave: closeSheets })
       }}
     />
   )

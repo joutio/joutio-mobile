@@ -29,6 +29,7 @@ import { ChallengePlayerSheet } from './challenge-player-sheet'
 import { playerAvatar } from '@/shared/utils/avatar'
 import { feedFooterProps, pagedQuery } from '@/shared/utils/paging'
 import { useT } from '@/lib/i18n'
+import { errorText } from '@/lib/errors'
 
 const GUTTER = tokens.space[5]
 
@@ -110,7 +111,7 @@ function PeopleList({
           <EmptyState
             icon={WarningCircleIcon}
             title={t('mobile.social.loadFailed')}
-            description={t('home.errorText')}
+            description={errorText(list.error)}
             action={
               <Button style={{ alignSelf: 'center' }} loading={list.isRefetching} onPress={() => void list.refetch()}>
                 {t('callback.retry')}

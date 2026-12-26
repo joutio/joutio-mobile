@@ -1,16 +1,10 @@
-import { PSEUDONYM_PROBLEMS, pseudonymIssue, usePseudonymAvailability, type PseudonymIssue } from '@joutio/client/player'
-import type { ApiError } from '@joutio/client/core/types'
+import { pseudonymIssue, usePseudonymAvailability, type PseudonymIssue } from '@joutio/client/player'
 import { useEffect, useState } from 'react'
-import { toast } from '@/design-system'
 import { t } from '@/lib/i18n'
+import { toastError } from '@/lib/errors'
 
-/** Refus d'un champ du profil : pseudonyme pris ou invalide, sinon l'erreur générique. Passé à `mutate(v, { onError })`. */
-export function profileSaveError(error: unknown) {
-  const type = (error as ApiError | undefined)?.type
-  if (type === PSEUDONYM_PROBLEMS.taken) toast.error(t('settings.pseudonymTaken'))
-  else if (type === PSEUDONYM_PROBLEMS.invalid) toast.error(pseudonymRules())
-  else toast.error(t('settings.saveError'), { description: t('home.errorText') })
-}
+/** Refus d'un champ du profil (pseudonyme pris ou invalide, ou autre raison du serveur). Passé à `mutate(v, { onError })`. */
+export const profileSaveError = (error: unknown) => toastError(error, t('settings.saveError'))
 
 /** Règle du pseudonyme, dans la langue courante (lue à l'appel). */
 export const pseudonymRules = () => t('settings.pseudonymRules')

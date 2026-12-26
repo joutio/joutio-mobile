@@ -3,11 +3,12 @@ import { birthDateSchema, BIRTH_DATE_PROBLEMS, isoDay } from '@joutio/client/acc
 import { Controller, useForm } from 'react-hook-form'
 import { ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { Button, CakeIcon, Notice, ProhibitIcon, Text, toast, tokens, useTheme } from '@/design-system'
+import { Button, CakeIcon, Notice, ProhibitIcon, Text, tokens, useTheme } from '@/design-system'
 import { BirthDatePicker } from '@/shared/components/birth-date-picker'
 import { useT } from '@/lib/i18n'
 import { useCompleteBirthDate } from '../hooks/use-login'
 import { useSignInExpiry } from '../hooks/use-sign-in-expiry'
+import { toastError } from '@/lib/errors'
 
 /**
  * Date de naissance (`onboarding.md`) : action de connexion qu'identity demande aux comptes récents (`BIRTH_DATE`),
@@ -28,7 +29,7 @@ export function BirthDateScreen({ signInId }: { signInId: string }) {
       onError: (error) => {
         if (expired(error)) return
         if (error.type === BIRTH_DATE_PROBLEMS.underage) form.setError('birthDate', { message: 'tooYoung.title' })
-        else toast.error(t('birth.error'), { description: t('home.errorText') })
+        else toastError(error, t('birth.error'))
       },
     }),
   )

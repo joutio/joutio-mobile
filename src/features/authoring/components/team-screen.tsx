@@ -6,14 +6,17 @@ import {
   Button,
   EmptyState,
   SearchField,
-  IconButton,
+  FloatingButton,
+  FLOATING_CLEARANCE,
   ListGroup,
   ListRow,
   MobileSheet,
   MobileTopBar,
   PlayerRow,
   Screen,
-  SectionHeader,
+  Skeleton,
+  TabScrollView,
+  TabsScrollView,
   ShieldCheckIcon,
   showDialog,
   Text,
@@ -35,15 +38,41 @@ import { useDebounced } from '@/shared/hooks/use-debounced'
 import { playerAvatar } from '@/shared/utils/avatar'
 import { useWorkshopCommand } from '../hooks/use-authoring'
 import { useT } from '@/lib/i18n'
+import { errorText } from '@/lib/errors'
+
+const PAGE = { paddingHorizontal: tokens.space[5], paddingTop: tokens.space[1], paddingBottom: tokens.space[8] }
 
 /** Un joueur à inviter ; un compte suspendu n'est pas proposé. */
-function CandidateRow({ player, last, loading, disabled, onPick }: { player: PlayerCard; last: boolean; loading: boolean; disabled: boolean; onPick: () => void }) {
+function CandidateRow({
+  player,
+  last,
+  loading,
+  disabled,
+  onPick,
+}: {
+  player: PlayerCard
+  last: boolean
+  loading: boolean
+  disabled: boolean
+  onPick: () => void
+}) {
   if (player.suspended) return null
-  return <PlayerRow name={player.pseudonym} premium={player.premium} chevron last={last} loading={loading} disabled={disabled} src={playerAvatar(player)} onPress={onPick} />
+  return (
+    <PlayerRow
+      name={player.pseudonym}
+      premium={player.premium}
+      chevron
+      last={last}
+      loading={loading}
+      disabled={disabled}
+      src={playerAvatar(player)}
+      onPress={onPick}
+    />
+  )
 }
 
 /**
- * Équipe (`creation.md` § 1, `TeamScreen`) : administrateurs et rédacteurs. Le créateur n'est pas modifiable ; une ligne
+ * Équipe (`creation.md` § 1, `TeamScreen`) : onglets Administrateurs et Rédacteurs, bouton flottant sur le second. Le créateur n'est pas modifiable ; une ligne
  * ouvre une feuille (changer le rôle, retirer après confirmation). Inviter cherche parmi les joueurs hors de l'équipe
  * (`TeamCandidatesScreen`) ; sans équipe Premium, la feuille Premium s'ouvre.
  */
@@ -55,7 +84,7 @@ export function TeamScreen() {
   const addMember = useAddTopicMember()
   const updateRole = useUpdateTopicMemberRole()
   const removeMember = useRemoveTopicMember()
-  const change = useWorkshopCommand({ error: 'workshop.teamError', description: 'workshop.teamErrorText' })
+  const change = useWorkshopCommand({ error: 'workshop.teamError' })
   const [selected, setSelected] = useState<TeamMemberItem>()
   const [adding, setAdding] = useState(false)
   const [query, setQuery] = useState('')
@@ -82,23 +111,13 @@ export function TeamScreen() {
     })
   return (
     <Screen
+      scroll={false}
       header={
         <MobileTopBar
           variant="inline"
           title={t('workshop.team')}
           back={name}
           onBack={() => router.back()}
-          right={
-            manage ? (
-              <IconButton
-                icon={UserPlusIcon}
-                label={t('workshop.invite')}
-                variant="plain"
-                tone="accent"
-                onPress={() => (addMembers ? setAdding(true) : showPremium('team'))}
-              />
-            ) : undefined
-          }
         />
       }
       overlay={
@@ -145,7 +164,14 @@ export function TeamScreen() {
             // Recherche collée en haut, hors de la liste : les lignes défilent dessous sans la chevaucher.
             stickyHeader={<SearchField label={t('play.searchPlayer')} value={query} onChange={setQuery} placeholder={t('play.searchPlayer')} />}
           >
-            {candidates.isError && <Text>{t('mobile.authoring.searchFailed')}</Text>}
+            {candidates.isError && <Text>{errorText(candidates.error)}</Text>}
+            {candidates.isPending && (
+              <View accessibilityLabel={t('home.loading')} style={{ gap: tokens.space[3] }}>
+                {Array.from({ length: 4 }, (_, index) => (
+                  <Skeleton key={index} shape="row" style={{ height: 64 }} />
+                ))}
+              </View>
+            )}
             {found.length > 0 && (
               <ListGroup>
                 {found.map(({ player }, index) => (
@@ -171,58 +197,77 @@ export function TeamScreen() {
           </MobileSheet>
         </>
       }
-      contentStyle={{ paddingHorizontal: tokens.space[5], paddingTop: tokens.space[1], paddingBottom: tokens.space[8], gap: tokens.space[6] }}
     >
       {team.isPending ? (
-        <Text>{t('mobile.authoring.teamLoading')}</Text>
+        <View accessibilityLabel={t('home.loading')} style={[PAGE, { gap: tokens.space[3] }]}>
+          {Array.from({ length: 4 }, (_, index) => (
+            <Skeleton key={index} shape="row" style={{ height: 64 }} />
+          ))}
+        </View>
       ) : team.isError ? (
         <EmptyState
           icon={UserPlusIcon}
           title={t('workshop.teamUnavailable')}
+          description={errorText(team.error)}
           action={<Button onPress={() => void team.refetch()}>{t('callback.retry')}</Button>}
         />
       ) : (
-        <>
-          {(['ADMIN', 'WRITER'] as const).map((role) => {
-            const members = (team.data?.members ?? []).filter((member) =>
-              role === 'ADMIN' ? member.role === 'CREATOR' || member.role === 'ADMIN' : member.role === 'WRITER',
-            )
-            return (
-              <View key={role} style={{ gap: tokens.space[3] }}>
-                <SectionHeader title={t('common.labelCount', { label: t(role === 'ADMIN' ? 'workshop.admins' : 'workshop.writers'), count: members.length })} />
-                {members.length > 0 && (
-                  <ListGroup surface="surface">
-                    {members.map((member, index) => (
-                      <PlayerRow
-                        key={member.player.playerId}
-                        name={member.player.pseudonym}
-                        premium={member.player.premium}
-                        src={playerAvatar(member.player)}
-                        sub={
-                          member.role === 'CREATOR'
-                            ? t('workshop.creator')
-                            : member.role === 'ADMIN' && !member.player.premium
-                              ? t('mobile.authoring.editorPremium')
-                              : undefined
-                        }
-                        chevron={member.role !== 'CREATOR' && manage}
-                        last={index === members.length - 1}
-                        disabled={change.pending}
-                        onPress={member.role !== 'CREATOR' && manage ? () => setSelected(member) : undefined}
-                      />
-                    ))}
-                  </ListGroup>
-                )}
-              </View>
-            )
+        <TabsScrollView
+          label={t('workshop.team')}
+          floating={(tab) =>
+            tab === 'WRITER' && manage ? (
+              <FloatingButton icon={UserPlusIcon} onPress={() => (addMembers ? setAdding(true) : showPremium('team'))}>
+                {t('workshop.invite')}
+              </FloatingButton>
+            ) : null
+          }
+          pages={(['ADMIN', 'WRITER'] as const).map((role) => {
+            const members = (team.data?.members ?? []).filter((member) => (member.role === 'WRITER') === (role === 'WRITER'))
+            return {
+              value: role,
+              label: t('common.labelCount', { label: t(role === 'ADMIN' ? 'workshop.admins' : 'workshop.writers'), count: members.length }),
+              content: (
+                <TabScrollView showsVerticalScrollIndicator={false} contentContainerStyle={role === 'WRITER' && manage ? [PAGE, { paddingBottom: FLOATING_CLEARANCE }] : PAGE}>
+                  {members.length > 0 ? (
+                    <View style={{ gap: tokens.space[4] }}>
+                      <ListGroup surface="surface">
+                        {members.map((member, index) => (
+                          <PlayerRow
+                            key={member.player.playerId}
+                            name={member.player.pseudonym}
+                            premium={member.player.premium}
+                            src={playerAvatar(member.player)}
+                            sub={
+                              member.role === 'CREATOR'
+                                ? t('workshop.creator')
+                                : member.role === 'ADMIN' && !member.player.premium
+                                  ? t('mobile.authoring.editorPremium')
+                                  : undefined
+                            }
+                            chevron={member.role !== 'CREATOR' && manage}
+                            last={index === members.length - 1}
+                            disabled={change.pending}
+                            onPress={member.role !== 'CREATOR' && manage ? () => setSelected(member) : undefined}
+                          />
+                        ))}
+                      </ListGroup>
+                      <Text variant="caption" color="muted">
+                        {t('mobile.authoring.rolesText')}
+                      </Text>
+                      {role === 'ADMIN' && (
+                        <Text variant="caption" color="muted">
+                          {t('mobile.authoring.adminPremiumText')}
+                        </Text>
+                      )}
+                    </View>
+                  ) : (
+                    <EmptyState icon={UserPlusIcon} title={t('workshop.noWriter')} description={t('workshop.noWriterText')} />
+                  )}
+                </TabScrollView>
+              ),
+            }
           })}
-          <Text variant="caption" color="muted">
-            {t('mobile.authoring.rolesText')}
-          </Text>
-          <Text variant="caption" color="muted">
-            {t('mobile.authoring.adminPremiumText')}
-          </Text>
-        </>
+        />
       )}
     </Screen>
   )

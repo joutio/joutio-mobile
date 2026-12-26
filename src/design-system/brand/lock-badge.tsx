@@ -3,8 +3,11 @@ import { View, type StyleProp, type ViewStyle } from 'react-native'
 import { LockSimpleIcon } from '../icons'
 import { useTheme } from '../theme/theme-provider'
 
-/** Traitement commun à tout élément de rang verrouillé (`opacity-40 grayscale` du lab). */
-export const LOCKED_STYLE = { opacity: 0.4, filter: [{ grayscale: 1 }] } satisfies ViewStyle
+/**
+ * Élément de rang verrouillé (`opacity-40 grayscale` du lab). iOS ignore le filtre `grayscale` : le gris est porté par
+ * les images (`*-locked.png`, `npm run assets:sync`) et les couleurs (`greyscale`), pas par ce style.
+ */
+export const LOCKED_STYLE = { opacity: 0.4 } satisfies ViewStyle
 
 /** Pastille cadenas, à positionner dans un parent relatif. Décorative : le parent annonce « verrouillé ». */
 export const LockBadge = memo(function LockBadge({ size, style }: { size: number; style?: StyleProp<ViewStyle> }) {

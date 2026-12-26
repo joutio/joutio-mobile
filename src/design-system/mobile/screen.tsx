@@ -1,6 +1,6 @@
 import { ScrollEdgeContext } from './scroll-edge'
 import { BottomBarBackground } from './glass'
-import { TopBannerAnchor, TopBannerFrame, useScreenTopInset } from './top-banner'
+import { TopBannerFrame, useScreenTopInset } from './top-banner'
 import { scrollEdgeProgress } from './header-geometry'
 import { useBottomInset, withBottomInset } from './tab-bar-inset'
 import { FloatingSlot } from './floating-slot'
@@ -144,23 +144,10 @@ export function Screen({
       {...keyboardProps}
       showsVerticalScrollIndicator={false}
       contentInsetAdjustmentBehavior="never"
-      alwaysBounceVertical={pull.alwaysBounceVertical}
-      overScrollMode={pull.overScrollMode}
+      {...pull}
       {...scrollProps}
       scrollEventThrottle={scrollProps?.scrollEventThrottle ?? 16}
       {...scrollHandlers}
-      onScroll={(event) => {
-        pull.onScroll?.(event)
-        scrollHandlers.onScroll(event)
-      }}
-      onScrollBeginDrag={(event) => {
-        pull.onScrollBeginDrag?.()
-        scrollProps?.onScrollBeginDrag?.(event)
-      }}
-      onScrollEndDrag={(event) => {
-        pull.onScrollEndDrag?.(event)
-        scrollProps?.onScrollEndDrag?.(event)
-      }}
       style={{ flex: 1, backgroundColor: colors.bg }}
       contentContainerStyle={withBottomInset([{ paddingBottom: 0 }, contentStyle], floating ? bottom + FLOATING_CLEARANCE : bottom)}
     >
@@ -182,12 +169,15 @@ export function Screen({
     </PullToRefresh>
   )
   const bar = bottomBar && (
-    <TopBannerAnchor style={{ paddingBottom: safeBottom }} onLayout={stickyBottomBar ? (event) => setStickyHeight(event.nativeEvent.layout.height - safeBottom) : undefined}>
+    <View
+      style={{ paddingBottom: safeBottom }}
+      onLayout={stickyBottomBar ? (event) => setStickyHeight(event.nativeEvent.layout.height - safeBottom) : undefined}
+    >
       <BottomBarBackground />
       {bottomBar}
       {/* Filet haut permanent (2026-11-19), défilement ou non. Après la barre : son fond ne couvre pas le filet. */}
       <HeaderSeparator edge="top" />
-    </TopBannerAnchor>
+    </View>
   )
   const extras = (
     <>
@@ -201,23 +191,19 @@ export function Screen({
   return (
     <TopBannerFrame style={{ backgroundColor: colors.bg }}>
       <KeyboardGapContext.Provider value={keyboardGap}>
-      <StickyHeaderContext.Provider value={headerContext}>
-        <ScrollEdgeContext.Provider value={headerOffset}>
-          <View collapsable={false} style={{ paddingTop: screenTop, zIndex: 30, elevation: 1, shadowColor: 'transparent' }}>
-            {header}
-            {header && <HeaderSeparator progress={separator} />}
-          </View>
-          {scroll ? (
-            scroller
-          ) : (
-            <View style={[{ flex: 1, paddingBottom: bottom }, contentStyle]}>{children}</View>
-          )}
-          <View style={{ height: 0, zIndex: 10 }}>
-            <FloatingSlot bottom={bottom}>{floating}</FloatingSlot>
-          </View>
-          {extras}
-        </ScrollEdgeContext.Provider>
-      </StickyHeaderContext.Provider>
+        <StickyHeaderContext.Provider value={headerContext}>
+          <ScrollEdgeContext.Provider value={headerOffset}>
+            <View collapsable={false} style={{ paddingTop: screenTop, zIndex: 30, elevation: 1, shadowColor: 'transparent' }}>
+              {header}
+              {header && <HeaderSeparator progress={separator} />}
+            </View>
+            {scroll ? scroller : <View style={[{ flex: 1, paddingBottom: bottom }, contentStyle]}>{children}</View>}
+            <View style={{ height: 0, zIndex: 10 }}>
+              <FloatingSlot bottom={bottom}>{floating}</FloatingSlot>
+            </View>
+            {extras}
+          </ScrollEdgeContext.Provider>
+        </StickyHeaderContext.Provider>
       </KeyboardGapContext.Provider>
     </TopBannerFrame>
   )

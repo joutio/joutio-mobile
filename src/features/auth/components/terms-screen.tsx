@@ -1,10 +1,11 @@
 import { Linking, ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { Button, ScrollIcon, Text, toast, tokens, useTheme } from '@/design-system'
+import { Button, ScrollIcon, Text, tokens, useTheme } from '@/design-system'
 import { config } from '@/lib/config'
 import { useT } from '@/lib/i18n'
 import { useAcceptTerms } from '../hooks/use-login'
 import { useSignInExpiry } from '../hooks/use-sign-in-expiry'
+import { toastError } from '@/lib/errors'
 
 /**
  * Acceptation des CGU : action de connexion (`TERMS`) qu'identity demande tant que la version en vigueur n'est pas
@@ -61,7 +62,7 @@ export function TermsScreen({ signInId, version }: { signInId: string; version: 
           onPress={() =>
             accept.mutate(version, {
               onError: (error) => {
-                if (!expired(error)) toast.error(t('terms.error'), { description: t('home.errorText') })
+                if (!expired(error)) toastError(error, t('terms.error'))
               },
             })
           }

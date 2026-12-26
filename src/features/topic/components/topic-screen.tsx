@@ -40,6 +40,7 @@ import { GamesTab } from './games-tab'
 import { ProgressTab } from './progress-tab'
 import { CommentsSheet, PostSheet, useWall, WallTab } from './wall-tab'
 import { categoryKey, t, useT } from '@/lib/i18n'
+import { errorText } from '@/lib/errors'
 
 // MVP : conserver le Mur et ses maquettes pour sa réactivation.
 const WALL_ENABLED: boolean = false
@@ -142,7 +143,7 @@ export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
         <EmptyState
           icon={WarningCircleIcon}
           title={t('topic.errorTitle')}
-          description={t('home.errorText')}
+          description={errorText(screen.error)}
           action={
             <View style={{ alignSelf: 'center', flexDirection: 'row', gap: tokens.space[3] }}>
               <Button variant="gray" tone="neutral" onPress={() => router.back()}>
@@ -184,7 +185,15 @@ export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
             )}
             <ParallaxIconButton icon={ShareNetworkIcon} label={t('profile.share')} onPress={share} />
             {data && (
-              <Menu items={[{ label: t('topicReport.action'), icon: FlagIcon, onPress: () => router.push({ pathname: '/report/topic/[topicId]', params: { topicId, name } }) }]}>
+              <Menu
+                items={[
+                  {
+                    label: t('topicReport.action'),
+                    icon: FlagIcon,
+                    onPress: () => router.push({ pathname: '/report/topic/[topicId]', params: { topicId, name } }),
+                  },
+                ]}
+              >
                 {(open) => <ParallaxIconButton icon={DotsThreeVerticalIcon} label={t('player.more')} onPress={open} />}
               </Menu>
             )}

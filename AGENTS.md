@@ -33,7 +33,7 @@ src/
                   serveur, `realtime` : `createRealtime` de la lib)
   shared/         navigation (router protégé), stores, hooks, avatar, utils
   dev/            démos du catalogue (admin seulement)
-modules/          modules Expo locaux (bottom-load)   patches/  patch-package (réappliqués au postinstall)
+modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package (réappliqués au postinstall)
 ```
 
 - Tout s'importe depuis `@/design-system`.
@@ -59,6 +59,8 @@ modules/          modules Expo locaux (bottom-load)   patches/  patch-package (r
     sur une police personnalisée.
   - Icônes importées une à une dans `design-system/icons.ts` : le paquet entier charge 3 000
     modules.
+- **Gris** : iOS n'applique pas `filter: grayscale`. Un rang verrouillé passe par les images `*-locked.png`
+  (`npm run assets:sync`) et par `greyscale` / `greyscaleSvg` (`design-system/theme/greyscale.ts`).
 - **Composants Joutio seulement** (`design/specs/platforms/README.md`, gardé par `tests/native-components.test.cjs`) :
   - aucun composant natif là où un composant Joutio existe : ni `NativeTabs`, ni en-tête `native-stack`, ni
     `Switch`/`Alert`/`RefreshControl` de React Native ;
@@ -123,7 +125,7 @@ modules/          modules Expo locaux (bottom-load)   patches/  patch-package (r
   langue ; barre ‹ › OK : `fieldToolbar`.
 - **Listes** :
   - toute liste non bornée finit par `FeedFooter` ;
-  - le chargement de la suite passe par `DragToLoadMore` (geste natif `modules/bottom-load`, indicateur `PullIndicator`) ;
+  - le chargement de la suite passe par `DragToLoadMore` (geste et pastille natifs, `modules/joutio-refresh`, posés par `FeedFooter` autour de son annonce : `LoadMoreZone`) ;
   - un rail horizontal possède le geste dès le toucher ; ne jamais désactiver le pager par un état
     React en cours de geste ;
   - pager horizontal : `@expo/ui/community/pager-view`.
@@ -131,9 +133,14 @@ modules/          modules Expo locaux (bottom-load)   patches/  patch-package (r
   globale. La vibration monte avec la traction (`usePullHaptics`, `design/specs/components/contenu.md` § Tiré pour
   rafraîchir) ; `haptic('light')` au relâcher seulement si l'armement n'a pas été ressenti, par
   `useGuardedRefresh` (déjà intégré à `Screen`, `ParallaxScreen`, `CollapsibleTabsScreen`,
-  `useRefreshActive`). **Jamais de `RefreshControl`** : son inset laisse la liste décalée. Le geste est
-  `usePullRefresh` / `<PullToRefresh>` (rebond natif sur iOS ; sur Android la page suit le doigt de la même façon, par la
-  traction observée ; dans la bibliothèque d'onglets, le patch) et l'indicateur `PullIndicator`. Tout geste de défilement maison accepte le pavé tactile à deux doigts
+  `useRefreshActive`). **Jamais de `RefreshControl`** : son inset laisse la liste décalée. Trois porteurs du geste :
+  - `PullToRefresh` (`Screen`, listes, `ParallaxScreen` sur Android) : module `modules/joutio-refresh`, geste et
+    pastille natifs, seuls le relâcher et les crans de vibration reviennent en JS ; la liste prend les props rendues,
+    `nestedScrollEnabled` compris. Sous une image d'en-tête, le natif zoome la vue `joutio-hero` ;
+  - onglets : la bibliothèque (patch) et `PullIndicator` ;
+  - `ParallaxScreen` sur iOS : `usePullRefresh`, qui lit le rebond pour zoomer l'image, et `PullIndicator`.
+  Une prop de vue native ne porte jamais le nom d'un style (`top`…) : React le lirait comme de la mise en page.
+  Tout geste de défilement maison accepte le pavé tactile à deux doigts
   (`enableTrackpadTwoFingerGesture`, `allowedScrollTypesMask`).
   Interdits : un verrou ou un `setRefreshing` maison. `DragToLoadMore` vibre
   aussi une fois par chargement accepté.
@@ -157,7 +164,9 @@ modules/          modules Expo locaux (bottom-load)   patches/  patch-package (r
     sans contrôle d'origine (menu, sortie d'écran), il reçoit la promesse (`mutateAsync`, `confirm`, `leave`)
     (`design/specs/components/button.md` § Attente d'une action).
   - Aucune action optimiste : le bouton attend la réponse. Toasts et navigation passent à `mutate(v, { onSuccess,
-    onError })`, souvent dans un petit hook de feature (`use-play`, `use-social`, `use-topic`). L'atelier enveloppe
+    onError })`, souvent dans un petit hook de feature (`use-play`, `use-social`, `use-topic`). Erreurs : `toastError`
+    (action) et `errorText` (écran en échec) de `@/lib/errors`, jamais un message réseau écrit à la main
+    ([données](../../docs/frontend/donnees-et-etat.md)). L'atelier enveloppe
     ses commandes dans `useWorkshopCommand` (une ou plusieurs actions, feuille Premium sur un refus de plafond). Une
     sortie d'écran (supprimer, archiver, annuler un salon) attend la réponse, spinner jusqu'au départ (`leave` de
     l'atelier ; `useResetOnReturn` pour un écran resté monté).

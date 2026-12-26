@@ -5,12 +5,13 @@ import { Controller, useForm } from 'react-hook-form'
 import { useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 import { View } from 'react-native'
-import { Button, Field, FormScreen, ListGroup, ListRow, Text, toast, tokens } from '@/design-system'
+import { Button, Field, FormScreen, ListGroup, ListRow, Text, tokens } from '@/design-system'
 import { BlockPlayerDialog } from '@/features/social/components/block-player-dialog'
 import { useBlockPlayer } from '@/features/social/hooks/use-social'
 import { currentLanguage, t, useT } from '@/lib/i18n'
 import { router } from '@/shared/navigation/router'
 import { useReportedQuestions } from '../reported-store'
+import { toastError } from '@/lib/errors'
 
 const PLAYER_REASONS = (): { value: PlayerReportReason; label: string; sub: string }[] => [
   { value: 'HARASSMENT', label: t('report.player.HARASSMENT'), sub: t('report.player.HARASSMENT.sub') },
@@ -84,7 +85,7 @@ export function ReportPlayerScreen() {
     mutate: ({ reasons, comment }: { reasons: PlayerReportReason[]; comment: string }) => {
       command.mutate(
         { path: { playerId: playerId }, body: { reasons, comment: comment || null, gameId: gameId || null } },
-        { onSuccess: () => setSent(true), onError: () => toast.error(t('report.error'), { description: t('home.errorText') }) },
+        { onSuccess: () => setSent(true), onError: (error) => toastError(error, t('report.error')) },
       )
     },
   }
@@ -99,13 +100,7 @@ export function ReportPlayerScreen() {
         sent ? (
           canBlock ? (
             <View style={{ gap: tokens.space[3] }}>
-              <Button
-                full
-                variant="tinted"
-                tone="destructive"
-                loading={block.isPending || block.isSuccess}
-                onPress={() => setBlockOpen(true)}
-              >
+              <Button full variant="tinted" tone="destructive" loading={block.isPending || block.isSuccess} onPress={() => setBlockOpen(true)}>
                 {t('report.block', { name })}
               </Button>
               <Button full variant="plain" tone="neutral" onPress={back}>
@@ -194,7 +189,7 @@ export function ReportQuestionScreen() {
             setSent(true)
             markReported(questionId)
           },
-          onError: () => toast.error(t('report.error'), { description: t('home.errorText') }),
+          onError: (error) => toastError(error, t('report.error')),
         },
       )
     },

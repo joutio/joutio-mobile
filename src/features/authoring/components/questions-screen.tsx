@@ -47,6 +47,7 @@ import { FrozenNotice } from './frozen-notice'
 import { feedFooterProps, loadMoreOptions, pagedQuery } from '@/shared/utils/paging'
 import { useDebounced } from '@/shared/hooks/use-debounced'
 import { STATUS_LABEL, questionsLabel, reportsLabel, t, type MessageKey, useT } from '@/lib/i18n'
+import { errorText } from '@/lib/errors'
 
 const GUTTER = tokens.space[5]
 const PAGE_SIZE = 10
@@ -192,14 +193,7 @@ export function QuestionsScreen() {
   const header = (
     <SearchHeader
       title={t('topic.questions')}
-      titleBar={
-        <MobileTopBar
-          variant="inline"
-          back={t('pending.topic')}
-          onBack={() => router.back()}
-          title={t('topic.questions')}
-        />
-      }
+      titleBar={<MobileTopBar variant="inline" back={t('pending.topic')} onBack={() => router.back()} title={t('topic.questions')} />}
       searchVisible={total > 0 || searching}
       value={query}
       onChange={setQuery}
@@ -224,7 +218,7 @@ export function QuestionsScreen() {
         <EmptyState
           icon={WarningCircleIcon}
           title={t('workshop.questionsError')}
-          description={t('home.errorText')}
+          description={errorText(list.error)}
           action={
             <Button style={{ alignSelf: 'center' }} loading={list.isRefetching} onPress={() => void list.refetch()}>
               {t('callback.retry')}

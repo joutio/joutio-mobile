@@ -33,6 +33,7 @@ import { tierOf } from '@/shared/utils/tier'
 import { botRoomError, useAutoTrain, useBotDifficulty } from '../hooks/use-play'
 import { useSecondsUntil } from '../lib/countdown'
 import { searchPlayers } from '../lib/search-players'
+import { toastError } from '@/lib/errors'
 
 /** Position de l'adversaire trouvé : la salle n'expose pas de coordonnées, la carte se pose sur l'Europe. */
 const FOUND_AT = { lon: 2.35, lat: 46.6 }
@@ -120,7 +121,7 @@ export function MatchmakingScreen() {
       { body: { topicId } },
       {
         onSuccess: (next) => router.replace({ pathname: '/matchmaking/[matchmakingId]', params: { matchmakingId: next.matchmakingId } }),
-        onError: () => toast.error(t('mobile.play.searchRestartFailed')),
+        onError: (error) => toastError(error, t('mobile.play.searchRestartFailed')),
       },
     )
 

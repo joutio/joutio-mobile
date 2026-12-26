@@ -10,6 +10,7 @@ import { useLogout } from '@/features/auth'
 import { formatNumber, tierLabel } from '@/features/topic/lib/format'
 import { tierOf } from '@/shared/utils/tier'
 import { useT } from '@/lib/i18n'
+import { errorText } from '@/lib/errors'
 
 /**
  * Supprimer mon compte (`reglages.md` § 3) : ce que le joueur perd, puis le code reçu par e-mail. La suppression est
@@ -70,7 +71,7 @@ export function DeleteAccountScreen() {
       </View>
       <View style={{ gap: tokens.space[3] }}>
         <Text variant="callout" weight="600">
-          {request.isError ? t('onboarding.login.sendError') : t('deletion.codeSent', { email: email ?? t('settings.yourAddress') })}
+          {request.isError ? errorText(request.error) : t('deletion.codeSent', { email: email ?? t('settings.yourAddress') })}
         </Text>
         <Controller
           control={form.control}
@@ -81,7 +82,7 @@ export function DeleteAccountScreen() {
         />
         {remove.isError && (
           <Text variant="caption" color="wrong">
-            {t('deletion.wrongCode')}
+            {errorText(remove.error)}
           </Text>
         )}
         <Button variant="plain" size="S" style={{ alignSelf: 'flex-start' }} loading={request.isPending} onPress={() => request.mutate()}>

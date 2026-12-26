@@ -22,6 +22,7 @@ import { contentOfPages } from '@joutio/client/core'
 import { usePlayedTopicsScreen } from '@joutio/client/player'
 import { feedFooterProps, loadMoreOptions, pagedQuery } from '@/shared/utils/paging'
 import { t, useT } from '@/lib/i18n'
+import { errorText } from '@/lib/errors'
 
 const gamesLabel = (games: number) => t(games > 1 ? 'profile.gamesMany' : 'profile.gamesOne', { count: formatNumber(games) })
 
@@ -51,7 +52,7 @@ export function PlayedTopicsScreen() {
         <EmptyState
           icon={WarningCircleIcon}
           title={t('profile.topicsError')}
-          description={t('home.errorText')}
+          description={errorText(topics.error)}
           action={
             <Button style={{ alignSelf: 'center' }} loading={topics.isRefetching} onPress={() => void topics.refetch()}>
               {t('callback.retry')}

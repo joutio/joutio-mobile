@@ -14,6 +14,7 @@ import { isGoogleSignInAvailable } from '../lib/google'
 import { LegalNotice } from './legal-notice'
 import { formError, useT } from '@/lib/i18n'
 import { useResetOnReturn } from '@/shared/hooks/use-reset-on-return'
+import { signInErrorText } from '../lib/sign-in-error'
 
 type LoginForm = z.infer<typeof loginSchema>
 
@@ -38,7 +39,7 @@ export function LoginScreen() {
   useResetOnReturn(requestCode.reset)
   useResetOnReturn(google.reset)
   useResetOnReturn(facebook.reset)
-  const socialError = google.error?.message ?? facebook.error?.message
+  const socialError = signInErrorText(google.error ?? facebook.error)
 
   const { control, handleSubmit, formState } = useForm<LoginForm>({ resolver: zodResolver(loginSchema), mode: 'onChange', defaultValues: { email } })
 
@@ -126,7 +127,7 @@ export function LoginScreen() {
               onBlur={onBlur}
               error={
                 (fieldState.isTouched && value !== '' && fieldState.error?.message ? formError(fieldState.error.message) : undefined) ??
-                requestCode.error?.message
+                signInErrorText(requestCode.error)
               }
             />
           )}

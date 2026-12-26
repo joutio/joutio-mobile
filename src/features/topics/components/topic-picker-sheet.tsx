@@ -18,6 +18,7 @@ import { contentOfPages } from '@joutio/client/core'
 import { useTopicsScreen, type TopicItem } from '@joutio/client/topics'
 import { feedFooterProps, loadMoreOptions, pagedQuery } from '@/shared/utils/paging'
 import { useT } from '@/lib/i18n'
+import { errorText } from '@/lib/errors'
 
 /**
  * Choix d'un sujet en grande feuille : recherche fixe, catalogue en `TopicRow` paginé (écran Sujets) et `FeedFooter`.
@@ -72,7 +73,7 @@ export function TopicPickerSheet({
         <EmptyState
           icon={WarningCircleIcon}
           title={t('topics.errorTitle')}
-          description={t('home.errorText')}
+          description={errorText(topics.error)}
           action={
             <Button style={{ alignSelf: 'center' }} loading={topics.isRefetching} onPress={() => void topics.refetch()}>
               {t('callback.retry')}

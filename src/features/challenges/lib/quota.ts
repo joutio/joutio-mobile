@@ -6,9 +6,11 @@ import { router } from '@/shared/navigation/router'
 
 /**
  * Limite atteinte (`defis.md` § 3) : `Dialog` Voir mes défis, Passer Premium (quand Premium monte le plafond), Fermer.
- * Le plafond vient du refus. Vrai si l'erreur était un dépassement (défis en attente ou salons ouverts), déjà affiché.
+ * Le plafond vient du refus.
+ * `onLeave` ferme les feuilles de l'écran quitté par « Voir mes défis » : un onglet reste monté, sa feuille resterait
+ * par-dessus les défis. Vrai si l'erreur était un dépassement (défis en attente ou salons ouverts), déjà affiché.
  */
-export function showQuotaDialog(error: unknown): boolean {
+export function showQuotaDialog(error: unknown, onLeave?: () => void): boolean {
   const refusal = quotaRefusalOf(error)
   if (refusal?.problem !== 'challenges' && refusal?.problem !== 'rooms') return false
   const rooms = refusal.problem === 'rooms'
@@ -24,7 +26,10 @@ export function showQuotaDialog(error: unknown): boolean {
         label: t('play.seeChallenges'),
         variant: 'filled',
         tone: 'accent',
-        onPress: () => router.navigate({ pathname: '/challenges', params: { tab: 'sent' } }),
+        onPress: () => {
+          onLeave?.()
+          router.navigate({ pathname: '/challenges', params: { tab: 'sent' } })
+        },
       },
       ...(offer
         ? [{ label: t('play.goPremium'), variant: 'tinted' as const, tone: 'accent' as const, onPress: () => usePremiumSheet.getState().show(offer) }]

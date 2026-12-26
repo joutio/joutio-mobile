@@ -150,12 +150,14 @@ interface ItemProps {
   /** Distance d'entrée et de sortie, au-dessus de l'écran. */
   travel: number
   interactive: boolean
+  /** Pile repliée : un toast derrière ne dépasse pas la hauteur de celui de devant. */
+  maxHeight?: number
   /** Pile repliée : un toucher sur le toast de devant la déplie (« éventail ») au lieu d'agir sur lui. */
   onExpand?: () => void
   onMeasure: (id: string, height: number) => void
 }
 
-function ToastItem({ entry, index, targetY, targetScale, targetOpacity, travel, interactive, onExpand, onMeasure }: ItemProps) {
+function ToastItem({ entry, index, targetY, targetScale, targetOpacity, travel, interactive, maxHeight, onExpand, onMeasure }: ItemProps) {
   const reduced = useReducedMotion()
   const remove = useToastStore((state) => state.remove)
   const dismiss = useToastStore((state) => state.dismiss)
@@ -269,7 +271,7 @@ function ToastItem({ entry, index, targetY, targetScale, targetOpacity, travel, 
         style={[{ position: 'absolute', left: 0, right: 0, top: 0, alignItems: 'center', zIndex: 100 - index }, style]}
       >
         <Animated.View pointerEvents={onExpand ? 'none' : 'auto'} style={[{ alignSelf: 'stretch', alignItems: 'center' }, fade]}>
-          <Toast {...props} onPress={props.onPress && (() => (props.onPress?.(), dismiss(id)))} />
+          <Toast {...props} style={maxHeight === undefined ? undefined : { maxHeight, overflow: 'hidden' }} onPress={props.onPress && (() => (props.onPress?.(), dismiss(id)))} />
         </Animated.View>
       </Animated.View>
     </GestureDetector>
@@ -335,6 +337,7 @@ export function ToastHost() {
                 targetOpacity={place.opacity}
                 travel={top + heightOf(entry.id)}
                 interactive={!entry.leaving && (expanded || place.index === 0)}
+                maxHeight={!expanded && place.index > 0 ? frontHeight : undefined}
                 onExpand={stacked && !expanded && place.index === 0 ? () => setExpanded(true) : undefined}
                 onMeasure={(id, height) => setHeights((current) => (current[id] === height ? current : { ...current, [id]: height }))}
               />

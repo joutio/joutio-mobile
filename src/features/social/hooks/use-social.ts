@@ -1,6 +1,7 @@
 import { useBlockPlayer as useBlockAction, useFollowPlayer as useFollowAction, useUnblockPlayer, useUnfollowPlayer } from '@joutio/client/player'
 import { toast } from '@/design-system'
 import { useT } from '@/lib/i18n'
+import { toastError } from '@/lib/errors'
 
 /** Suivre / ne plus suivre un joueur ; l'écran se relit sur son signal, un refus s'affiche en toast. */
 export function useFollowPlayer(playerId: string) {
@@ -12,7 +13,7 @@ export function useFollowPlayer(playerId: string) {
     mutate: (next: boolean) =>
       (next ? follow : unfollow)
         .mutateAsync({ path: { playerId } })
-        .then(undefined, () => void toast.error(next ? t('mobile.social.followFailed') : t('mobile.social.unfollowFailed'), { description: t('home.errorText') })),
+        .then(undefined, (error) => void toastError(error, next ? t('mobile.social.followFailed') : t('mobile.social.unfollowFailed'))),
   }
 }
 
@@ -30,7 +31,7 @@ export function useBlockPlayer(player: { playerId: string; pseudonym: string }) 
           toast.success(t(next ? 'player.blockedToast' : 'player.unblockedToast', { name: player.pseudonym }))
           onDone?.()
         },
-        () => void toast.error(t(next ? 'player.blockError' : 'player.unblockError'), { description: t('home.errorText') }),
+        (error) => toastError(error, t(next ? 'player.blockError' : 'player.unblockError')),
       ),
   }
 }

@@ -1,8 +1,8 @@
+import { View } from 'react-native'
 import type { ReactNode } from 'react'
 import Animated, { Easing, Keyframe } from 'react-native-reanimated'
 import { FLOATING_HEIGHT } from '../primitives/floating-button'
 import { tokens } from '../tokens.generated'
-import { TopBannerAnchor } from './top-banner'
 
 /** Entrée depuis le coin bas droit, avec un léger dépassement ; sortie brève, sans rebond. */
 const ENTER = new Keyframe({
@@ -21,7 +21,7 @@ const EXIT = new Keyframe({
  */
 export function FloatingSlot({ bottom, children }: { bottom: number; children: ReactNode }) {
   return (
-    <TopBannerAnchor
+    <View
       pointerEvents="box-none"
       style={{
         position: 'absolute',
@@ -39,6 +39,6 @@ export function FloatingSlot({ bottom, children }: { bottom: number; children: R
           {children}
         </Animated.View>
       ) : null}
-    </TopBannerAnchor>
+    </View>
   )
 }

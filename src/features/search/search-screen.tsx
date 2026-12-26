@@ -28,6 +28,7 @@ import { useOnline } from '@/shared/hooks/use-online'
 import { playerAvatar } from '@/shared/utils/avatar'
 import { useRecentSearches, useSuggestions } from './use-search'
 import { useT } from '@/lib/i18n'
+import { errorText } from '@/lib/errors'
 
 export type SearchStack = 'home' | 'social'
 
@@ -129,7 +130,7 @@ export function SearchScreen({ stack }: { stack: SearchStack }) {
         <EmptyState
           icon={WarningCircleIcon}
           title={t('mobile.search.failed')}
-          description={t('home.errorText')}
+          description={errorText(results.error)}
           action={
             <Button style={{ alignSelf: 'center' }} loading={results.isRefetching} onPress={() => void results.refetch()}>
               {t('callback.retry')}

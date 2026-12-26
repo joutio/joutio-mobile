@@ -5,6 +5,7 @@ import { Button, FormScreen, toast } from '@/design-system'
 import { useT } from '@/lib/i18n'
 import { BirthDatePicker } from '@/shared/components/birth-date-picker'
 import { router } from '@/shared/navigation/router'
+import { toastError } from '@/lib/errors'
 
 const back = () => router.back()
 
@@ -28,7 +29,7 @@ function BirthDateForm({ value }: { value: string | null | undefined }) {
           toast.success(t('account.birthDateSaved'))
           router.back()
         },
-        onError: () => toast.error(t('birth.error')),
+        onError: (error) => toastError(error, t('birth.error')),
       },
     ),
   )

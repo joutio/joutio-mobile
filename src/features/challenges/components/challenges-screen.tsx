@@ -54,6 +54,7 @@ import { playerAvatar } from '@/shared/utils/avatar'
 import { feedFooterProps, pagedQuery } from '@/shared/utils/paging'
 import { useAcceptedChallengeStore } from '../accepted-challenge'
 import { duration } from '../lib/duration'
+import { errorText, toastError } from '@/lib/errors'
 
 const GUTTER = tokens.space[5]
 const TABS = (): readonly { value: ChallengesTab; label: string }[] => [
@@ -117,7 +118,8 @@ function ChallengeRow({
   const pendingFor = (mutation: { isPending: boolean; variables?: { path: { challengeId: string } } }) =>
     mutation.isPending && mutation.variables?.path.challengeId === challengeId
   // Accepter : le salon naît ensuite chez matchmaking ; il s'ouvre dès qu'il existe (`AcceptedChallengeRuntime`).
-  const acceptChallenge = () => accept.mutate({ path }, { onSuccess: () => follow(challengeId), onError: () => toast.error(t('challenges.acceptError')) })
+  const acceptChallenge = () =>
+    accept.mutate({ path }, { onSuccess: () => follow(challengeId), onError: (error) => toastError(error, t('challenges.acceptError')) })
   return (
     <ChallengeListRow
       name={opponent.pseudonym}
@@ -133,7 +135,7 @@ function ChallengeRow({
               label: t('challenges.decline'),
               disabled: decline.isPending || decliningAll,
               loading: !decliningAll && pendingFor(decline),
-              onPress: () => decline.mutate({ path }, { onError: () => toast.error(t('challenges.declineError'), { description: t('challenges.retryText') }) }),
+              onPress: () => decline.mutate({ path }, { onError: (error) => toastError(error, t('challenges.declineError')) }),
             },
           }
         : {
@@ -148,7 +150,7 @@ function ChallengeRow({
                   { path },
                   {
                     onSuccess: () => toast.success(t('challenges.reminded')),
-                    onError: () => toast.error(t('challenges.remindError'), { description: t('challenges.retryText') }),
+                    onError: (error) => toastError(error, t('challenges.remindError')),
                   },
                 ),
             },
@@ -156,7 +158,7 @@ function ChallengeRow({
               label: t('topic.cancel'),
               disabled: cancel.isPending,
               loading: pendingFor(cancel),
-              onPress: () => cancel.mutate({ path }, { onError: () => toast.error(t('challenges.cancelError'), { description: t('challenges.retryText') }) }),
+              onPress: () => cancel.mutate({ path }, { onError: (error) => toastError(error, t('challenges.cancelError')) }),
             },
           })}
     />
@@ -241,7 +243,7 @@ export function ChallengesScreen() {
   const declineAll = () => {
     setDecliningAll(true)
     void Promise.all(received.map(({ challengeId }) => actions.decline.mutateAsync({ path: { challengeId } })))
-      .catch(() => toast.error(t('challenges.declineError'), { description: t('challenges.retryText') }))
+      .catch((error) => toastError(error, t('challenges.declineError')))
       .finally(() => setDecliningAll(false))
   }
 
@@ -258,7 +260,15 @@ export function ChallengesScreen() {
     })
 
   const row = (challenge: ChallengeItem, kind: 'received' | 'sent', index: number, total: number) => (
-    <ChallengeRow key={challenge.challengeId} challenge={challenge} kind={kind} last={index === total - 1} now={now} actions={actions} decliningAll={decliningAll} />
+    <ChallengeRow
+      key={challenge.challengeId}
+      challenge={challenge}
+      kind={kind}
+      last={index === total - 1}
+      now={now}
+      actions={actions}
+      decliningAll={decliningAll}
+    />
   )
 
   const header = (
@@ -280,7 +290,10 @@ export function ChallengesScreen() {
         onClose={() => setPickerOpen(false)}
         title={t('challenges.createRoom')}
         busy={createRoom.isPending}
-        onPick={(topic) => createRoom.mutate(topic.topicId, { onSuccess: () => setPickerOpen(false) })}
+        onPick={(topic) => {
+          const closePicker = () => setPickerOpen(false)
+          createRoom.mutate(topic.topicId, { onSuccess: closePicker, onLeave: closePicker })
+        }}
       />
       <ContactPickerSheet open={contactsOpen} onClose={() => setContactsOpen(false)} onPick={setOpponent} />
       <ChallengePlayerSheet player={opponent} onClose={() => setOpponent(null)} onSent={() => setContactsOpen(false)} />
@@ -290,12 +303,7 @@ export function ChallengesScreen() {
   // Chargement, erreur ou aucun défi : un seul écran, sans onglets.
   if (loading || failed || empty)
     return (
-      <Screen
-        header={header}
-        onRefresh={reload}
-        contentStyle={{ flexGrow: 1, paddingBottom: tokens.space[7] }}
-        overlay={overlay}
-      >
+      <Screen header={header} onRefresh={reload} contentStyle={{ flexGrow: 1, paddingBottom: tokens.space[7] }} overlay={overlay}>
         {loading ? (
           <Loading />
         ) : failed ? (
@@ -303,7 +311,7 @@ export function ChallengesScreen() {
             <EmptyState
               icon={WarningCircleIcon}
               title={t('challenges.errorTitle')}
-              description={t('home.errorText')}
+              description={errorText(screen.error)}
               action={
                 <Button style={{ alignSelf: 'center' }} loading={refreshing} onPress={refresh}>
                   {t('callback.retry')}

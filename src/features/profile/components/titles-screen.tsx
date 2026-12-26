@@ -33,6 +33,7 @@ import { tierLabel } from '@/features/topic/lib/format'
 import { feedFooterProps, loadMoreOptions, pagedQuery } from '@/shared/utils/paging'
 import { titleLabel } from '../lib/format'
 import { t, useLanguage, useT } from '@/lib/i18n'
+import { errorText } from '@/lib/errors'
 
 const GUTTER = tokens.space[5]
 
@@ -87,7 +88,7 @@ export function TitlesScreen() {
         <EmptyState
           icon={WarningCircleIcon}
           title={t('profile.titlesError')}
-          description={t('home.errorText')}
+          description={errorText(titles.error)}
           action={
             <Button style={{ alignSelf: 'center' }} loading={titles.isRefetching} onPress={() => void titles.refetch()}>
               {t('callback.retry')}
@@ -250,7 +251,7 @@ function TitleLine({
         title={titleLabel(title, language)}
         topic={title.topic?.name}
         worn={worn}
-        wearing={(worn && wear.takingOff) || (sameTitle(title, wear.wearing))}
+        wearing={(worn && wear.takingOff) || sameTitle(title, wear.wearing)}
         disabled={wear.isPending}
         onWear={() => wear.mutate(worn ? null : { topicId: title.topicId, tier: title.tier })}
         last={last}

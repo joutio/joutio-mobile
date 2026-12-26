@@ -47,7 +47,7 @@ function useSignInCommand<Variables = void>(login: (variables: Variables) => Pro
   return useCommand<Variables, MobileSignIn | null, IdentityAuthError>(login, {
     onSuccess: admit,
     onError: (error) => {
-      if (error.status === 403 && error.type?.includes('accountSuspended')) endSession('suspended', error.suspension)
+      if (error.statusCode === 403 && error.type?.includes('accountSuspended')) endSession('suspended', error.suspension)
     },
   })
 }

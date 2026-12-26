@@ -45,7 +45,6 @@ import {
   SectionHeader,
   Skeleton,
   Text,
-  toast,
   tokens,
   TrashIcon,
 } from '@/design-system'
@@ -55,6 +54,8 @@ import { useCreationQuota, useWorkshopCommand } from '../hooks/use-authoring'
 import { FrozenNotice } from './frozen-notice'
 import { LANGUAGES } from './topic-sheets'
 import { TRANSLATION_LABEL, useT } from '@/lib/i18n'
+import { errorText } from '@/lib/errors'
+import { toastError } from '@/lib/errors'
 
 /** Image de question : 5:4, comme `QuestionBlock`. */
 const QUESTION_IMAGE_ASPECT: [number, number] = [5, 4]
@@ -98,7 +99,7 @@ function ExistingQuestion({ topicId, questionId, resolveReports }: { topicId: st
       {screen.isError ? (
         <View style={{ gap: tokens.space[4] }}>
           <Text variant="headline">{t('workshop.questionUnavailable')}</Text>
-          <Text color="muted">{t('workshop.questionUnavailableText')}</Text>
+          <Text color="muted">{errorText(screen.error)}</Text>
           <Button onPress={() => void screen.refetch()}>{t('callback.retry')}</Button>
         </View>
       ) : (
@@ -167,8 +168,8 @@ function QuestionForm({ topicId, original, resolveReports }: { topicId: string; 
     try {
       const media = await uploadImage(asset, setProgress)
       form.setValue('imageUrl', media.url, validate)
-    } catch {
-      toast.error(t('settings.imageError'), { description: t('mobile.authoring.imageFormat') })
+    } catch (error) {
+      toastError(error, t('settings.imageError'))
     } finally {
       setProgress(undefined)
     }
@@ -207,8 +208,8 @@ function QuestionForm({ topicId, original, resolveReports }: { topicId: string; 
     return (
       <>
         <Text variant="caption" color={english === 'partial' ? 'wrong' : 'muted'}>
-            {english === 'partial' ? t('workshop.englishPartial') : t('workshop.englishStatus', { status: t(TRANSLATION_LABEL[english]) })}
-          </Text>
+          {english === 'partial' ? t('workshop.englishPartial') : t('workshop.englishStatus', { status: t(TRANSLATION_LABEL[english]) })}
+        </Text>
         <Field
           label={t(code === 'fr' ? 'workshop.questionFr' : 'workshop.questionEn')}
           placeholder={t(code === 'fr' ? 'workshop.questionPlaceholderFr' : 'workshop.questionPlaceholderEn')}
@@ -293,7 +294,15 @@ function QuestionForm({ topicId, original, resolveReports }: { topicId: string; 
                 />
               )}
               {actions.includes('DELETE') && (
-                <ListRow icon={TrashIcon} label={t('workshop.deleteQuestion')} destructive control="none" disabled={lifecycle.pending || remove.pending} onPress={() => setConfirm('delete')} last />
+                <ListRow
+                  icon={TrashIcon}
+                  label={t('workshop.deleteQuestion')}
+                  destructive
+                  control="none"
+                  disabled={lifecycle.pending || remove.pending}
+                  onPress={() => setConfirm('delete')}
+                  last
+                />
               )}
             </ListGroup>
           </View>
@@ -316,36 +325,36 @@ function QuestionForm({ topicId, original, resolveReports }: { topicId: string; 
       overlay={
         questionId && (
           <>
-          <Dialog
-            open={confirm === 'archive'}
-            onClose={() => setConfirm(undefined)}
-            title={t('workshop.archiveTitle')}
-            message={t('workshop.archiveText')}
-            icon={ArchiveIcon}
-            actions={[
-              {
-                label: t('workshop.archive'),
-                onPress: () => lifecycle.leave(() => archiveQuestion.mutateAsync({ path: { questionId }, body: { note: null } }), router.back),
-              },
-              { label: t('topic.cancel'), variant: 'plain' },
-            ]}
-          />
-          <Dialog
-            open={confirm === 'delete'}
-            onClose={() => setConfirm(undefined)}
-            title={t('workshop.deleteQuestionTitle')}
-            message={t('workshop.deleteQuestionText')}
-            tone="danger"
-            icon={TrashIcon}
-            actions={[
-              {
-                label: t('workshop.delete'),
-                tone: 'destructive',
-                onPress: () => remove.leave(() => deleteQuestion.mutateAsync({ path: { questionId } }), router.back),
-              },
-              { label: t('topic.cancel'), variant: 'plain' },
-            ]}
-          />
+            <Dialog
+              open={confirm === 'archive'}
+              onClose={() => setConfirm(undefined)}
+              title={t('workshop.archiveTitle')}
+              message={t('workshop.archiveText')}
+              icon={ArchiveIcon}
+              actions={[
+                {
+                  label: t('workshop.archive'),
+                  onPress: () => lifecycle.leave(() => archiveQuestion.mutateAsync({ path: { questionId }, body: { note: null } }), router.back),
+                },
+                { label: t('topic.cancel'), variant: 'plain' },
+              ]}
+            />
+            <Dialog
+              open={confirm === 'delete'}
+              onClose={() => setConfirm(undefined)}
+              title={t('workshop.deleteQuestionTitle')}
+              message={t('workshop.deleteQuestionText')}
+              tone="danger"
+              icon={TrashIcon}
+              actions={[
+                {
+                  label: t('workshop.delete'),
+                  tone: 'destructive',
+                  onPress: () => remove.leave(() => deleteQuestion.mutateAsync({ path: { questionId } }), router.back),
+                },
+                { label: t('topic.cancel'), variant: 'plain' },
+              ]}
+            />
           </>
         )
       }

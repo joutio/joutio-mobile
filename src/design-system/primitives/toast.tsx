@@ -23,12 +23,12 @@ export interface ToastProps {
   style?: StyleProp<ViewStyle>
 }
 
-/** Icône (ou spinner, avatar) à taille unique : tous les toasts ont la même hauteur. */
+/** Icône (ou spinner, avatar) à taille unique. */
 const ICON = 32
-/** Deux lignes de texte (titre sur deux lignes, ou titre et description) et les marges : hauteur commune. */
+/** Deux lignes de texte et les marges : hauteur minimale commune ; un message plus long agrandit le toast. */
 const HEIGHT = tokens.space[4] * 2 + tokens.typography.callout.lineHeight * 2
 
-/** Contenu d'un toast, toujours sur deux lignes au plus : titre (deux lignes, ou une avec la description). Le comportement (file, minuterie, balayage) est dans `ToastHost`. */
+/** Contenu d'un toast : titre et description, lus en entier. Le comportement (file, minuterie, balayage) est dans `ToastHost`. */
 export function Toast({ tone = 'neutral', title, description, icon, actor, loading = false, onPress, style }: ToastProps) {
   const { colors, radius } = useTheme()
   const tones: Record<ToastTone, { icon: Icon; color: string; regular?: boolean }> = {
@@ -51,11 +51,11 @@ export function Toast({ tone = 'neutral', title, description, icon, actor, loadi
         <IconComponent size={ICON} weight={regular ? 'regular' : 'fill'} color={color} />
       )}
       <View style={{ flex: 1, minWidth: 0, gap: tokens.space[1] }}>
-        <Text variant="callout" weight="600" numberOfLines={description ? 1 : 2}>
+        <Text variant="callout" weight="600">
           {title}
         </Text>
         {description && (
-          <Text variant="caption" color="muted" numberOfLines={1}>
+          <Text variant="caption" color="muted">
             {description}
           </Text>
         )}

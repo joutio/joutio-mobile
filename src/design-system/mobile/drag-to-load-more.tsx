@@ -2,32 +2,67 @@ import { ScrollEdgeContext } from './scroll-edge'
 import { haptic } from '../haptics'
 import { requireNativeViewManager } from 'expo-modules-core'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
-import { findNodeHandle, ScrollView, useWindowDimensions, View, type ScrollViewInstance, type ScrollViewProps, type StyleProp, type ViewProps, type ViewStyle } from 'react-native'
+import { ScrollView, View, type ScrollViewInstance, type ScrollViewProps, type StyleProp, type ViewProps, type ViewStyle } from 'react-native'
 import { createTabList } from 'react-native-collapsible-tabs-native'
-import { useSharedValue, type SharedValue } from 'react-native-reanimated'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import type { ViewRef } from '../a11y'
-import { PullIndicator } from './pull-to-refresh'
+import { useReducedMotion } from '../motion'
+import { useTheme } from '../theme/theme-provider'
+import { tokens } from '../tokens.generated'
 import { withActivePageScrollsToTop } from './tab-page'
-import { useT } from '@/lib/i18n'
 
-export const LOAD_MORE_THRESHOLD = 64
 interface NativeProps extends ViewProps {
-  scrollTag: number
   enabled: boolean
   loading: boolean
+  reducedMotion: boolean
+  baseDuration: number
+  exitDuration: number
+  surfaceColor: string
+  borderColor: string
+  textColor: string
+  accentColor: string
+  mutedColor: string
   onLoad: () => void
-  onPull: (event: { nativeEvent: { pull: number } }) => void
 }
-const NativeControl = requireNativeViewManager<NativeProps>('BottomLoad')
+const NativeLoadMore = requireNativeViewManager<NativeProps>('JoutioLoadMore')
 interface LoadContext {
-  pull: SharedValue<number>
-  register: (tag: number) => void
+  enabled: boolean
+  /** Une suite demandée d'ici est en cours. */
+  busy: boolean
   load: () => void
 }
 const Context = createContext<LoadContext | null>(null)
-export const useLoadMorePull = () => useContext(Context)?.pull ?? null
+export const useInsideLoadMore = () => useContext(Context) !== null
 export const useLoadMoreAction = () => useContext(Context)?.load ?? null
+export const useLoadMoreBusy = () => useContext(Context)?.busy ?? false
+
+/**
+ * Annonce de la suite, sous `DragToLoadMore` : le geste, le suivi du doigt, la pastille et l'effacement de l'annonce
+ * sont natifs (`modules/joutio-refresh`).
+ */
+export function LoadMoreZone({ children }: { children: ReactNode }) {
+  const context = useContext(Context)
+  const { colors } = useTheme()
+  const reducedMotion = useReducedMotion()
+  if (!context) return children
+  return (
+    <NativeLoadMore
+      enabled={context.enabled}
+      // Seule la surface qui déclenche possède la pastille : une requête partagée peut aussi mettre à jour l'écran sous
+      // la feuille.
+      loading={context.busy}
+      reducedMotion={reducedMotion}
+      baseDuration={tokens.motion.base.duration}
+      exitDuration={tokens.motion.exit.duration}
+      surfaceColor={colors.surface}
+      borderColor={colors.border}
+      textColor={colors.text}
+      accentColor={colors.accent}
+      mutedColor={colors.muted}
+      onLoad={context.load}
+    >
+      <View collapsable={false}>{children}</View>
+    </NativeLoadMore>
+  )
+}
 export interface DragToLoadMoreProps {
   enabled: boolean
   loading?: boolean
@@ -39,37 +74,24 @@ export interface DragToLoadMoreProps {
   children: ReactNode
 }
 
-/** Native gesture, Joutio indicator; React only coordinates the request. Appending never scrolls the list. */
+/** Native gesture and indicator (`LoadMoreZone`); React only coordinates the request. Appending never scrolls the list. */
 export function DragToLoadMore({ enabled, loading = false, onLoadMore, style, overlay = false, resetKey, children }: DragToLoadMoreProps) {
-  const t = useT()
-  const insets = useSafeAreaInsets()
-  const { height: windowHeight } = useWindowDimensions()
-  const frame = useRef<ViewRef>(null)
-  // Part de la zone sûre basse qui recouvre la liste : l'indicateur se pose au-dessus.
-  const [covered, setCovered] = useState(0)
-  const pull = useSharedValue(0)
-  const [tag, register] = useState(0)
   const [busy, setBusy] = useState(false)
   const locked = useRef(false)
   const cycle = useRef(0)
   const latest = useRef({ enabled, loading, onLoadMore })
   latest.current = { enabled, loading, onLoadMore }
-  const finish = useCallback(
-    (id: number) => {
-      if (cycle.current !== id) return
-      locked.current = false
-      setBusy(false)
-      pull.value = 0
-    },
-    [pull],
-  )
+  const finish = useCallback((id: number) => {
+    if (cycle.current !== id) return
+    locked.current = false
+    setBusy(false)
+  }, [])
   const load = useCallback(() => {
     if (locked.current || latest.current.loading) return
     locked.current = true
     haptic('light')
     const id = ++cycle.current
     setBusy(true)
-    pull.value = LOAD_MORE_THRESHOLD
     let result: unknown
     try {
       result = latest.current.onLoadMore()
@@ -88,7 +110,7 @@ export function DragToLoadMore({ enabled, loading = false, onLoadMore, style, ov
           }),
         )
       })
-  }, [finish, pull])
+  }, [finish])
   useEffect(() => {
     if (!loading && locked.current) finish(cycle.current)
   }, [loading, finish])
@@ -102,70 +124,23 @@ export function DragToLoadMore({ enabled, loading = false, onLoadMore, style, ov
     cycle.current += 1
     locked.current = false
     setBusy(false)
-    pull.value = 0
     return () => {
       cycle.current += 1
     }
-  }, [resetKey, pull])
-  const value = useMemo(() => ({ pull, register, load }), [pull, load])
-  const content = (
-    <>
-      {children}
-      <PullIndicator pull={pull} refreshing={busy} bottom={overlay ? 0 : covered} threshold={LOAD_MORE_THRESHOLD} />
-      {tag > 0 && (
-        <NativeControl
-          pointerEvents="none"
-          style={{ position: 'absolute', width: 0, height: 0 }}
-          scrollTag={tag}
-          enabled={enabled && !loading}
-          // Only the initiating surface owns the indicator. A shared query may
-          // also update a screen underneath the sheet.
-          loading={busy}
-          onLoad={load}
-          onPull={(event) => {
-            pull.value = event.nativeEvent.pull
-          }}
-          accessibilityLabel={t('ds.loadingMore')}
-          accessibilityState={{ busy }}
-        />
-      )}
-    </>
-  )
-  return (
-    <Context.Provider value={value}>
-      {overlay ? (
-        content
-      ) : (
-        <View
-          ref={frame}
-          onLayout={() => frame.current?.measureInWindow((_x, y, _width, height) => setCovered(Math.max(0, insets.bottom - (windowHeight - y - height))))}
-          style={[{ flex: 1 }, style]}
-        >
-          {content}
-        </View>
-      )}
-    </Context.Provider>
-  )
+  }, [resetKey])
+  const value = useMemo(() => ({ enabled: enabled && !loading, busy, load }), [enabled, loading, busy, load])
+  return <Context.Provider value={value}>{overlay ? children : <View style={[{ flex: 1 }, style]}>{children}</View>}</Context.Provider>
 }
 
 /** The same native scroll node is shared with FlashList, tabs and TrueSheet. */
 export function LoadMoreScrollView({ ref, ...props }: ScrollViewProps & { ref?: Ref<ScrollViewInstance | null> }) {
-  const register = useContext(Context)?.register
   const edge = useContext(ScrollEdgeContext)
-  const setRef = useCallback(
-    (node: ScrollViewInstance | null) => {
-      register?.(node ? (findNodeHandle(node) ?? 0) : 0)
-      if (typeof ref === 'function') ref(node)
-      else if (ref) ref.current = node
-    },
-    [ref, register],
-  )
   const onScroll: ScrollViewProps['onScroll'] = edge
     ? (event) => {
         edge.value = event.nativeEvent.contentOffset.y + event.nativeEvent.contentInset.top
         props.onScroll?.(event)
       }
     : props.onScroll
-  return <ScrollView {...props} ref={setRef} scrollEventThrottle={props.scrollEventThrottle ?? 16} onScroll={onScroll} />
+  return <ScrollView {...props} ref={ref} scrollEventThrottle={props.scrollEventThrottle ?? 16} onScroll={onScroll} />
 }
 export const TabLoadMoreScrollView = withActivePageScrollsToTop(createTabList(LoadMoreScrollView))

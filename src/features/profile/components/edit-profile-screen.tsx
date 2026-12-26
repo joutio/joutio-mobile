@@ -13,7 +13,6 @@ import {
   useUpdatePseudonym,
 } from '@joutio/client/player'
 import { countryFlag, countryName } from '@joutio/client/core/geo'
-import type { ApiError } from '@joutio/client/core/types'
 import { useNavigation, usePreventRemove } from 'expo-router'
 import { router } from '@/shared/navigation/router'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -40,6 +39,7 @@ import { CountryPicker } from '@/features/settings/components/country-picker'
 import { pseudonymError, pseudonymHint } from '@/features/settings/lib/pseudonym-messages'
 import { profileSaveError, usePseudonymCheck } from '../hooks/use-profile'
 import { currentLanguage, useT } from '@/lib/i18n'
+import { toastError } from '@/lib/errors'
 
 /** Ratio de la bannière du profil (lab : 320 de haut sur la largeur du téléphone). */
 const BANNER_ASPECT: [number, number] = [5, 4]
@@ -135,8 +135,7 @@ export function EditProfileScreen() {
       const media = await uploadImage(asset, setProgress)
       setBanner(media.url)
     } catch (error) {
-      const problem = error as Partial<ApiError> | undefined
-      toast.error(t('settings.imageError'), { description: problem?.detail || problem?.message || t('settings.imageRule') })
+      toastError(error, t('settings.imageError'))
     } finally {
       picking.current = false
       setProgress(undefined)

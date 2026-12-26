@@ -38,6 +38,7 @@ import { usePendingJoin } from '@/shared/stores/pending-join-store'
 import { playerAvatar } from '@/shared/utils/avatar'
 import { tierOf } from '@/shared/utils/tier'
 import { useServerNow } from '../lib/countdown'
+import { errorText } from '@/lib/errors'
 
 /** Conditions du duel, en `ListRow` informatives (`lancer-partie.md` § 2). */
 const RULES = (): readonly { icon: Icon; label: string }[] => [
@@ -118,7 +119,15 @@ function SignedInJoin({ roomId }: { roomId: string }) {
   return (
     <JoinContent
       roomId={roomId}
-      signedIn={{ loading: preview.isPending, unavailable, host: room?.players[0], me, topic: room?.topic, expiresAt: room?.state.expiresAt }}
+      signedIn={{
+        loading: preview.isPending,
+        unavailable,
+        error: preview.error,
+        host: room?.players[0],
+        me,
+        topic: room?.topic,
+        expiresAt: room?.state.expiresAt,
+      }}
     />
   )
 }
@@ -126,6 +135,8 @@ function SignedInJoin({ roomId }: { roomId: string }) {
 interface SignedInView {
   loading: boolean
   unavailable: boolean
+  /** La lecture de l'aperçu a échoué : sa raison. */
+  error: unknown
   /** L'initiateur, premier des joueurs assis. */
   host?: DuelPlayerCard
   me?: DuelPlayerCard
@@ -187,7 +198,7 @@ function JoinContent({ roomId, signedIn }: { roomId: string; signedIn?: SignedIn
           fill
           icon={LinkIcon}
           title={t('join.unavailableTitle')}
-          description={t('join.unavailableText')}
+          description={signedIn?.error ? errorText(signedIn.error) : t('join.unavailableText')}
           action={
             <Button full onPress={() => router.replace('/topics')}>
               {t('join.explore')}

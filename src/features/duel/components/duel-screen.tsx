@@ -1,4 +1,5 @@
 import { countryFlag, countryName } from '@joutio/client/core/geo'
+import { toastError } from '@/lib/errors'
 import {
   LATE_JOIN_MS,
   MAX_SCORE,
@@ -7,6 +8,7 @@ import {
   SWOOSH_DURATION_MS,
   VS_DURATION_MS,
   Arena,
+  forfeitSecondsOf,
   isBonusRound,
   useDuelScreen,
   useForfeitGame,
@@ -16,9 +18,10 @@ import {
 import { titleLabel } from '@joutio/client/topics'
 import { useLocalSearchParams, usePreventRemove } from 'expo-router'
 import { useEffect, useRef, useState } from 'react'
-import { View } from 'react-native'
+import { AccessibilityInfo, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
+  Banner,
   DuelHeader,
   haptic,
   QuestionBlock,
@@ -28,7 +31,6 @@ import {
   SplashLogo,
   TimerBar,
   tokens,
-  toast,
   TopBannerFrame,
   useDeviceSettings,
   useScreenTopInset,
@@ -36,6 +38,7 @@ import {
   useToastSuppression,
   VersusIntro,
   WarningIcon,
+  WifiSlashIcon,
   type AnswerCardProps,
   type RoundResult,
 } from '@/design-system'
@@ -58,6 +61,7 @@ const EMPTY_DUEL: DuelState = {
   endedAt: null,
   winnerId: null,
   forfeiterId: null,
+  opponentForfeitAt: null,
   cancelReason: null,
   myScore: 0,
   opponentScore: 0,
@@ -149,7 +153,7 @@ export function DuelScreen() {
           onPress: () =>
             forfeit.mutateAsync({ path: { gameId } }).then(
               () => setAbandoned(true),
-              () => void toast.error(t('duel.abandonError')),
+              (error: unknown) => toastError(error, t('duel.abandonError')),
             ),
         },
         { label: t('common.continue'), variant: 'plain' },
@@ -176,6 +180,13 @@ export function DuelScreen() {
   const titleOf = (title: NonNullable<typeof duel>['myTitle'] | undefined) =>
     title ? { tier: title.tier, text: titleLabel({ tier: title.tier, topicName: title.topic?.name }, language) } : undefined
   const countryLabel = (code?: string | null) => (code ? `${countryFlag(code)} ${countryName(code, language)}` : undefined)
+
+  // Adversaire sans connexion : compte à rebours jusqu'à son forfait, à l'horloge serveur, annoncé une seule fois.
+  const forfeitIn = forfeitSecondsOf(game?.opponentForfeitAt, now)
+  const disconnectedAnnouncement = forfeitIn === null ? null : t('duel.disconnectedA11y', { name: opponentName })
+  useEffect(() => {
+    if (disconnectedAnnouncement) AccessibilityInfo.announceForAccessibility(disconnectedAnnouncement)
+  }, [disconnectedAnnouncement])
 
   if (!duel || !game) {
     return (
@@ -230,9 +241,20 @@ export function DuelScreen() {
 
   return (
     <TopBannerFrame style={{ backgroundColor: colors.bg }}>
+      {/* En tête, dans le flux : elle pousse l'arène sans couvrir le chrono ni les réponses, et porte la safe area. */}
+      {forfeitIn !== null && (
+        <Banner
+          silent
+          tone="warning"
+          icon={WifiSlashIcon}
+          title={t('duel.disconnected', { name: opponentName })}
+          message={t('duel.forfeitIn', { seconds: forfeitIn })}
+          safeTop={screenTop}
+        />
+      )}
       <View style={{ flex: 1, backgroundColor: colors.bg }}>
         {playing && (
-          <View style={{ flex: 1, paddingTop: screenTop }}>
+          <View style={{ flex: 1, paddingTop: forfeitIn === null ? screenTop : 0 }}>
             <TimerBar
               seconds={arena.timeLeftDisplay}
               state={timerState}

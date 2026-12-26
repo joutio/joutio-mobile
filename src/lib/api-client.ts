@@ -92,16 +92,24 @@ export function createApiClient(clientConfig: ApiClientConfig) {
     if (token) headers['Authorization'] = `Bearer ${token}`
 
     const transport = multipart ? multipartFetch : fetch
-    const response =
-      multipart && onUploadProgress
-        ? await sendWithProgress(url, method, headers, body, onUploadProgress)
-        : await transport(url, {
-            method,
-            headers,
-            body: multipart ? body : body !== undefined ? JSON.stringify(body) : undefined,
-            ...fetchOptions,
-            signal: signal as AbortSignal | undefined,
-          })
+    let response: Response
+    try {
+      response =
+        multipart && onUploadProgress
+          ? await sendWithProgress(url, method, headers, body, onUploadProgress)
+          : await transport(url, {
+              method,
+              headers,
+              body: multipart ? body : body !== undefined ? JSON.stringify(body) : undefined,
+              ...fetchOptions,
+              signal: signal as AbortSignal | undefined,
+            })
+    } catch (cause) {
+      if (signal?.aborted) throw cause
+      // La requête n'a pas atteint le serveur (hors ligne, échec de `fetch`, délai dépassé).
+      const failure: ApiError = { message: cause instanceof Error ? cause.message : 'Network request failed', network: true }
+      throw failure
+    }
 
     if (!response.ok) {
       if (response.status === 401 && !retried && onUnauthorized) {

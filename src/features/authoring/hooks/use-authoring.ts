@@ -1,37 +1,29 @@
-import { premiumOfferOf, quotaProblemOf } from '@joutio/client/account'
+import { premiumOfferOf } from '@joutio/client/account'
 import type { MessageKey } from '@joutio/client/core/i18n'
-import { useNewTopicScreen, useWorkshopScreen } from '@joutio/client/workshop'
+import { useSameNameScreen, useWorkshopScreen } from '@joutio/client/workshop'
 import { useState } from 'react'
 import { toast } from '@/design-system'
 import { usePremiumSheet } from '@/features/premium/premium-store'
 import { useDebounced } from '@/shared/hooks/use-debounced'
 import { t } from '@/lib/i18n'
+import { toastError } from '@/lib/errors'
 
 /**
  * Atelier : les écrans lisent `@joutio/client/workshop` et appellent ses actions ; l'app n'y ajoute que ses retours
  * (toasts, feuille Premium sur un refus de plafond), portés par `useWorkshopCommand`.
  */
 
-/** Les retours d'une commande : toast de succès facultatif, toast d'erreur et sa description. */
+/** Les retours d'une commande : toast de succès facultatif, et le titre de son échec quand le serveur n'en dit pas la raison. */
 export interface CommandFeedback {
   success?: MessageKey
   error: MessageKey
-  description?: MessageKey
 }
 
-/**
- * Un refus de plafond : la feuille Premium chiffrée par le refus quand Premium monte ce plafond, un toast sinon (joueur
- * déjà Premium). Vrai si l'erreur en était un.
- */
+/** Un refus de plafond que Premium lève : la feuille Premium, chiffrée par le refus. Vrai si elle s'ouvre. */
 function offerPremium(error: unknown): boolean {
   const offer = premiumOfferOf(error)
-  if (offer) {
-    usePremiumSheet.getState().show(offer)
-    return true
-  }
-  if (quotaProblemOf(error) === null) return false
-  toast.error(t('mobile.authoring.toast.limitReached'))
-  return true
+  if (offer) usePremiumSheet.getState().show(offer)
+  return offer !== null
 }
 
 /**
@@ -54,7 +46,7 @@ export function useWorkshopCommand(feedback: CommandFeedback) {
         },
         (error: unknown) => {
           if (offerPremium(error)) return
-          toast.error(t(feedback.error), { description: t(feedback.description ?? 'home.errorText') })
+          toastError(error, t(feedback.error))
         },
       )
       .finally(() => {
@@ -69,13 +61,13 @@ export function useWorkshopCommand(feedback: CommandFeedback) {
 }
 
 /**
- * Sujet publié qui porte déjà ce nom (2026-11-16) : avertissement non bloquant de la feuille « Nouveau sujet ». Lu 300 ms
- * après la dernière frappe (temporisation de l'app), dès 3 caractères ; rien tant que la saisie court.
+ * Autre sujet publié qui porte déjà ce nom : avertissement non bloquant de l'écran Nom. Lu 300 ms après la dernière
+ * frappe (temporisation de l'app), dès 3 caractères ; rien tant que la saisie court.
  */
-export function useSameNameTopic(name: string) {
+export function useSameNameTopic(name: string, topicId: string) {
   const search = useDebounced(name.trim(), 300)
-  const screen = useNewTopicScreen(search)
-  return search === name.trim() ? (screen.data?.sameName ?? null) : null
+  const sameName = useSameNameScreen(search).data?.sameName
+  return search === name.trim() && sameName?.topicId !== topicId ? (sameName ?? null) : null
 }
 
 /**

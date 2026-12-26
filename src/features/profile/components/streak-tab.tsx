@@ -19,6 +19,7 @@ import { formatNumber } from '@/features/topic/lib/format'
 import { useAvatarPreview } from '@/features/avatar/lib/avatar-preview'
 import { micahEntry } from '@/features/avatar/lib/avatar-styles'
 import { currentLanguage, useT } from '@/lib/i18n'
+import { errorText } from '@/lib/errors'
 
 function Card({ children }: { children: React.ReactNode }) {
   const { colors, radius } = useTheme()
@@ -50,7 +51,7 @@ export function StreakTab({ activity }: { activity: ReturnType<typeof useStreakS
         <EmptyState
           icon={WarningCircleIcon}
           title={t('streak.error')}
-          description={t('home.errorText')}
+          description={errorText(activity.error)}
           action={
             <Button style={{ alignSelf: 'center' }} loading={activity.isRefetching} onPress={() => void activity.refetch()}>
               {t('callback.retry')}

@@ -11,12 +11,10 @@ import {
   EmptyState,
   FeedFooter,
   FireIcon,
-  FloatingButton,
   IconButton,
   Logo,
   GearSixIcon,
   MagnifyingGlassIcon,
-  PlusIcon,
   Pill,
   PremiumBadge,
   Rail,
@@ -46,11 +44,12 @@ import { contentOfPages } from '@joutio/client/core'
 import { useFollowedTopicsScreen, useHomeScreen, useShellScreen } from '@joutio/client/home'
 import type { TopicCategory, TopicItem } from '@joutio/client/topics'
 import { useWorkshopScreen } from '@joutio/client/workshop'
-import { MyTopicsList } from '@/features/authoring'
+import { CreateTopicButton, MyTopicsList } from '@/features/authoring'
 import { openTopic } from '@/features/topic'
 import { categoryKey, t, tierKey, useT } from '@/lib/i18n'
 import { feedFooterProps, pagedQuery } from '@/shared/utils/paging'
 import { tierOf } from '@/shared/utils/tier'
+import { errorText } from '@/lib/errors'
 
 const LANDSCAPE_WIDTH = 240
 const GUTTER = tokens.space[5]
@@ -263,13 +262,13 @@ function StatePage({ children }: { children: ReactNode }) {
 }
 
 /** Échec de lecture d'un onglet : il remplace la vue, jamais au-dessus d'anciennes sections. */
-function ErrorState({ retrying, onRetry }: { retrying: boolean; onRetry: () => void }) {
+function ErrorState({ error, retrying, onRetry }: { error: unknown; retrying: boolean; onRetry: () => void }) {
   const t = useT()
   return (
     <EmptyState
       icon={WarningCircleIcon}
       title={t('home.errorTitle')}
-      description={t('home.errorText')}
+      description={errorText(error)}
       action={
         <Button style={{ alignSelf: 'center' }} loading={retrying} onPress={onRetry}>
           {t('callback.retry')}
@@ -299,7 +298,7 @@ function ExploreState({ title, description }: { title: string; description: stri
 function ForYouTab({ home }: { home: ReturnType<typeof useHomeScreen> }) {
   const t = useT()
   const data = home.data
-  if (home.isError) return <StatePage>{<ErrorState retrying={home.isRefetching} onRetry={() => void home.refetch()} />}</StatePage>
+  if (home.isError) return <StatePage>{<ErrorState error={home.error} retrying={home.isRefetching} onRetry={() => void home.refetch()} />}</StatePage>
   if (!data) return <StatePage>{<Loading />}</StatePage>
   if (data.trending.length === 0 && data.fresh.length === 0)
     return <StatePage>{<ExploreState title={t('home.emptyTitle')} description={t('home.emptyText')} />}</StatePage>
@@ -315,7 +314,7 @@ function FollowedTab({ list, selected, onSelect }: Followed) {
   const t = useT()
   const first = list.data?.pages[0]
   if (list.isError && !list.isFetchNextPageError)
-    return <StatePage>{<ErrorState retrying={list.isRefetching} onRetry={() => void list.refetch()} />}</StatePage>
+    return <StatePage>{<ErrorState error={list.error} retrying={list.isRefetching} onRetry={() => void list.refetch()} />}</StatePage>
   if (first?.total === 0) return <StatePage>{<ExploreState title={t('home.followedEmptyTitle')} description={t('home.followedEmptyText')} />}</StatePage>
   return <FollowedPage list={list} selected={selected} onSelect={onSelect} />
 }
@@ -409,11 +408,7 @@ export function HomeScreen() {
         onStuckChange={setStuck}
         floating={(tab) =>
           tab === 'creation' &&
-          workshop.data && (
-            <FloatingButton icon={PlusIcon} onPress={() => router.push('/workshop/new')}>
-              {t('workshop.create')}
-            </FloatingButton>
-          )
+          workshop.data && <CreateTopicButton />
         }
         // Tiré vers le bas : les écrans de l'Accueil se relisent (en-tête et rails, sujets suivis, mes sujets).
         onRefresh={() => Promise.all([home.refetch(), followedList.refetch(), workshop.refetch()])}

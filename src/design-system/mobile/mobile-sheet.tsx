@@ -1,5 +1,5 @@
 import { TrueSheet, type SheetDetent } from '@lodev09/react-native-true-sheet'
-import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Dimensions, Platform, useWindowDimensions, View, type ScrollViewInstance } from 'react-native'
 import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -122,6 +122,17 @@ export function MobileSheet({
       sheet.current?.dismiss().catch(() => undefined)
     }
   }, [open])
+
+  // Démontée ouverte (session expirée, écran remplacé) : TrueSheet ne retire pas une feuille présentée, elle
+  // resterait à l'écran, figée, et avalerait tous les touchers.
+  useLayoutEffect(() => {
+    const instance = sheet.current
+    return () => {
+      if (!presented.current) return
+      presented.current = false
+      instance?.dismiss().catch(() => undefined)
+    }
+  }, [])
 
   useModalFocus(open, titleRef, returnFocusTo)
 

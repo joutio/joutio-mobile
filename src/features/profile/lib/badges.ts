@@ -52,4 +52,4 @@ export const familiesOf = (collection: BadgeCollection, t: Translator, language:
   badgeFamiliesOf(collection, t, language).map((family) => ({ ...family, icon: iconOf(family.family) }))
 
 /** Écran de déblocage d'un badge (`BadgeUnlock`, `resultat.md` § 3). */
-export const badgeUnlockOf = (badge: BadgeItem, t: Translator) => ({ ...badgeUnlockTextOf(badge, t), icon: iconOf(badge.family) })
+export const badgeUnlockOf = (badge: BadgeItem, t: Translator, language: string) => ({ ...badgeUnlockTextOf(badge, t, language), icon: iconOf(badge.family) })

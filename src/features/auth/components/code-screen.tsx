@@ -10,6 +10,7 @@ import { useLoginWithCode, useRequestLoginCode } from '../hooks/use-login'
 import { useSessionStore } from '../session-store'
 import { SessionEndedScreen } from './session-ended-screen'
 import { useT } from '@/lib/i18n'
+import { signInErrorText } from '../lib/sign-in-error'
 
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 
@@ -40,7 +41,7 @@ export function CodeScreen() {
     if (value.length === OTP_LENGTH) void submit()
   }
 
-  const error = login.error?.message
+  const error = signInErrorText(login.error)
   // La session s'ouvre après la réponse : les cases restent en attente jusqu'au changement d'écran.
   const opening = login.isPending || Boolean(login.data)
 

@@ -3,7 +3,6 @@ import type { Language } from '@joutio/client/core/types'
 import { titleLabel } from '@joutio/client/topics'
 import {
   changedTitleLanguages,
-  createTopicSchema,
   MAX_DESCRIPTION,
   MAX_NAME,
   MAX_REJECT,
@@ -15,12 +14,12 @@ import {
   topicNamesSchema,
   topicTitlesSchema,
   useClearTopicDescription,
-  useCreateTopic,
   useRejectQuestion,
   useUpdateTopicDescription,
   useUpdateTopicName,
   useUpdateTopicTitles,
   useWorkshopTopicScreen,
+  workshopTopicName,
   type Localized,
   type TitleLanguage,
   type TitlesDraft,
@@ -30,100 +29,18 @@ import { useLocalSearchParams } from 'expo-router'
 import { useState, type ReactNode } from 'react'
 import { Controller, useForm, useFormState, useWatch } from 'react-hook-form'
 import { View } from 'react-native'
-import { Badge, Button, Field, FormScreen, ListGroup, ListRow, Notice, Skeleton, Text, toCategoryCode, tokens } from '@/design-system'
+import { Badge, Button, Field, FormScreen, Notice, Skeleton, Text, tokens } from '@/design-system'
 import { formatNumber } from '@/features/topic/lib/format'
-import { tierKey, useT } from '@/lib/i18n'
+import { tierKey, useLanguage, useT } from '@/lib/i18n'
 import { router } from '@/shared/navigation/router'
 import { useSameNameTopic, useWorkshopCommand } from '../hooks/use-authoring'
-import { openMyTopic } from './my-topics-list'
-import { LANGUAGES, UniverseSheet, universeLabel } from './topic-sheets'
+import { LANGUAGES } from './topic-sheets'
 
 /**
  * Formulaires de l'atelier, chacun son écran (`formulaires.md` § FormScreen) : jamais une feuille. Retour après succès ;
  * un refus de plafond ouvre la feuille Premium, comme partout dans l'atelier.
  */
 const back = () => router.back()
-
-/** Nouveau sujet : le nom et l'univers suffisent, le reste se règle sur la page du sujet. */
-export function NewTopicScreen() {
-  const t = useT()
-  const createTopic = useCreateTopic()
-  const create = useWorkshopCommand({ error: 'workshop.createError' })
-  const form = useForm({ resolver: zodResolver(createTopicSchema), mode: 'onChange', defaultValues: { name: '', category: 'GENERAL' } })
-  const [name, categoryValue] = useWatch({ control: form.control, name: ['name', 'category'] })
-  const category = toCategoryCode(categoryValue)
-  const sameName = useSameNameTopic(name)
-  const [universeOpen, setUniverseOpen] = useState(false)
-  const submit = form.handleSubmit((values) => {
-    const code = toCategoryCode(values.category)
-    let topicId = ''
-    create.leave(
-      async () => {
-        topicId = (await createTopic.mutateAsync({ body: { names: { fr: values.name }, description: null, category: code, bannerUrl: null } })).topicId
-      },
-      () => {
-        // Le formulaire laisse sa place à la page du sujet.
-        router.back()
-        openMyTopic({ topicId, name: values.name, category: code, bannerUrl: null })
-      },
-    )
-  })
-  return (
-    <FormScreen
-      title={t('workshop.newTopic')}
-      back={t('nav.home')}
-      onBack={back}
-      overlay={
-        <UniverseSheet
-          open={universeOpen}
-          value={category}
-          onClose={() => setUniverseOpen(false)}
-          onChange={(code) => form.setValue('category', code, { shouldValidate: true })}
-        />
-      }
-      footer={
-        <Button full size="L" loading={create.pending} disabled={!form.formState.isValid} onPress={() => void submit()}>
-          {t('workshop.createDraft')}
-        </Button>
-      }
-    >
-      <Controller
-        control={form.control}
-        name="name"
-        render={({ field }) => (
-          <Field
-            label={t('workshop.nameFr')}
-            placeholder={t('workshop.namePlaceholderFr')}
-            value={field.value}
-            maxLength={MAX_NAME}
-            counter={t('mobile.authoring.counter', { count: field.value.length, max: MAX_NAME })}
-            onChangeText={field.onChange}
-          />
-        )}
-      />
-      {sameName && (
-        <Notice
-          tone="warning"
-          title={t('workshop.duplicateName')}
-          message={sameName.name}
-          action={{
-            label: t('workshop.duplicateNameOpen'),
-            onPress: () => {
-              router.back()
-              router.push({ pathname: '/home/topic/[id]', params: { id: sameName.topicId } })
-            },
-          }}
-        />
-      )}
-      <ListGroup surface="surface">
-        <ListRow label={t('topics.universes')} control="chevron" value={universeLabel(category)} onPress={() => setUniverseOpen(true)} last />
-      </ListGroup>
-      <Text variant="caption" color="muted">
-        {t('workshop.newTopicText')}
-      </Text>
-    </FormScreen>
-  )
-}
 
 /** Attend le sujet avant de monter le formulaire : le brouillon part des valeurs enregistrées. */
 function TopicForm({ title, children }: { title: string; children: (topicId: string, data: WorkshopTopicScreen) => ReactNode }) {
@@ -153,17 +70,18 @@ export function TopicNameScreen() {
   return <TopicForm title={t('workshop.name')}>{(topicId, data) => <NameForm topicId={topicId} data={data} />}</TopicForm>
 }
 
-/** Onglets Français / English : le français est obligatoire ; en anglais, l'aide rappelle le texte français. */
+/** Onglets Français / English : un des deux noms au moins ; en anglais, l'aide rappelle le texte français. */
 function NameForm({ topicId, data }: { topicId: string; data: WorkshopTopicScreen }) {
   const t = useT()
   const updateName = useUpdateTopicName()
   const rename = useWorkshopCommand({ error: 'workshop.nameError' })
   const [initial] = useState<Localized>(() => ({ fr: data.names.fr ?? '', en: data.names.en ?? '' }))
   const [language, setLanguage] = useState<Language>('fr')
-  const form = useForm({ resolver: zodResolver(topicNamesSchema), mode: 'onChange', defaultValues: initial })
-  const french = useWatch({ control: form.control, name: 'fr' })
+  const form = useForm({ resolver: zodResolver(topicNamesSchema(initial)), mode: 'onChange', defaultValues: initial })
+  const [french, english] = useWatch({ control: form.control, name: ['fr', 'en'] })
+  const sameName = useSameNameTopic(language === 'fr' ? french : english, topicId)
   const submit = form.handleSubmit((next) => {
-    // Une action par langue modifiée (l'anglais vide reste tel quel) ; le retour attend qu'elles soient acceptées.
+    // Une action par langue modifiée (une langue vide reste telle quelle) ; le retour attend qu'elles soient acceptées.
     const changed = (['fr', 'en'] as const).filter((code) => next[code] !== '' && next[code] !== initial[code])
     if (changed.length === 0) return router.back()
     rename.leave(() => Promise.all(changed.map((code) => updateName.mutateAsync({ path: { topicId, language: code }, body: { name: next[code] } }))), back)
@@ -186,22 +104,38 @@ function NameForm({ topicId, data }: { topicId: string; data: WorkshopTopicScree
           value,
           label,
           content: (
-            <Controller
-              control={form.control}
-              name={value}
-              render={({ field }) => (
-                <Field
-                  label={t(value === 'fr' ? 'workshop.nameFr' : 'workshop.nameEn')}
-                  placeholder={t(value === 'fr' ? 'workshop.namePlaceholderFr' : 'workshop.namePlaceholderEn')}
-                  hint={value === 'en' ? t('workshop.englishHint', { text: french.trim() || '—' }) : undefined}
-                  error={french.trim() === '' ? t('workshop.nameMissing') : undefined}
-                  value={field.value}
-                  maxLength={MAX_NAME}
-                  counter={t('mobile.authoring.counter', { count: field.value.length, max: MAX_NAME })}
-                  onChangeText={field.onChange}
+            <>
+              <Controller
+                control={form.control}
+                name={value}
+                render={({ field }) => (
+                  <Field
+                    label={t(value === 'fr' ? 'workshop.nameFr' : 'workshop.nameEn')}
+                    placeholder={t(value === 'fr' ? 'workshop.namePlaceholderFr' : 'workshop.namePlaceholderEn')}
+                    hint={value === 'en' ? t('workshop.englishHint', { text: french.trim() || '—' }) : undefined}
+                    error={initial[value] !== '' && field.value.trim() === '' ? t('workshop.nameKept') : undefined}
+                    value={field.value}
+                    maxLength={MAX_NAME}
+                    counter={t('mobile.authoring.counter', { count: field.value.length, max: MAX_NAME })}
+                    onChangeText={field.onChange}
+                  />
+                )}
+              />
+              {sameName && value === language && (
+                <Notice
+                  tone="warning"
+                  title={t('workshop.duplicateName')}
+                  message={sameName.name}
+                  action={{
+                    label: t('workshop.duplicateNameOpen'),
+                    onPress: () => {
+                      router.back()
+                      router.push({ pathname: '/home/topic/[id]', params: { id: sameName.topicId } })
+                    },
+                  }}
                 />
               )}
-            />
+            </>
           ),
         })),
       }}
@@ -295,13 +229,14 @@ export function TopicTitlesScreen() {
 
 function TitlesForm({ topicId, data }: { topicId: string; data: WorkshopTopicScreen }) {
   const t = useT()
+  const appLanguage = useLanguage()
   const updateTitles = useUpdateTopicTitles()
   const command = useWorkshopCommand({ success: 'workshop.titlesSaved', error: 'workshop.titlesError' })
   const [titles] = useState(() => data.titles)
   const [language, setLanguage] = useState<TitleLanguage>('fr')
   const form = useForm<TitlesDraft>({ resolver: zodResolver(topicTitlesSchema), mode: 'onChange', defaultValues: titlesDraft(titles) })
   const [french, english] = useWatch({ control: form.control, name: ['fr', 'en'] })
-  const topicName = data.names.fr ?? ''
+  const topicName = workshopTopicName(data.names, appLanguage, t)
   // Une action par langue modifiée (vide : les titres de la langue sont retirés).
   const submit = form.handleSubmit((next) =>
     command.leave(

@@ -25,7 +25,6 @@ import {
   RobotIcon,
   ShieldCheckIcon,
   SpeakerHighIcon,
-  toast,
   TrashIcon,
   UserPlusIcon,
   useDeviceSettings,
@@ -49,6 +48,7 @@ import { formatBirthDate } from '@/shared/components/birth-date-picker'
 import { APPEARANCE, LANGUAGES } from '../lib/settings-options'
 import { Group, openBlockedPlayers, SettingsFrame, useSettingsOrigin, type SettingsPage } from './settings-frame'
 import { useT } from '@/lib/i18n'
+import { toastError } from '@/lib/errors'
 
 type NotificationCategory = SettingsScreen['disabledNotificationCategories'][number]
 
@@ -152,7 +152,7 @@ function NotificationsPage() {
     on: !disabled.includes(category),
     loading: sending(category),
     disabled: enable.isPending || disable.isPending,
-    onToggle: (on: boolean) => (on ? enable : disable).mutate({ path: { category } }, { onError: () => toast.error(t('settings.preferenceError')) }),
+    onToggle: (on: boolean) => (on ? enable : disable).mutate({ path: { category } }, { onError: (error) => toastError(error, t('settings.preferenceError')) }),
   })
   return (
     <SettingsFrame title={t('home.notifications')}>
@@ -235,7 +235,7 @@ function DisplayPage() {
                           { body: { language: option.value } },
                           {
                             onSuccess: () => setSheet(undefined),
-                            onError: () => toast.error(t('settings.saveError'), { description: t('home.errorText') }),
+                            onError: (error) => toastError(error, t('settings.saveError')),
                           },
                         )
                     }}

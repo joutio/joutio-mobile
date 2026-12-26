@@ -75,7 +75,9 @@ export function DuelHeader({ me, opponent, seconds, timerState, lowAt, style }: 
           accessibilityRole="timer"
           accessibilityLabel={t('ds.secondsLeft', { seconds })}
           maxFontSizeMultiplier={1.2}
-          style={{ position: 'absolute' }}
+          numberOfLines={1}
+          // Plus large que la réserve : Android mesure « 10 » plus large que « 00 » posé seul et le coupait en deux lignes.
+          style={{ position: 'absolute', left: -tokens.space[4], right: -tokens.space[4], textAlign: 'center' }}
         >
           {seconds}
         </Text>

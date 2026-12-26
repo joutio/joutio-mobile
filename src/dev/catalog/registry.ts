@@ -20,7 +20,7 @@ import { BannerDemo, DialogDemo, NoticeDemo, MenuDemo, MobileSheetDemo, MobileSh
 import { CodeInputDemo, LogoDemo, PageDotsDemo, SocialButtonDemo, SplashLogoDemo, TopicCardDemo, TopicRowDemo, TopicTileDemo } from './entry'
 import { BadgeFamilyRowDemo, RankLadderDemo, RewardCardDemo, StreakCalendarDemo, StreakDemo, TopicsDonutDemo } from './profile'
 import { ChallengeListRowDemo, NotificationRowDemo } from './inbox'
-import { UnlockSequenceDemo } from './result'
+import { EloSummaryDemo, MasteryRingDemo, ResultProgressDemo, UnlockSequenceDemo } from './result'
 import { AdSlotDemo, AnswerEditorRowDemo, ModerationCardDemo } from './authoring'
 import { CollapsibleTabsScreenDemo, EmptyStateDemo, FeedFooterDemo, ParallaxScreenDemo, SectionHeaderDemo } from './row5'
 
@@ -80,6 +80,9 @@ export const CATALOG: CatalogEntry[] = [
   { id: 'topic-row', title: 'TopicRow', row: 6, spec: 'components/contenu.md', Demo: TopicRowDemo },
   { id: 'topic-card', title: 'TopicCard', row: 6, spec: 'components/contenu.md', Demo: TopicCardDemo },
   { id: 'topic-tile', title: 'TopicTile', row: 6, spec: 'components/contenu.md', Demo: TopicTileDemo },
+  { id: 'elo-summary', title: 'EloSummary', row: 7, spec: 'components/progression.md', Demo: EloSummaryDemo },
+  { id: 'mastery-ring', title: 'MasteryRing', row: 7, spec: 'components/progression.md', Demo: MasteryRingDemo },
+  { id: 'result-progress', title: 'Résultat : rang et maîtrise', row: 7, spec: 'screens/resultat.md', Demo: ResultProgressDemo },
   { id: 'unlock-sequence', title: 'UnlockSequence (rang, titre, badge)', row: 7, spec: 'screens/resultat.md', Demo: UnlockSequenceDemo, fullscreen: true },
   { id: 'streak', title: 'Streak', row: 8, spec: 'screens/profil.md', Demo: StreakDemo },
   { id: 'streak-calendar', title: 'StreakCalendar', row: 8, spec: 'screens/profil.md', Demo: StreakCalendarDemo },

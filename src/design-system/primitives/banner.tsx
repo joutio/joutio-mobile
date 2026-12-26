@@ -27,6 +27,8 @@ type Common = {
   /** Safe area haute portée par la bande : elle remonte sous la barre d'état (`feedback.md`). */
   safeTop?: number
   style?: StyleProp<ViewStyle>
+  /** Sans annonce automatique aux lecteurs d'écran : un message qui change chaque seconde, annoncé une fois par l'écran. */
+  silent?: boolean
 }
 
 export type BannerProps = Common &
@@ -89,8 +91,8 @@ export function Banner(props: BannerProps) {
 
   return (
     <View
-      accessibilityRole={tone === 'error' ? 'alert' : 'summary'}
-      accessibilityLiveRegion="polite"
+      accessibilityRole={tone === 'error' && !props.silent ? 'alert' : 'summary'}
+      accessibilityLiveRegion={props.silent ? 'none' : 'polite'}
       style={[
         {
           alignSelf: 'stretch',

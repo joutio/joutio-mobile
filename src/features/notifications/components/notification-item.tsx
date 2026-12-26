@@ -9,7 +9,6 @@ import {
   WarningIcon,
   XIcon,
   type Icon,
-  toast,
 } from '@/design-system'
 import { opensScreen, useDeleteNotification, type NotificationItem as Notification, type NotificationType } from '@joutio/client/account'
 import { duration } from '@/features/challenges/lib/duration'
@@ -19,6 +18,7 @@ import { playerAvatar } from '@/shared/utils/avatar'
 import { useOpenNotification } from '../hooks/use-open-notification'
 import { relativeTime } from '../lib/notification-format'
 import { notificationTitle } from '../lib/notification-presentation'
+import { toastError } from '@/lib/errors'
 
 /** Pictogramme des notifications sans joueur (système). */
 const ICONS: Record<NotificationType, Icon> = {
@@ -65,10 +65,7 @@ export function NotificationItem({ notification, last }: { notification: Notific
       onPress={() => void open(notification)}
       deleting={remove.isPending && remove.variables?.path.notificationId === notification.notificationId}
       onDelete={() =>
-        remove.mutate(
-          { path: { notificationId: notification.notificationId } },
-          { onError: () => toast.error(t('notifications.deleteError'), { description: t('home.errorText') }) },
-        )
+        remove.mutate({ path: { notificationId: notification.notificationId } }, { onError: (error) => toastError(error, t('notifications.deleteError')) })
       }
       last={last}
     />

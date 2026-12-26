@@ -4,7 +4,8 @@ import { View, type StyleProp, type ViewStyle } from 'react-native'
 import { LightningIcon, type Icon } from '../icons'
 import { tokens, type TierCode } from '../tokens.generated'
 import { LockBadge, LOCKED_STYLE } from './lock-badge'
-import { MEDAL_ASSETS } from './tier-assets'
+import { LOCKED_MEDAL_ASSETS, MEDAL_ASSETS } from './tier-assets'
+import { greyscale } from '../theme/greyscale'
 import { tierKey, useT } from '@/lib/i18n'
 
 export interface TierMedalProps {
@@ -42,12 +43,13 @@ export function TierMedal({ tier, state = 'earned', style, ...art }: TierMedalPr
 export const TierMedalArt = memo(function TierMedalArt({ tier, icon: IconComponent = LightningIcon, size = 56, state = 'earned', style }: TierMedalProps) {
   const locked = state === 'locked'
   const iconSize = size * 0.3
+  const ink = tokens.tier[tier].medalInk
   return (
     <View style={[{ width: size, height: size * 1.1 }, style]}>
       <View style={[{ flex: 1 }, locked && LOCKED_STYLE]}>
-        <Image source={MEDAL_ASSETS[tier]} contentFit="contain" style={{ width: '100%', height: '100%' }} />
+        <Image source={(locked ? LOCKED_MEDAL_ASSETS : MEDAL_ASSETS)[tier]} contentFit="contain" style={{ width: '100%', height: '100%' }} />
         <View style={{ position: 'absolute', left: (size - iconSize) / 2, top: size * 1.1 * 0.4545 - iconSize / 2 }}>
-          <IconComponent weight="fill" size={iconSize} color={tokens.tier[tier].medalInk} />
+          <IconComponent weight="fill" size={iconSize} color={locked ? greyscale(ink) : ink} />
         </View>
       </View>
       {locked && size >= LOCK_MIN_SIZE && <LockBadge size={size * 0.28} style={{ right: '4%', bottom: '6%' }} />}

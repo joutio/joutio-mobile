@@ -36,24 +36,29 @@ interface ProblemDetail {
   suspensionReason?: string
 }
 
-/** Erreur d'authentification identity, avec un message prêt à afficher. */
+/**
+ * Erreur d'identity. Un refus du serveur porte `statusCode` et `type`, une requête non arrivée `network` : l'écran en
+ * dit la raison (`signInErrorText`). Sans l'un ni l'autre, `message` est prêt à afficher.
+ */
 export class IdentityAuthError extends Error {
-  readonly status?: number
+  readonly statusCode?: number
+  readonly network?: boolean
   readonly type?: string
   /** Compte suspendu (`403`) : fin et motif annoncés par identity. */
   readonly suspension?: SuspensionInfo
 
-  constructor(message: string, status?: number, type?: string, suspension?: SuspensionInfo) {
+  constructor(
+    message: string,
+    { statusCode, network, type, suspension }: Partial<Pick<IdentityAuthError, 'statusCode' | 'network' | 'type' | 'suspension'>> = {},
+  ) {
     super(message)
     this.name = 'IdentityAuthError'
-    this.status = status
+    this.statusCode = statusCode
+    this.network = network
     this.type = type
     this.suspension = suspension
   }
 }
-
-/** Lu à l'appel : la langue peut changer après le chargement du module. */
-const network = () => t('common.checkConnection')
 
 async function send(url: string, method: 'GET' | 'POST' | 'PUT', body?: unknown): Promise<Response> {
   try {
@@ -63,62 +68,62 @@ async function send(url: string, method: 'GET' | 'POST' | 'PUT', body?: unknown)
       body: body === undefined ? undefined : JSON.stringify(body),
     })
   } catch {
-    throw new IdentityAuthError(t('mobile.auth.connectionFailed', { network: network() }))
+    throw new IdentityAuthError('Network request failed', { network: true })
   }
 }
 
-async function readError(response: Response, fallback: string): Promise<IdentityAuthError> {
+async function readError(response: Response): Promise<IdentityAuthError> {
   const problem = (await response.json().catch(() => null)) as ProblemDetail | null
   const suspension = response.status === 403 ? { until: problem?.suspendedUntil, reason: problem?.suspensionReason } : undefined
-  return new IdentityAuthError(problem?.detail ?? problem?.title ?? fallback, response.status, problem?.type, suspension)
+  return new IdentityAuthError(problem?.detail ?? `HTTP ${response.status}`, { statusCode: response.status, type: problem?.type, suspension })
 }
 
 /** Lit une connexion ; une connexion admise sans jetons est une réponse incomplète. */
-async function readSignIn(response: Response, fallback: string): Promise<MobileSignIn> {
-  if (!response.ok) throw await readError(response, fallback)
+async function readSignIn(response: Response): Promise<MobileSignIn> {
+  if (!response.ok) throw await readError(response)
   const signIn = (await response.json()) as MobileSignIn
-  if (signIn.status === 'GRANTED' && !signIn.tokens) throw new IdentityAuthError(t('mobile.auth.incomplete'), response.status)
+  if (signIn.status === 'GRANTED' && !signIn.tokens) throw new IdentityAuthError(t('mobile.auth.incomplete'))
   return signIn
 }
 
 /** Identity répond toujours 202 (anti-énumération) : on passe au code même sans compte existant. */
 export async function requestLoginCode(email: string): Promise<void> {
   const response = await send(ENDPOINTS.auth.requestLoginCode, 'POST', { email: email.trim() })
-  if (!response.ok) throw await readError(response, t('mobile.auth.sendFailed', { network: network() }))
+  if (!response.ok) throw await readError(response)
 }
 
 export async function loginWithCode(email: string, code: string): Promise<MobileSignIn> {
   const response = await send(ENDPOINTS.auth.loginWithCode, 'POST', { email: email.trim(), code: code.trim() })
-  return readSignIn(response, t('onboarding.code.wrong'))
+  return readSignIn(response)
 }
 
 /** Échange un ID token Google natif contre une connexion. */
 export async function loginWithGoogle(idToken: string): Promise<MobileSignIn> {
   const response = await send(ENDPOINTS.auth.loginWithGoogle, 'POST', { idToken })
-  return readSignIn(response, t('mobile.auth.google.failedRetry'))
+  return readSignIn(response)
 }
 
 /** Échange une identité Facebook native contre une connexion (iOS : ID token + nonce ; Android : access token). */
 export async function loginWithFacebook(credential: FacebookCredential): Promise<MobileSignIn> {
   const body = 'idToken' in credential ? { idToken: credential.idToken, nonce: credential.nonce } : { accessToken: credential.accessToken }
   const response = await send(ENDPOINTS.auth.loginWithFacebook, 'POST', body)
-  return readSignIn(response, t('mobile.auth.facebook.failedRetry'))
+  return readSignIn(response)
 }
 
 /** Accomplit l'action date de naissance d'une connexion en attente. */
 export async function completeBirthDate(signInId: string, birthDate: string): Promise<MobileSignIn> {
   const response = await send(`${ENDPOINTS.auth.signIn(signInId)}/birth-date`, 'PUT', { birthDate })
-  return readSignIn(response, t('birth.error'))
+  return readSignIn(response)
 }
 
 /** Accomplit l'action CGU d'une connexion en attente, à la version qu'elle présente. */
 export async function acceptTerms(signInId: string, version: string): Promise<MobileSignIn> {
   const response = await send(`${ENDPOINTS.auth.signIn(signInId)}/terms`, 'PUT', { version })
-  return readSignIn(response, t('terms.error'))
+  return readSignIn(response)
 }
 
 /** Reprend une session refusée au rafraîchissement (`interaction_required`), sans nouveau code. */
 export async function resumeSignIn(refreshToken: string): Promise<MobileSignIn> {
   const response = await send(ENDPOINTS.auth.resume, 'POST', { refreshToken })
-  return readSignIn(response, t('mobile.auth.incomplete'))
+  return readSignIn(response)
 }

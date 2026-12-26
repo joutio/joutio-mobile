@@ -20,6 +20,7 @@ import { useAppVisible, useScreenVisible } from '@/lib/visibility'
 import { realtime } from '@/lib/realtime'
 import { useNetworkStore, useNetworkWatch } from '@/shared/hooks/use-online'
 import { useT } from '@/lib/i18n'
+import { errorText } from '@/lib/errors'
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined)
 // Le splash natif s'efface sur `LaunchScreen` (même logo, même fond) au lieu de couper net.
@@ -44,13 +45,13 @@ function useLaunchMinElapsed(): boolean {
 }
 
 /** L'écran d'entrée (`GET /api/screens/session`) a échoué au démarrage : réessayer, ou se déconnecter. */
-function BootError({ onRetry }: { onRetry: () => void }) {
+function BootError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
   const t = useT()
   const { colors } = useTheme()
   const logout = useLogout()
   return (
     <View style={{ flex: 1, justifyContent: 'center', gap: tokens.space[4], padding: tokens.space[5], backgroundColor: colors.bg }}>
-      <Notice title={t('boot.title')} message={t('common.checkConnection')} />
+      <Notice title={t('boot.title')} message={errorText(error)} />
       <Button full onPress={onRetry}>
         {t('callback.retry')}
       </Button>
@@ -80,7 +81,7 @@ function SignedInNavigation() {
   const session = useSessionScreen()
   useLanguageSync(session.data?.language)
 
-  if (!session.data) return session.isError ? <BootError onRetry={() => void session.refetch()} /> : <LaunchScreen />
+  if (!session.data) return session.isError ? <BootError error={session.error} onRetry={() => void session.refetch()} /> : <LaunchScreen />
   return <Routes authenticated />
 }
 

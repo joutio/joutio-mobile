@@ -34,7 +34,6 @@ function harness() {
     '@joutio/client/core': { MIN_PENDING_MS: 500 },
     './pull-threshold': { PULL_THRESHOLD: 72 },
     './pull-haptics': { usePullHaptics() {} },
-    './dock-haptic': { dockHaptic() {} },
     './tab-bar-inset': { useBottomInset: () => 0, withBottomInset: (style) => style },
     '../primitives/floating-button': { FLOATING_CLEARANCE: 80 },
     './pull-to-refresh': { PullIndicator: 'PullIndicator', PullToRefresh: 'PullToRefresh', usePullRefresh: () => ({}), useRefreshHold: () => ({ hold: { value: 0 }, style: {} }) },

@@ -5,6 +5,7 @@ import { RankFrame } from '../brand/rank-frame'
 import { mix } from '../theme/color'
 import { HAIRLINE } from '../theme/hairline'
 import { LockSimpleIcon } from '../icons'
+import { greyscaleSvg } from '../theme/greyscale'
 import { useTheme } from '../theme/theme-provider'
 import { tokens, type TierCode } from '../tokens.generated'
 import { Text } from './text'
@@ -60,7 +61,7 @@ export function Avatar({ name, src, size = 'md', tier, locked = false, presence,
   const svg = typeof src === 'string' && src.startsWith('<svg')
   const image = svg ? (
     <View style={{ flex: 1, overflow: 'hidden', borderRadius: radius.full, opacity: locked ? 0.55 : 1 }}>
-      <SvgXml xml={src} width="100%" height="100%" />
+      <SvgXml xml={locked ? greyscaleSvg(src) : src} width="100%" height="100%" />
     </View>
   ) : src ? (
     <Image

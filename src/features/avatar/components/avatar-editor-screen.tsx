@@ -14,7 +14,6 @@ import {
   TabsScrollView,
   tokens,
   type TabsScrollPage,
-  toast,
 } from '@/design-system'
 import { useSessionScreen } from '@joutio/client/account'
 import { useAvatarScreen, useWearAvatar, type PlayerAvatar } from '@joutio/client/player'
@@ -25,6 +24,7 @@ import { playerAvatar } from '@/shared/utils/avatar'
 import { BASE_AVATAR, withStyle } from '../lib/avatar-preview'
 import { avatarStylesOf } from '../lib/avatar-styles'
 import { useT } from '@/lib/i18n'
+import { toastError } from '@/lib/errors'
 
 const PAGE = { gap: tokens.space[6], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[2], paddingBottom: tokens.space[7] }
 /** Grille adaptative : largeur minimale de vignette, 3 colonnes sur un téléphone, davantage sur un écran déplié. */
@@ -181,30 +181,27 @@ export function AvatarEditorScreen() {
           loading={save.isPending || save.isSuccess}
           disabled={!changed || save.isPending || save.isSuccess}
           onPress={() => {
-            save.mutate(
-              { body: choice },
-              { onSuccess: () => router.back(), onError: () => toast.error(t('settings.saveError'), { description: t('home.errorText') }) },
-            )
+            save.mutate({ body: choice }, { onSuccess: () => router.back(), onError: (error) => toastError(error, t('settings.saveError')) })
           }}
         >
           {t('settings.save')}
         </Button>
       }
     >
-        <View style={{ alignItems: 'center', gap: tokens.space[3], paddingVertical: tokens.space[4] }}>
-          <Avatar name={pseudonym ?? t('common.me')} src={render(choice)} size="preview" />
-        </View>
-        <View style={{ flex: 1 }}>
-          <TabsScrollView<string>
-            key={style}
-            label={t('avatar.tabs')}
-            value={current}
-            onChange={setTab}
-            pages={pages}
-            scrollToTopPill={false}
-            scrollableTabs={pages.length > 4}
-          />
-        </View>
+      <View style={{ alignItems: 'center', gap: tokens.space[3], paddingVertical: tokens.space[4] }}>
+        <Avatar name={pseudonym ?? t('common.me')} src={render(choice)} size="preview" />
+      </View>
+      <View style={{ flex: 1 }}>
+        <TabsScrollView<string>
+          key={style}
+          label={t('avatar.tabs')}
+          value={current}
+          onChange={setTab}
+          pages={pages}
+          scrollToTopPill={false}
+          scrollableTabs={pages.length > 4}
+        />
+      </View>
     </FormScreen>
   )
 }

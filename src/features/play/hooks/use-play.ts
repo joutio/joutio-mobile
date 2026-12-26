@@ -8,6 +8,7 @@ import { t } from '@/lib/i18n'
 import { getItem, setItem } from '@/lib/storage'
 import { useResetOnReturn } from '@/shared/hooks/use-reset-on-return'
 import { router } from '@/shared/navigation/router'
+import { toastError } from '@/lib/errors'
 
 /** Le sujet d'un lancement : son identifiant, et son nom pour les feuilles et les toasts. */
 export type PlayTopic = Pick<TopicItem, 'topicId' | 'name'>
@@ -15,6 +16,8 @@ export type PlayTopic = Pick<TopicItem, 'topicId' | 'name'>
 /** Suite donnée par l'écran appelant (fermer une feuille) une fois l'action acceptée. */
 interface Then {
   onSuccess?: () => void
+  /** L'écran est quitté depuis un refus de plafond : fermer ses feuilles. */
+  onLeave?: () => void
 }
 
 /* ───────────────────────── Difficulté du robot (mémoire locale à l'appareil) ───────────────────────── */
@@ -48,17 +51,15 @@ export function useAutoTrain() {
   return {
     enabled: settings.data?.autoTrainOnTimeout ?? true,
     pending: command.isPending,
-    set: (enabled: boolean) => command.mutate({ body: { enabled } }, { onError: () => toast.error(t('play.settingError')) }),
+    set: (enabled: boolean) => command.mutate({ body: { enabled } }, { onError: (error) => toastError(error, t('play.settingError')) }),
   }
 }
 
 /* ───────────────────────── Lancements ───────────────────────── */
 
-const launchError = (title: string) => toast.error(title, { description: t('home.errorText') })
-
 /** Échec de création d'un salon bot : garde-fou anti-spam identique pour tous (P22), Premium n'y change rien. */
 export const botRoomError = (error: unknown) =>
-  quotaProblemOf(error) === 'rooms' ? toast.error(t('play.botQuotaError'), { description: t('play.botQuotaText') }) : launchError(t('play.trainingError'))
+  quotaProblemOf(error) === 'rooms' ? toast.error(t('play.botQuotaError'), { description: t('play.botQuotaText') }) : toastError(error, t('play.trainingError'))
 
 /** Ouvre un salon ; l'écran lit son sujet et ses joueurs. */
 export const openRoom = (roomId: string, replace = false) => router[replace ? 'replace' : 'push']({ pathname: '/room/[roomId]', params: { roomId } })
@@ -100,7 +101,7 @@ export function useStartMatchmaking({ replace = false }: LaunchOptions = {}) {
             then?.onSuccess?.()
             router[replace ? 'replace' : 'push']({ pathname: '/matchmaking/[matchmakingId]', params: { matchmakingId } })
           },
-          onError: () => launchError(t('play.matchmakingError')),
+          onError: (error) => toastError(error, t('play.matchmakingError')),
         },
       ),
   }
@@ -120,7 +121,7 @@ export function useCreatePrivateRoom() {
             then?.onSuccess?.()
             openRoom(roomId)
           },
-          onError: (error) => showQuotaDialog(error) || launchError(t('play.roomError')),
+          onError: (error) => showQuotaDialog(error, then?.onLeave) || toastError(error, t('play.roomError')),
         },
       ),
   }
@@ -140,7 +141,7 @@ export function useChallengePlayer() {
             then?.onSuccess?.()
             toast.success(t('play.challengeSent'), { description: t('common.dotPair', { a: opponent.pseudonym, b: topic.name }) })
           },
-          onError: (error) => showQuotaDialog(error) || launchError(t('play.challengeError')),
+          onError: (error) => showQuotaDialog(error, then?.onLeave) || toastError(error, t('play.challengeError')),
         },
       ),
   }

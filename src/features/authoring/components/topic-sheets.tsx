@@ -20,7 +20,7 @@ export function UniverseSheet({
   busy = false,
 }: {
   open: boolean
-  value: CategoryCode
+  value: CategoryCode | null
   onClose: () => void
   onChange: (category: CategoryCode) => void | Promise<unknown>
   busy?: boolean

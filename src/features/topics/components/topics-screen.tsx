@@ -43,6 +43,7 @@ import { useDebounced } from '@/shared/hooks/use-debounced'
 import { useOnline } from '@/shared/hooks/use-online'
 import { feedFooterProps, pagedQuery } from '@/shared/utils/paging'
 import { categoryKey, t, useT } from '@/lib/i18n'
+import { errorText } from '@/lib/errors'
 
 const GUTTER = tokens.space[5]
 /** Écarts de la grille : 12 px entre colonnes, 16 px entre rangées. */
@@ -191,7 +192,7 @@ export function TopicsScreen() {
       <EmptyState
         icon={WarningCircleIcon}
         title={t('topics.errorTitle')}
-        description={t('home.errorText')}
+        description={errorText(topics.error)}
         action={
           <Button style={{ alignSelf: 'center' }} loading={topics.isRefetching} onPress={() => void topics.refetch()}>
             {t('callback.retry')}
@@ -328,7 +329,6 @@ export function TopicsScreen() {
                 keyboardDismissMode="on-drag"
                 keyboardShouldPersistTaps="handled"
                 onScroll={(event) => {
-                  pull.onScroll?.(event)
                   offset.value = event.nativeEvent.contentOffset.y
                 }}
                 ListHeaderComponent={listHeader}

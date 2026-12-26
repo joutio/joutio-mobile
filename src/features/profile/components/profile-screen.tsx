@@ -34,6 +34,7 @@ import { BadgeFamilySheet, RanksSheet } from './profile-sheets'
 import { BadgesTab, GamesTab, StatsTab, TitlesTab } from './profile-tabs'
 import { StreakTab } from './streak-tab'
 import { currentLanguage, useLanguage, useT } from '@/lib/i18n'
+import { errorText } from '@/lib/errors'
 
 type Tab = 'games' | 'stats' | 'streak' | 'badges' | 'titles'
 
@@ -75,7 +76,7 @@ export function ProfileScreen() {
         <EmptyState
           icon={WarningCircleIcon}
           title={t('profile.error')}
-          description={t('home.errorText')}
+          description={errorText(screen.error)}
           action={
             <Button style={{ alignSelf: 'center' }} loading={screen.isRefetching} onPress={() => void screen.refetch()}>
               {t('callback.retry')}

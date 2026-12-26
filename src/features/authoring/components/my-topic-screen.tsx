@@ -1,5 +1,6 @@
 import {
   customizedTierCount,
+  missingForPublication,
   useClearTopicBanner,
   useClearTopicPictogram,
   useDeleteTopic,
@@ -9,6 +10,7 @@ import {
   useUpdateTopicCategory,
   useUpdateTopicPictogram,
   useWorkshopTopicScreen,
+  workshopTopicName,
 } from '@joutio/client/workshop'
 import { useLocalSearchParams } from 'expo-router'
 import { router } from '@/shared/navigation/router'
@@ -51,6 +53,8 @@ import { FrozenNotice } from './frozen-notice'
 import { UniverseSheet, universeLabel } from './topic-sheets'
 import { useRefreshActive } from '@/shared/hooks/use-refresh-active'
 import { useLanguage, useT } from '@/lib/i18n'
+import { errorText } from '@/lib/errors'
+import { toastError } from '@/lib/errors'
 
 /** Vignette d'un sujet : paysage, comme `TopicCard`. */
 const THUMBNAIL_ASPECT: [number, number] = [16, 9]
@@ -92,7 +96,7 @@ export function MyTopicScreen() {
   const categorize = useWorkshopCommand({ error: 'workshop.categoryError' })
   const banner = useWorkshopCommand({ error: 'workshop.imageError' })
   const pictogram = useWorkshopCommand({ error: 'workshop.pictogramError' })
-  const publish = useWorkshopCommand({ success: 'workshop.published', error: 'workshop.publishError', description: 'workshop.publishErrorText' })
+  const publish = useWorkshopCommand({ success: 'workshop.published', error: 'workshop.publishError' })
   const unpublish = useWorkshopCommand({ error: 'workshop.draftError' })
   const remove = useWorkshopCommand({ success: 'workshop.deleted', error: 'workshop.deleteError' })
   const [sheet, setSheet] = useState<TopicSheet>()
@@ -103,9 +107,11 @@ export function MyTopicScreen() {
   const path = { topicId }
 
   const names = { fr: data?.names.fr ?? params.name ?? '', en: data?.names.en ?? '' }
-  const name = (data?.names[language] || names.fr) ?? ''
+  const name = data ? workshopTopicName(data.names, language, t) : (params.name ?? '')
   const description = data?.descriptions[language] || (data?.descriptions.fr ?? '')
-  const code: CategoryCode = toCategoryCode(data?.category ?? params.category)
+  // Avant la lecture, l'univers passé par la liste ; un brouillon peut n'en avoir aucun.
+  const passed = params.category ? toCategoryCode(params.category) : null
+  const code: CategoryCode | null = data ? data.category : passed
   const imageUrl = data ? (data.bannerUrl ?? undefined) : params.image || undefined
   const pictogramUrl = data?.pictogramUrl ?? undefined
   const draft = (data?.status ?? 'DRAFT') === 'DRAFT'
@@ -114,15 +120,18 @@ export function MyTopicScreen() {
   // Gel (`creation.md` § 3) : les lignes du sujet restent visibles mais ne s'ouvrent plus.
   const editable = can('EDIT')
   const playable = data?.playable ?? { count: 0, minimum: 0 }
-  const ready = data !== undefined && playable.count >= playable.minimum
+  const missing = data ? missingForPublication(data, t) : []
+  const ready = data !== undefined && missing.length === 0
+  // Nom et univers présents, seules les questions manquent : leur avancement le dit mieux qu'une phrase.
+  const onlyQuestions = !data || (data.category !== null && Boolean(data.names.fr || data.names.en))
 
-  const uploadThen = async (asset: Parameters<typeof uploadImage>[0], onUploaded: (url: string) => void, failure: () => void) => {
+  const uploadThen = async (asset: Parameters<typeof uploadImage>[0], onUploaded: (url: string) => void, failure: (error: unknown) => void) => {
     setProgress(0)
     try {
       const media = await uploadImage(asset, setProgress)
       onUploaded(media.url)
-    } catch {
-      failure()
+    } catch (error) {
+      failure(error)
     } finally {
       setProgress(undefined)
     }
@@ -134,7 +143,7 @@ export function MyTopicScreen() {
     await uploadThen(
       asset,
       (url) => banner.run(() => updateBanner.mutateAsync({ path, body: { url } }), close),
-      () => toast.error(t('mobile.authoring.thumbnailUploadFailed'), { description: t('mobile.authoring.imageFormat') }),
+      (error) => toastError(error, t('mobile.authoring.thumbnailUploadFailed')),
     )
   }
 
@@ -149,7 +158,7 @@ export function MyTopicScreen() {
     await uploadThen(
       asset,
       (url) => pictogram.run(() => updatePictogram.mutateAsync({ path, body: { url } }), close),
-      () => toast.error(t('mobile.authoring.pictogramUploadFailed'), { description: t('mobile.authoring.pictogramFormat') }),
+      (error) => toastError(error, t('mobile.authoring.pictogramUploadFailed')),
     )
   }
 
@@ -157,7 +166,7 @@ export function MyTopicScreen() {
   if (screen.isError && !screen.data)
     return (
       <Screen header={<MobileTopBar variant="inline" title={t('pending.topic')} back={t('topic.back')} onBack={() => router.back()} />}>
-        <Text>{t('mobile.authoring.topicUnavailableText')}</Text>
+        <Text>{errorText(screen.error)}</Text>
         <Button onPress={() => void screen.refetch()}>{t('callback.retry')}</Button>
       </Screen>
     )
@@ -168,7 +177,7 @@ export function MyTopicScreen() {
         barTitleStart
         image={imageUrl}
         title={name}
-        eyebrow={<Pill category={code}>{universeLabel(code)}</Pill>}
+        eyebrow={code ? <Pill category={code}>{universeLabel(code)}</Pill> : undefined}
         onBack={() => router.back()}
         intro={
           <View style={{ flexDirection: 'row', gap: tokens.space[2] }}>
@@ -181,11 +190,15 @@ export function MyTopicScreen() {
         bottomBar={
           !manager ? undefined : draft ? (
             <View style={{ gap: tokens.space[1] }}>
-              {/* Tant que le minimum manque, l'avancement remplace un bouton Publier inactif (2026-11-12). */}
+              {/* Tant qu'il manque quelque chose, ce qui manque remplace un bouton Publier inactif. */}
               {ready ? (
                 <Button full size="L" loading={publish.pending} onPress={() => publish.run(() => publishTopic.mutateAsync({ path }))}>
                   {t('workshop.publish')}
                 </Button>
+              ) : !onlyQuestions ? (
+                <Text variant="caption" color="muted" style={{ paddingVertical: tokens.space[2], textAlign: 'center' }}>
+                  {t('workshop.missing', { items: missing.join(', ') })}
+                </Text>
               ) : (
                 <ProgressBar
                   style={{ paddingVertical: tokens.space[2] }}
@@ -279,7 +292,7 @@ export function MyTopicScreen() {
                   label={t('topics.universes')}
                   control={editable ? 'chevron' : 'none'}
                   disabled={!editable}
-                  value={universeLabel(code)}
+                  value={code ? universeLabel(code) : t('workshop.universeEmpty')}
                   onPress={editable ? () => setSheet('universe') : undefined}
                 />
                 <ListRow

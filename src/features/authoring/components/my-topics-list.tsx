@@ -21,6 +21,7 @@ import { router } from '@/shared/navigation/router'
 import { feedFooterProps, pagedQuery } from '@/shared/utils/paging'
 import { FrozenNotice } from './frozen-notice'
 import { t, useT } from '@/lib/i18n'
+import { errorText } from '@/lib/errors'
 
 const topicSub = (item: WorkshopTopicItem, quota: CreationQuotaItem) =>
   item.status === 'DRAFT'
@@ -38,7 +39,8 @@ export function openMyTopic(topic: Pick<TopicItem, 'topicId' | 'name' | 'categor
 /**
  * Mes sujets (`creation.md` § 1), onglet **Création** de l'Accueil (2026-11-13, remplace l'entrée par Réglages) :
  * brouillons et publiés, en pages. Les sujets qui attendent une action remontent dans « À
- * traiter » (`todo` de l'écran), avec une pastille ; comme les autres, ils s'ouvrent sur Mon sujet
+ * traiter » (`todo` de l'écran), avec une pastille, puis viennent les sujets gérés (créateur ou administrateur) et ceux
+ * du rédacteur ; tous ils s'ouvrent sur Mon sujet
  * (`(app)/workshop/[id]`, hors onglets : le retour ramène à l'Accueil). Les plafonds sont jugés par theme : un refus
  * ouvre la feuille Premium.
  */
@@ -60,7 +62,7 @@ export function MyTopicsList({ workshop, gutter }: { workshop: ReturnType<typeof
         <EmptyState
           icon={WarningCircleIcon}
           title={t('profile.topicsError')}
-          description={t('home.errorText')}
+          description={errorText(workshop.error)}
           action={
             <Button style={{ alignSelf: 'center' }} loading={workshop.isRefetching} onPress={() => void workshop.refetch()}>
               {t('callback.retry')}
@@ -71,14 +73,13 @@ export function MyTopicsList({ workshop, gutter }: { workshop: ReturnType<typeof
     const { quota } = first
     if (topics.length === 0 && first.todo.length === 0)
       return (
-        <EmptyState
-          icon={PencilSimpleIcon}
-          title={t('workshop.emptyTitle')}
-          description={t('workshop.emptyText', { min: quota.minimumPlayableQuestions })}
-        />
+        <EmptyState icon={PencilSimpleIcon} title={t('workshop.emptyTitle')} description={t('workshop.emptyText', { min: quota.minimumPlayableQuestions })} />
       )
     const waiting = new Set(first.todo.map((item) => item.topic.topicId))
     const others = topics.filter((item) => !waiting.has(item.topic.topicId))
+    // Le serveur sert d'abord les sujets gérés : une page suivante ne remonte pas dans la première section.
+    const managed = others.filter((item) => item.role !== 'WRITER')
+    const written = others.filter((item) => item.role === 'WRITER')
     const rows = (items: WorkshopTopicItem[]) => (
       <ListGroup surface="surface">
         {items.map((item, index) => (
@@ -106,10 +107,16 @@ export function MyTopicsList({ workshop, gutter }: { workshop: ReturnType<typeof
             {rows(first.todo)}
           </View>
         )}
-        {others.length > 0 && (
+        {managed.length > 0 && (
           <View style={{ gap: tokens.space[3] }}>
-            {first.todo.length > 0 && <SectionHeader title={t('topics.scopeMine')} />}
-            {rows(others)}
+            <SectionHeader title={t('workshop.managedTopics')} />
+            {rows(managed)}
+          </View>
+        )}
+        {written.length > 0 && (
+          <View style={{ gap: tokens.space[3] }}>
+            <SectionHeader title={t('workshop.writtenTopics')} />
+            {rows(written)}
           </View>
         )}
         <FeedFooter {...feedFooterProps(pagedQuery(workshop))} endLabel={t('profile.topicsEnd')} />

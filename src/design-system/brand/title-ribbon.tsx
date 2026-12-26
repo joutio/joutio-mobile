@@ -5,7 +5,8 @@ import Svg, { Defs, Image as SvgImage, Pattern, Rect } from 'react-native-svg'
 import { Text } from '../primitives/text'
 import { tokens, type TierCode } from '../tokens.generated'
 import { LockBadge, LOCKED_STYLE } from './lock-badge'
-import { RIBBON_ASSETS, RIBBON_PART_ASSETS } from './tier-assets'
+import { LOCKED_RIBBON_ASSETS, LOCKED_RIBBON_PART_ASSETS, RIBBON_ASSETS, RIBBON_PART_ASSETS } from './tier-assets'
+import { greyscale } from '../theme/greyscale'
 import { tierKey, useT } from '@/lib/i18n'
 
 export interface TitleRibbonProps {
@@ -40,8 +41,9 @@ export function TitleRibbon({ tier, text, width = 220, state = 'earned', style }
   const height = extended ? 56 : width * (56 / 220)
   const [layoutWidth, setLayoutWidth] = useState(BASE)
   const drawnWidth = auto ? layoutWidth : width
-  const parts = RIBBON_PART_ASSETS[tier]
-  const textStyle = { fontSize: 12, lineHeight: 14, color: tokens.tier[tier].ribbonInk } as const
+  const parts = (locked ? LOCKED_RIBBON_PART_ASSETS : RIBBON_PART_ASSETS)[tier]
+  const ink = tokens.tier[tier].ribbonInk
+  const textStyle = { fontSize: 12, lineHeight: 14, color: locked ? greyscale(ink) : ink } as const
 
   return (
     <View
@@ -64,7 +66,7 @@ export function TitleRibbon({ tier, text, width = 220, state = 'earned', style }
             <SvgImage href={parts.right} x={drawnWidth - RIGHT} y={0} width={RIGHT} height={height} preserveAspectRatio="none" />
           </Svg>
         ) : (
-          <Image source={RIBBON_ASSETS[tier]} contentFit="contain" style={{ position: 'absolute', width: '100%', height: '100%' }} />
+          <Image source={(locked ? LOCKED_RIBBON_ASSETS : RIBBON_ASSETS)[tier]} contentFit="contain" style={{ position: 'absolute', width: '100%', height: '100%' }} />
         )}
         <Text
           numberOfLines={1}

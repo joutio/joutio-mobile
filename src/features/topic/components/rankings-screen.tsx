@@ -34,6 +34,7 @@ import { playerAvatar } from '@/shared/utils/avatar'
 import { feedFooterProps, pagedQuery } from '@/shared/utils/paging'
 import { useRefreshActive } from '@/shared/hooks/use-refresh-active'
 import { currentLanguage, useT } from '@/lib/i18n'
+import { errorText } from '@/lib/errors'
 
 /** Depuis toujours, monde entier : le classement par défaut. */
 const DEFAULT_FILTERS: RankingFilterState = { period: 'ALL_TIME', scope: 'WORLD' }
@@ -168,7 +169,7 @@ export function RankingsScreen() {
           <EmptyState
             icon={WarningCircleIcon}
             title={t('topic.boardError')}
-            description={t('home.errorText')}
+            description={errorText(list.error)}
             action={
               <Button style={{ alignSelf: 'center' }} loading={list.isRefetching} onPress={() => void list.refetch()}>
                 {t('callback.retry')}

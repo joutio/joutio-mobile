@@ -5,6 +5,7 @@ import { useServerNow } from '@/features/play/lib/countdown'
 import { showQuotaDialog } from '@/features/challenges/lib/quota'
 import { t } from '@/lib/i18n'
 import { router } from '@/shared/navigation/router'
+import { toastError } from '@/lib/errors'
 
 export type RematchState = 'idle' | 'pending' | 'refused'
 
@@ -52,7 +53,7 @@ export function useRematchRequest({ opponentId, topicId, gameId }: { opponentId:
       { body: { topicId, opponentId, gameId } },
       {
         onSuccess: ({ challengeId: issued }) => setChallengeId(issued),
-        onError: (error) => showQuotaDialog(error) || toast.error(t('result.rematchError'), { description: t('home.errorText') }),
+        onError: (error) => showQuotaDialog(error) || toastError(error, t('result.rematchError')),
       },
     )
   }

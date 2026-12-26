@@ -13,6 +13,7 @@ import {
   RadioGroup,
   RobotIcon,
   Segmented,
+  Skeleton,
   Text,
   tokens,
   UserPlusIcon,
@@ -112,7 +113,13 @@ export function ContactPickerSheet({
     <MobileSheet open={open} onClose={onClose} title={t('play.playerTitle')} subtitle={subtitle} tall loadMore={loadMoreOptions(paged)}>
       <View style={{ gap: tokens.space[4] }}>
         <Segmented label={t('play.contacts')} options={CONTACTS()} value={contacts} onChange={setContacts} />
-        {list.isPending ? null : players.length === 0 ? (
+        {list.isPending ? (
+          <View accessibilityLabel={t('home.loading')} style={{ gap: tokens.space[3] }}>
+            {Array.from({ length: 4 }, (_, index) => (
+              <Skeleton key={index} shape="row" style={{ height: 64 }} />
+            ))}
+          </View>
+        ) : players.length === 0 ? (
           <EmptyState
             icon={UsersThreeIcon}
             title={contacts === 'FOLLOWING' ? t('social.followingEmptyTitle') : t('mobile.duel.noFollower')}
@@ -150,7 +157,7 @@ export function PlayerPickerSheet({ open, onClose, topic, onSent }: { open: bool
       subtitle={topic.name}
       sendingTo={challenge.opponentId}
       onPick={(opponent) => {
-        if (!challenge.isPending) challenge.mutate({ topic, opponent }, { onSuccess: onSent })
+        if (!challenge.isPending) challenge.mutate({ topic, opponent }, { onSuccess: onSent, onLeave: onSent })
       }}
     />
   )
@@ -176,7 +183,7 @@ export function DuelSheet({ open, onClose, topic }: { open: boolean; onClose: ()
     if (mode === 'training') return setStep('training')
     if (mode === 'player') return setStep('player')
     if (mode === 'world') matchmaking.mutate(topic.topicId, { onSuccess: close })
-    else room.mutate(topic.topicId, { onSuccess: close })
+    else room.mutate(topic.topicId, { onSuccess: close, onLeave: close })
   }
   const busy = matchmaking.isPending || room.isPending
 

@@ -15,7 +15,6 @@ import { PullIndicator } from './pull-to-refresh'
 import { ScrollToTopPill } from './scroll-to-top-pill'
 import { PullDragContext, TabPageActiveContext } from './tab-page'
 import { useBottomInset } from './tab-bar-inset'
-import { dockHaptic } from './dock-haptic'
 import { FloatingSlot } from './floating-slot'
 
 export interface TabsScrollPage<T extends string> {
@@ -200,7 +199,6 @@ export function TabsScrollView<T extends string>({
                 // Collés dès que l'en-tête est entièrement replié.
                 collapseThreshold={Math.max(1, headerHeight - 1)}
                 onCollapsedChange={onStuckChange}
-                onDockSnap={dockHaptic}
                 pinTabBar={pinned}
                 onPageScroll={onPageScroll}
                 onScrollOffsetChange={onScrollOffsetChange}

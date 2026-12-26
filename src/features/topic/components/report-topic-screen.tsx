@@ -12,9 +12,10 @@ import { buildShareUrl } from '@joutio/client/core/share'
 import { useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
-import { Button, Field, FormScreen, ListGroup, ListRow, Text, toast } from '@/design-system'
+import { Button, Field, FormScreen, ListGroup, ListRow, Text } from '@/design-system'
 import { useT, type MessageKey } from '@/lib/i18n'
 import { router } from '@/shared/navigation/router'
+import { toastError } from '@/lib/errors'
 
 /**
  * Signaler un sujet depuis sa fiche (2026-11-15) : notification de contenu illicite (LCEN/DSA), traitée par la
@@ -46,7 +47,7 @@ export function ReportTopicScreen() {
             website: null,
           },
         },
-        { onSuccess: () => setSent(true), onError: () => toast.error(t('report.error'), { description: t('home.errorText') }) },
+        { onSuccess: () => setSent(true), onError: (error) => toastError(error, t('report.error')) },
       ),
   }
   const ready = form.formState.isValid && email !== ''

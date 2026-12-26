@@ -32,7 +32,7 @@ export function fitRing(requested: number, width: number, labels: { left: number
 }
 
 export interface MasteryRingProps {
-  /** Palier affiché au centre. */
+  /** Palier atteint, en titre : « Maîtrise · Or ». */
   tier: string
   /** Palier suivant. Absent au palier maximal. */
   next?: string
@@ -42,11 +42,6 @@ export interface MasteryRingProps {
   size?: number
   /** `pending` : XP pas encore connue, l'anneau reste vide. */
   state?: 'pending' | 'done'
-  /**
-   * Écran court (iPhone Duo plié, 2026-11-14) : libellés empilés à droite de l'anneau, sans traits, pour tenir à côté
-   * de l'Elo.
-   */
-  compact?: boolean
   style?: StyleProp<ViewStyle>
 }
 
@@ -82,7 +77,7 @@ function useCountUp(key: string, pending: boolean, reduced: boolean) {
  * d'autre de l'anneau, qui rétrécit pour les garder (`fitRing`) ; trop étroit même ainsi, ils s'empilent à sa droite,
  * anneau à sa taille demandée.
  */
-export function MasteryRing({ tier, next, gained, remaining, size: requested = 180, state = 'done', compact = false, style }: MasteryRingProps) {
+export function MasteryRing({ tier, next, gained, remaining, size: requested = 180, state = 'done', style }: MasteryRingProps) {
   const t = useT()
   const { colors } = useTheme()
   const reduced = useReducedMotion()
@@ -94,7 +89,8 @@ export function MasteryRing({ tier, next, gained, remaining, size: requested = 1
   const measured = width > 0 && labels.left > 0 && labels.right > 0
   const fitted = measured ? fitRing(requested, width, labels) : requested
   const narrow = fitted === undefined
-  const size = compact || narrow ? requested : fitted
+  // Libellés à droite : l'anneau leur laisse leur largeur.
+  const size = narrow ? Math.min(requested, Math.max(RING_MIN, width - tokens.space[5] - Math.max(labels.left, labels.right))) : fitted
 
   const total = gained + remaining
   const shownGained = Math.round(gained * progress)
@@ -125,14 +121,6 @@ export function MasteryRing({ tier, next, gained, remaining, size: requested = 1
           strokeDashoffset={CIRCUMFERENCE * (1 - percent / 100)}
         />
       </Svg>
-      <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', gap: tokens.space[1] }}>
-        <Text variant="caption" weight="600" color="muted">
-          {t('topic.mastery')}
-        </Text>
-        <Text variant={compact ? 'headline' : 'title2'} weight="700">
-          {tier}
-        </Text>
-      </View>
     </View>
   )
 
@@ -159,19 +147,6 @@ export function MasteryRing({ tier, next, gained, remaining, size: requested = 1
       </View>
     </>
   )
-
-  // Forcé (écran court, à côté de l'Elo) : la rangée seule, à sa largeur.
-  if (compact)
-    return (
-      <View
-        accessible
-        accessibilityRole="image"
-        accessibilityLabel={label}
-        style={[{ flexDirection: 'row', alignItems: 'center', gap: tokens.space[4] }, style]}
-      >
-        {stacked}
-      </View>
-    )
 
   const measure = (event: { nativeEvent: { layout: { width: number } } }) => setWidth(event.nativeEvent.layout.width)
   const measureLabel = (side: 'left' | 'right') => (event: { nativeEvent: { layout: { width: number } } }) => {
@@ -205,81 +180,73 @@ export function MasteryRing({ tier, next, gained, remaining, size: requested = 1
     </View>
   )
 
-  // Trop étroit pour les libellés rayonnants : même rangée, centrée ; la mesure reste sur toute la largeur.
-  if (narrow)
-    return (
-      <View
-        accessible
-        accessibilityRole="image"
-        accessibilityLabel={label}
-        onLayout={measure}
-        style={[{ alignSelf: 'stretch', height: requested, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: tokens.space[5] }, style]}
-      >
-        {probe}
-        {stacked}
-      </View>
-    )
-
   // Anneau réduit pour ses libellés : centré dans la hauteur demandée, le reste de la page ne bouge pas.
   const inset = (requested - size) / 2
 
   return (
-    <View
-      accessible
-      accessibilityRole="image"
-      accessibilityLabel={label}
-      onLayout={measure}
-      // Invisible jusqu'à la mesure : l'anneau ne s'affiche pas à une taille qu'il quitterait aussitôt.
-      style={[{ alignSelf: 'stretch', height: requested, paddingTop: inset, alignItems: 'center', opacity: measured ? 1 : 0 }, style]}
-    >
-      {probe}
-      {ring}
-      {/* Restante : à gauche, ancrée sur l'anneau. */}
-      <View
-        style={{
-          position: 'absolute',
-          right: '50%',
-          marginRight: -half * Math.sin(remainingAngle),
-          top: inset + (1 - Math.cos(remainingAngle)) * half - 24,
-          flexDirection: 'row',
-          alignItems: 'center',
-          opacity,
-        }}
-      >
-        <View style={{ marginRight: tokens.space[3], alignItems: 'flex-end' }}>
-          <Text variant="caption" weight="600" numberOfLines={1}>
-            {next ? t('ds.before', { next }) : t('ds.maxTier')}
-          </Text>
-          <Text variant="largeTitle" mono weight="600">
-            {total - shownGained}
-          </Text>
+    <View accessible accessibilityRole="image" accessibilityLabel={label} style={[{ alignSelf: 'stretch', gap: tokens.space[5] }, style]}>
+      <Text variant="callout" weight="600" color="muted" align="center">
+        {t('ds.masteryTitle', { tier })}
+      </Text>
+      {narrow ? (
+        // Trop étroit pour les libellés rayonnants : même rangée, centrée ; la mesure reste sur toute la largeur.
+        <View onLayout={measure} style={{ height: requested, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: tokens.space[5] }}>
+          {probe}
+          {stacked}
         </View>
-        <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: colors.text }} />
-        <View style={{ width: line, height: 2, backgroundColor: colors.text }} />
-      </View>
-      {/* Gagnée : à droite. */}
-      <View
-        style={{
-          position: 'absolute',
-          left: '50%',
-          marginLeft: half * Math.sin(gainedAngle),
-          top: inset + (1 - Math.cos(gainedAngle)) * half - 24,
-          flexDirection: 'row',
-          alignItems: 'center',
-          opacity,
-        }}
-      >
-        <View style={{ width: line, height: 2, backgroundColor: colors.accent }} />
-        <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: colors.accent }} />
-        <View style={{ marginLeft: tokens.space[3] }}>
-          <Text variant="caption" weight="600" color="accentInk" numberOfLines={1}>
-            {t('ds.xpGained')}
-          </Text>
-          <Text variant="largeTitle" mono weight="600" color="accentInk">
-            +{shownGained}
-          </Text>
+      ) : (
+        // Invisible jusqu'à la mesure : l'anneau ne s'affiche pas à une taille qu'il quitterait aussitôt.
+        <View onLayout={measure} style={{ height: requested, paddingTop: inset, alignItems: 'center', opacity: measured ? 1 : 0 }}>
+          {probe}
+          {ring}
+          {/* Restante : à gauche, ancrée sur l'anneau. */}
+          <View
+            style={{
+              position: 'absolute',
+              right: '50%',
+              marginRight: -half * Math.sin(remainingAngle),
+              top: inset + (1 - Math.cos(remainingAngle)) * half - 24,
+              flexDirection: 'row',
+              alignItems: 'center',
+              opacity,
+            }}
+          >
+            <View style={{ marginRight: tokens.space[3], alignItems: 'flex-end' }}>
+              <Text variant="caption" weight="600" numberOfLines={1}>
+                {next ? t('ds.before', { next }) : t('ds.maxTier')}
+              </Text>
+              <Text variant="largeTitle" mono weight="600">
+                {total - shownGained}
+              </Text>
+            </View>
+            <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: colors.text }} />
+            <View style={{ width: line, height: 2, backgroundColor: colors.text }} />
+          </View>
+          {/* Gagnée : à droite. */}
+          <View
+            style={{
+              position: 'absolute',
+              left: '50%',
+              marginLeft: half * Math.sin(gainedAngle),
+              top: inset + (1 - Math.cos(gainedAngle)) * half - 24,
+              flexDirection: 'row',
+              alignItems: 'center',
+              opacity,
+            }}
+          >
+            <View style={{ width: line, height: 2, backgroundColor: colors.accent }} />
+            <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: colors.accent }} />
+            <View style={{ marginLeft: tokens.space[3] }}>
+              <Text variant="caption" weight="600" color="accentInk" numberOfLines={1}>
+                {t('ds.xpGained')}
+              </Text>
+              <Text variant="largeTitle" mono weight="600" color="accentInk">
+                +{shownGained}
+              </Text>
+            </View>
+          </View>
         </View>
-      </View>
+      )}
     </View>
   )
 }

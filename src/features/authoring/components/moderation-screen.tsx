@@ -3,12 +3,7 @@ import { router } from '@/shared/navigation/router'
 import { useSessionScreen } from '@joutio/client/account'
 import { contentOfPages } from '@joutio/client/core'
 import { QUESTION_CHOICES } from '@joutio/client/game'
-import {
-  useApproveQuestion,
-  useModerationScreen,
-  type ModerationQuestionItem,
-  type WorkshopQuestionView,
-} from '@joutio/client/workshop'
+import { useApproveQuestion, useModerationScreen, type ModerationQuestionItem, type WorkshopQuestionView } from '@joutio/client/workshop'
 import { useEffect, useState } from 'react'
 import { View } from 'react-native'
 import {
@@ -34,6 +29,7 @@ import { useWorkshopCommand } from '../hooks/use-authoring'
 import { openQuestionEditor } from './questions-screen'
 import { clientSource, feedFooterProps, loadMoreOptions, pagedQuery } from '@/shared/utils/paging'
 import { reasonsLabel, reportsLabel, useT } from '@/lib/i18n'
+import { errorText } from '@/lib/errors'
 
 const PAGE_SIZE = 20
 const PAGE = { gap: tokens.space[3], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[2], paddingBottom: tokens.space[7] }
@@ -157,15 +153,13 @@ export function ModerationScreen() {
     return (
       <Screen header={<MobileTopBar variant="inline" title={t('workshop.moderation')} back={t('pending.topic')} onBack={() => router.back()} />}>
         <Text>{t('workshop.moderationUnavailable')}</Text>
+        <Text color="muted">{errorText(moderation.error)}</Text>
         <Button onPress={() => void moderation.refetch()}>{t('callback.retry')}</Button>
       </Screen>
     )
 
   return (
-    <Screen
-      scroll={false}
-      header={<MobileTopBar variant="inline" back={t('pending.topic')} onBack={() => router.back()} title={t('workshop.moderation')} />}
-    >
+    <Screen scroll={false} header={<MobileTopBar variant="inline" back={t('pending.topic')} onBack={() => router.back()} title={t('workshop.moderation')} />}>
       <View style={{ flex: 1 }}>
         <TabsScrollView<Tab>
           label={t('workshop.moderation')}

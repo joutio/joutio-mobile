@@ -45,6 +45,7 @@ import { presenceLine } from '../lib/presence'
 import { BlockPlayerDialog } from './block-player-dialog'
 import { ChallengePlayerSheet } from './challenge-player-sheet'
 import { useLanguage, useT } from '@/lib/i18n'
+import { errorText } from '@/lib/errors'
 
 const GUTTER = tokens.space[5]
 
@@ -118,11 +119,15 @@ export function PlayerProfileScreen() {
             <>
               <Menu
                 items={[
-                  { label: t('player.report'), icon: FlagIcon, onPress: () =>
-                    router.push({
-                      pathname: '/report/player/[playerId]',
-                      params: { playerId: player.playerId, name: player.pseudonym, subtitle: t('mobile.social.playerCard'), canBlock: blocked ? '' : '1' },
-                    }) },
+                  {
+                    label: t('player.report'),
+                    icon: FlagIcon,
+                    onPress: () =>
+                      router.push({
+                        pathname: '/report/player/[playerId]',
+                        params: { playerId: player.playerId, name: player.pseudonym, subtitle: t('mobile.social.playerCard'), canBlock: blocked ? '' : '1' },
+                      }),
+                  },
                   ...(blocked ? [] : [{ label: t('player.block'), icon: ProhibitIcon, destructive: true, onPress: () => setBlockOpen(true) }]),
                 ]}
               >
@@ -171,7 +176,15 @@ export function PlayerProfileScreen() {
               {canAct && (
                 // 65 / 35 : le défi est l'action principale, comme « Lancer un duel » sur la Fiche sujet.
                 <View style={{ flexDirection: 'row', gap: tokens.space[3] }}>
-                  <Button full style={{ flex: 65 }} icon={LightningIcon} variant="filled" tone="accent" disabled={follow.isPending} onPress={() => setChallengeOpen(true)}>
+                  <Button
+                    full
+                    style={{ flex: 65 }}
+                    icon={LightningIcon}
+                    variant="filled"
+                    tone="accent"
+                    disabled={follow.isPending}
+                    onPress={() => setChallengeOpen(true)}
+                  >
                     {t('player.challenge')}
                   </Button>
                   <Button
@@ -199,7 +212,7 @@ export function PlayerProfileScreen() {
             <EmptyState
               icon={WarningCircleIcon}
               title={t('player.error')}
-              description={t('home.errorText')}
+              description={errorText(screen.error)}
               action={
                 <Button style={{ alignSelf: 'center' }} loading={screen.isRefetching} onPress={() => void screen.refetch()}>
                   {t('callback.retry')}

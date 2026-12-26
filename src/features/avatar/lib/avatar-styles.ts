@@ -1,4 +1,4 @@
-import type { AvatarStyle, MicahRewardItem, PlayerLocker } from '@joutio/client/player'
+import { badgeNameOf, type AvatarStyle, type MicahRewardItem, PlayerLocker } from '@joutio/client/player'
 import type { RewardState } from '@/design-system'
 import { formatNumber } from '@/features/topic/lib/format'
 import { currentLanguage, formatDate, t } from '@/lib/i18n'
@@ -28,26 +28,25 @@ export interface AvatarStyleEntry {
  * joueur peut porter Micah ; `active` : il le porte.
  */
 export function micahEntry(micah: MicahRewardItem, { usable, active }: { usable: boolean; active: boolean }): AvatarStyleEntry {
-  const { badge } = micah
   const title = 'Micah'
-  const rule = t('avatar.ruleMicah', { badge: badge.label, count: formatNumber(badge.target) })
+  const rule = t('avatar.ruleMicah', { badge: badgeNameOf(micah, t), count: formatNumber(micah.target) })
   if (usable) {
     const when = micah.unlocked
-      ? badge.earnedAt
-        ? ` ${t('avatar.unlockedOn', { date: formatDate(new Date(badge.earnedAt), currentLanguage(), { day: 'numeric', month: 'short' }) })}`
+      ? micah.earnedAt
+        ? ` ${t('avatar.unlockedOn', { date: formatDate(new Date(micah.earnedAt), currentLanguage(), { day: 'numeric', month: 'short' }) })}`
         : ''
       : ` ${t('avatar.rulePremium')}`
     return { style: 'MICAH', title, state: active ? 'active' : 'unlocked', usable, rule: `${rule}${when}` }
   }
-  const done = Math.min(badge.progress, badge.target)
+  const done = Math.min(micah.progress, micah.target)
   return {
     style: 'MICAH',
     title,
     state: 'locked',
     usable,
     rule,
-    progress: Math.round((done / Math.max(1, badge.target)) * 100),
-    progressLabel: t('mobile.common.progress', { done, target: badge.target }),
+    progress: Math.round((done / Math.max(1, micah.target)) * 100),
+    progressLabel: t('mobile.common.progress', { done, target: micah.target }),
   }
 }
 

@@ -1,17 +1,24 @@
 import { useEffect, useRef, useState } from 'react'
 import { View, type StyleProp, type ViewStyle } from 'react-native'
 import Animated, {
+  Easing,
   ReduceMotion,
   scrollTo,
   useAnimatedReaction,
   useAnimatedRef,
+  useAnimatedScrollHandler,
   useAnimatedStyle,
   useDerivedValue,
   useSharedValue,
+  withRepeat,
+  withSequence,
   withSpring,
+  withTiming,
   type SharedValue,
 } from 'react-native-reanimated'
+import { CaretLeftIcon, CaretRightIcon } from '../icons'
 import { useReducedMotion } from '../motion'
+import { alpha } from '../theme/color'
 import { useTheme } from '../theme/theme-provider'
 import { tokens } from '../tokens.generated'
 import { PressableScale, slopFor } from './pressable-scale'
@@ -22,6 +29,13 @@ import { useT } from '@/lib/i18n'
 /** Largeur de référence du centre de la pastille, étiré ensuite par `scaleX`. */
 const PILL_BASE_WIDTH = 100
 const LABEL_PADDING = 6
+/** Un onglet d'une barre défilante fait au moins la part d'un onglet d'une barre de trois (celle de l'Accueil). */
+const SHARES = 3
+/** Largeur du repère des onglets cachés. */
+const MORE_WIDTH = 44
+const MORE_CHIP = 24
+/** Amplitude du va-et-vient du chevron. */
+const NUDGE = 3
 
 /** Répartition `minmax(max-content, 1fr)` du lab : les libellés plus larges que leur part la prennent, les autres
  * se partagent le reste. Au-delà du rail, chacun sa largeur naturelle. */
@@ -69,6 +83,13 @@ export function Segmented<T extends string>({ options, value, onChange, label, s
   const [width, setWidth] = useState(0)
   const viewport = useSharedValue(0)
   const content = useSharedValue(0)
+  const offset = useSharedValue(0)
+  const onScroll = useAnimatedScrollHandler((event) => {
+    offset.value = event.contentOffset.x
+  })
+  // Onglets cachés de chaque côté : un repère les annonce.
+  const moreBefore = useDerivedValue(() => offset.value > 1)
+  const moreAfter = useDerivedValue(() => content.value - viewport.value - offset.value > 1)
   // Largeur naturelle de chaque libellé, pour répartir un rail défilant.
   const [labels, setLabels] = useState<{ text: string; widths: number[] }>({ text: '', widths: [] })
   const text = options.map((option) => option.label).join('\n')
@@ -126,13 +147,14 @@ export function Segmented<T extends string>({ options, value, onChange, label, s
     return { transform: [{ translateX: frame.x + r - 0.5 }, { scaleX: Math.max(frame.width - 2 * r + 1, 0) / PILL_BASE_WIDTH }] }
   })
 
+  const tabMinWidth = Math.max(0, (width - tokens.space[2] * 2 - 2 * (SHARES - 1)) / SHARES)
   // Parts égales ; un libellé plus long que sa part garde sa largeur, et la barre ne défile que si tout ne tient pas.
   // Rien d'imposé avant que tous les libellés soient mesurés, à leur largeur libre.
   const measuredAll = labels.text === text && options.every((_, index) => labels.widths[index])
   const widths =
     scrollable && width > 0 && measuredAll
       ? sharedWidths(
-          options.map((_, index) => labels.widths[index]! + 2 * LABEL_PADDING),
+          options.map((_, index) => Math.max(tabMinWidth, labels.widths[index]! + 2 * LABEL_PADDING)),
           width - tokens.space[2] * 2 - 2 * (options.length - 1),
         )
       : undefined
@@ -175,6 +197,7 @@ export function Segmented<T extends string>({ options, value, onChange, label, s
           flexGrow: 1,
           flexShrink: 0,
           flexBasis: scrollable ? (widths?.[index] ?? 'auto') : 0,
+          minWidth: scrollable ? tabMinWidth : undefined,
           paddingHorizontal: LABEL_PADDING,
           alignItems: 'center',
           justifyContent: 'center',
@@ -241,6 +264,8 @@ export function Segmented<T extends string>({ options, value, onChange, label, s
           scrollsToTop={false}
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={rail}
+          onScroll={onScroll}
+          scrollEventThrottle={16}
           onContentSizeChange={(contentWidth) => (content.value = contentWidth)}
         >
           {pill}
@@ -252,6 +277,62 @@ export function Segmented<T extends string>({ options, value, onChange, label, s
           {items}
         </View>
       )}
+      {scrollable && (
+        <>
+          <MoreTabs side="left" shown={moreBefore} />
+          <MoreTabs side="right" shown={moreAfter} />
+        </>
+      )}
     </View>
+  )
+}
+
+/** Fondu et chevron au bord du rail : d'autres onglets attendent de ce côté. Décoratif, le toucher passe dessous. */
+function MoreTabs({ side, shown }: { side: 'left' | 'right'; shown: SharedValue<boolean> }) {
+  const { colors } = useTheme()
+  const Caret = side === 'left' ? CaretLeftIcon : CaretRightIcon
+  const away = side === 'left' ? -NUDGE : NUDGE
+  // À l'apparition, le chevron montre le sens quelques fois puis se tient tranquille.
+  const nudge = useSharedValue(0)
+  useAnimatedReaction(
+    () => shown.value,
+    (visible, before) => {
+      if (visible && !before) nudge.value = withRepeat(withSequence(withTiming(away, { duration: 320 }), withTiming(0, { duration: 420 })), 3)
+    },
+  )
+  // Entrée en ressort (la pastille grandit en venant du bord), sortie plus brève et sans rebond.
+  const presence = useDerivedValue(() =>
+    shown.value ? withSpring(1, { mass: 0.6, stiffness: 320, damping: 18 }) : withTiming(0, { duration: 130, easing: Easing.in(Easing.quad) }),
+  )
+  const fade = useAnimatedStyle(() => ({ opacity: Math.min(Math.max(presence.value, 0), 1) }))
+  const chip = useAnimatedStyle(() => ({
+    transform: [{ translateX: (1 - presence.value) * away * 3 + nudge.value }, { scale: 0.5 + 0.5 * presence.value }],
+  }))
+  return (
+    <Animated.View
+      pointerEvents="none"
+      importantForAccessibility="no-hide-descendants"
+      accessibilityElementsHidden
+      style={[
+        {
+          position: 'absolute',
+          top: 0,
+          bottom: 0,
+          [side]: 0,
+          width: MORE_WIDTH,
+          justifyContent: 'center',
+          alignItems: side === 'left' ? 'flex-start' : 'flex-end',
+          paddingHorizontal: tokens.space[2],
+          experimental_backgroundImage: `linear-gradient(to ${side}, ${alpha(colors.raised, 0)}, ${colors.raised} 65%)`,
+        },
+        fade,
+      ]}
+    >
+      <Animated.View style={chip}>
+        <View style={{ width: MORE_CHIP, height: MORE_CHIP, borderRadius: MORE_CHIP / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: alpha(colors.surface, 0.6) }}>
+          <Caret size={12} weight="bold" color={colors.muted} />
+        </View>
+      </Animated.View>
+    </Animated.View>
   )
 }

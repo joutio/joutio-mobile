@@ -31,12 +31,29 @@ const copySvg = (from, to) => {
 copySvg(join(LAB, 'brand/logo-mark.svg'), join(OUT, 'brand/logo-mark.svg'))
 copySvg(join(LAB, 'brand/world-map.svg'), join(OUT, 'brand/world-map.svg'))
 
+/** Rang verrouillé : le même dessin en gris (`grayscale(1)` du lab, qu'iOS n'applique pas en filtre). */
+// Les couleurs sont grisées une à une : un filtre SVG posé sur un groupe perd les tranches décalées des rubans.
+const grey = (svg) =>
+  svg.replace(/#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b/g, (color) => {
+    const full = color.length === 4 ? [...color.slice(1)].map((digit) => digit + digit).join('') : color.slice(1)
+    const [red, green, blue] = [0, 2, 4].map((start) => parseInt(full.slice(start, start + 2), 16))
+    const luma = Math.round(0.2126 * red + 0.7152 * green + 0.0722 * blue)
+    return `#${luma.toString(16).padStart(2, '0').repeat(3)}`
+  })
+
+const raster = (svg, fitTo, file) => writeFileSync(file, new Resvg(svg, { fitTo }).render().asPng())
+
+/** Les cadres ne se verrouillent pas : seules les médailles et les rubans ont une variante grise. */
+const LOCKABLE = new Set(['badge', 'ruban'])
+
 for (const [folder, width] of Object.entries(RASTER_WIDTH)) {
   const dir = join(LAB, 'brand', folder)
   mkdirSync(join(OUT, 'brand', folder), { recursive: true })
   for (const file of readdirSync(dir).filter((name) => name.endsWith('.svg'))) {
-    const png = new Resvg(readFileSync(join(dir, file)), { fitTo: { mode: 'width', value: width } }).render().asPng()
-    writeFileSync(join(OUT, 'brand', folder, file.replace(/\.svg$/, '.png')), png)
+    const svg = readFileSync(join(dir, file), 'utf8')
+    const target = join(OUT, 'brand', folder, file.replace(/\.svg$/, ''))
+    raster(svg, { mode: 'width', value: width }, `${target}.png`)
+    if (LOCKABLE.has(folder)) raster(grey(svg), { mode: 'width', value: width }, `${target}-locked.png`)
   }
 }
 
@@ -44,8 +61,9 @@ for (const [folder, width] of Object.entries(RASTER_WIDTH)) {
 mkdirSync(join(OUT, 'brand/ruban/parts'), { recursive: true })
 for (const file of readdirSync(join(LAB, 'brand/ruban/parts')).filter((name) => name.endsWith('.svg'))) {
   const svg = readFileSync(join(LAB, 'brand/ruban/parts', file), 'utf8')
-  const png = new Resvg(svg, { fitTo: { mode: 'height', value: 168 } }).render().asPng()
-  writeFileSync(join(OUT, 'brand/ruban/parts', file.replace(/\.svg$/, '.png')), png)
+  const target = join(OUT, 'brand/ruban/parts', file.replace(/\.svg$/, ''))
+  raster(svg, { mode: 'height', value: 168 }, `${target}.png`)
+  raster(grey(svg), { mode: 'height', value: 168 }, `${target}-locked.png`)
 }
 
 for (const file of readdirSync(join(LAB, 'topics'))) copy(join(LAB, 'topics', file), join(OUT, 'topics', file))

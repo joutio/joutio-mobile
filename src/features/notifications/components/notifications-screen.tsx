@@ -21,13 +21,13 @@ import {
   tokens,
   TrashIcon,
   WarningCircleIcon,
-  toast,
 } from '@/design-system'
 import { readServerNow } from '@/lib/realtime/server-clock'
 import { dayGroupLabel, dayOf, type NotificationDay } from '../lib/notification-format'
 import { awaitingAnswer, NotificationItem } from './notification-item'
 import { feedFooterProps, pagedQuery } from '@/shared/utils/paging'
 import { useT } from '@/lib/i18n'
+import { errorText, toastError } from '@/lib/errors'
 
 const GUTTER = tokens.space[5]
 const DAYS: NotificationDay[] = ['today', 'week', 'older']
@@ -44,10 +44,7 @@ export function NotificationsScreen() {
   // apparaître seul.
   const readAll = useReadAllNotifications()
   const removeAll = useDeleteAllNotifications()
-  const clearAll = () =>
-    void removeAll
-      .mutateAsync(undefined)
-      .then(undefined, () => void toast.error(t('notifications.deleteAllError'), { description: t('home.errorText') }))
+  const clearAll = () => void removeAll.mutateAsync(undefined).then(undefined, (error) => void toastError(error, t('notifications.deleteAllError')))
   // Pagination par numéro de page : une notification peut figurer à la fin d'une page et au début de la suivante.
   const seen = new Set<string>()
   const items = contentOfPages(list.data?.pages, (page) => page.notifications).filter((item) => !seen.has(item.notificationId) && seen.add(item.notificationId))
@@ -89,7 +86,7 @@ export function NotificationsScreen() {
                 tone="accent"
                 disabled={!anyUnread || removeAll.isPending}
                 loading={readAll.isPending}
-                onPress={() => readAll.mutate(undefined, { onError: () => toast.error(t('notifications.readAllError'), { description: t('home.errorText') }) })}
+                onPress={() => readAll.mutate(undefined, { onError: (error) => toastError(error, t('notifications.readAllError')) })}
               />
               <IconButton
                 icon={TrashIcon}
@@ -112,10 +109,7 @@ export function NotificationsScreen() {
             loading={list.isFetchingNextPage}
             onLoadMore={() => list.fetchNextPage()}
           >
-            <LoadMoreScrollView
-              contentContainerStyle={{ flexGrow: 1, paddingBottom: tokens.space[7] }}
-              {...pull}
-            >
+            <LoadMoreScrollView contentContainerStyle={{ flexGrow: 1, paddingBottom: tokens.space[7] }} {...pull}>
               {list.isPending ? (
                 <View accessibilityLabel={t('home.loading')} style={{ gap: tokens.space[3], paddingHorizontal: GUTTER, paddingTop: tokens.space[2] }}>
                   {[0, 1, 2, 3, 4].map((index) => (
@@ -127,7 +121,7 @@ export function NotificationsScreen() {
                   <EmptyState
                     icon={WarningCircleIcon}
                     title={t('notifications.errorTitle')}
-                    description={t('home.errorText')}
+                    description={errorText(list.error)}
                     action={
                       <Button style={{ alignSelf: 'center' }} loading={list.isRefetching} onPress={() => void list.refetch()}>
                         {t('callback.retry')}

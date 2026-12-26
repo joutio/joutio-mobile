@@ -5,6 +5,9 @@ import { Platform, View } from 'react-native'
 import { CakeIcon, ListGroup, ListRow, Text, tokens, useTheme } from '@/design-system'
 import { currentLanguage, t, useT } from '@/lib/i18n'
 
+/** Largeur des roues `UIDatePicker`. */
+const WHEELS_WIDTH = 320
+
 /** Date de départ du sélecteur sans valeur : 20 ans avant aujourd'hui. */
 const defaultDate = () => {
   const date = new Date()
@@ -15,7 +18,7 @@ const defaultDate = () => {
 const toDate = (iso: string) => new Date(`${iso}T12:00:00`)
 
 export const formatBirthDate = (iso: string | null | undefined) =>
-  iso ? toDate(iso).toLocaleDateString(currentLanguage(), { day: 'numeric', month: 'long', year: 'numeric' }) : t('account.birthDateEmpty')
+  iso ? toDate(iso).toLocaleDateString(currentLanguage(), { day: '2-digit', month: '2-digit', year: 'numeric' }) : t('account.birthDateEmpty')
 
 /** Message d'erreur de la date, ou `undefined` si elle est acceptable. */
 export function birthDateError(iso: string | null): string | undefined {
@@ -39,10 +42,13 @@ export function BirthDatePicker({ value, onChange }: { value: string | null; onC
     <DateTimePicker
       value={value ? toDate(value) : defaultDate()}
       mode="date"
+      locale={currentLanguage()}
       display={Platform.OS === 'ios' ? 'spinner' : 'default'}
       maximumDate={new Date()}
       minimumDate={new Date(1900, 0, 1)}
       accentColor={colors.accent}
+      // Les roues iOS ont leur largeur propre : dans un hôte plus large, elles restent calées à gauche.
+      style={Platform.OS === 'ios' ? { alignSelf: 'center', width: WHEELS_WIDTH } : undefined}
       onValueChange={(_event, date) => {
         setAndroidOpen(false)
         onChange(isoDay(date))

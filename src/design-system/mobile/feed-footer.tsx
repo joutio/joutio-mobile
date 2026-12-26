@@ -1,5 +1,4 @@
 import { View, type StyleProp, type ViewStyle } from 'react-native'
-import Animated, { interpolate, useAnimatedStyle } from 'react-native-reanimated'
 import { ArrowClockwiseIcon, CaretDownIcon, CaretUpIcon, CheckCircleIcon, WarningCircleIcon } from '../icons'
 import { Button } from '../primitives/button'
 import { PressableScale } from '../primitives/pressable-scale'
@@ -8,7 +7,7 @@ import { Text } from '../primitives/text'
 import { useTheme } from '../theme/theme-provider'
 import { tokens } from '../tokens.generated'
 import { HAIRLINE } from '../theme/hairline'
-import { LOAD_MORE_THRESHOLD, useLoadMoreAction, useLoadMorePull } from './drag-to-load-more'
+import { LoadMoreZone, useInsideLoadMore, useLoadMoreAction, useLoadMoreBusy } from './drag-to-load-more'
 import { t, useT } from '@/lib/i18n'
 
 export type FeedFooterState = 'more' | 'loading' | 'error' | 'end'
@@ -31,7 +30,7 @@ export interface FeedFooterProps {
 
 /**
  * Pied d'une liste paginée (`ListFooterComponent`). La suite se charge en tirant la liste vers le haut une fois en bas
- * (`DragToLoadMore`, dont le loader vit sous la liste) : en état `more`, le pied l'annonce (« Tire pour voir la
+ * (`DragToLoadMore`, dont la pastille se pose sur cette annonce) : en état `more`, le pied l'annonce (« Tire pour voir la
  * suite », et ce qui reste) puis s'efface dès que la traction commence ; il reste un bouton « Charger la suite »
  * pour le toucher et les lecteurs d'écran. Les éléments déjà chargés restent visibles quand la page suivante
  * échoue.
@@ -39,9 +38,9 @@ export interface FeedFooterProps {
 export function FeedFooter({ state, pages, onLoadMore, onRetry, endLabel = t('ds.allSeen'), remainingLabel, style }: FeedFooterProps) {
   const t = useT()
   const { colors, radius } = useTheme()
-  // Sous `DragToLoadMore`, le chargement se voit dans son loader, sous la liste : le pied garde sa place (l'annonce,
+  // Sous `DragToLoadMore`, le chargement se voit dans la pastille posée sur l'annonce : le pied garde sa place (l'annonce,
   // effacée par la traction) au lieu de passer à une roue — un seul indicateur, une hauteur qui ne saute pas.
-  const pulling = useLoadMorePull() !== null
+  const pulling = useInsideLoadMore()
   const requestLoad = useLoadMoreAction()
 
   if (state === 'end' && pages <= 1) return null
@@ -64,21 +63,30 @@ export function FeedFooter({ state, pages, onLoadMore, onRetry, endLabel = t('ds
 
   if (state === 'error') {
     return (
-      <View
-        accessibilityRole="alert"
-        style={[
-          { alignItems: 'center', gap: tokens.space[3], padding: tokens.space[5], borderRadius: radius.lg, borderWidth: HAIRLINE, borderColor: colors.border },
-          style,
-        ]}
-      >
-        <WarningCircleIcon size={20} color={colors.wrong} />
-        <Text variant="caption" color="muted" align="center">
-          {t('ds.loadMoreFailed')}
-        </Text>
-        <Button variant="plain" tone="accent" size="S" icon={ArrowClockwiseIcon} onPress={requestLoad ?? onRetry} style={{ alignSelf: 'center' }}>
-          {t('callback.retry')}
-        </Button>
-      </View>
+      <LoadMoreZone>
+        <View
+          accessibilityRole="alert"
+          style={[
+            {
+              alignItems: 'center',
+              gap: tokens.space[3],
+              padding: tokens.space[5],
+              borderRadius: radius.lg,
+              borderWidth: HAIRLINE,
+              borderColor: colors.border,
+            },
+            style,
+          ]}
+        >
+          <WarningCircleIcon size={20} color={colors.wrong} />
+          <Text variant="caption" color="muted" align="center">
+            {t('ds.loadMoreFailed')}
+          </Text>
+          <Button variant="plain" tone="accent" size="S" icon={ArrowClockwiseIcon} onPress={requestLoad ?? onRetry} style={{ alignSelf: 'center' }}>
+            {t('callback.retry')}
+          </Button>
+        </View>
+      </LoadMoreZone>
     )
   }
 
@@ -114,9 +122,13 @@ export function FeedFooter({ state, pages, onLoadMore, onRetry, endLabel = t('ds
 /** Annonce de la suite : chevron, « Tire pour voir la suite » et ce qui reste ; s'efface sous la traction. */
 function PullHint({ onLoadMore, remainingLabel, style }: { onLoadMore?: () => void; remainingLabel?: string; style?: StyleProp<ViewStyle> }) {
   const t = useT()
-  const pull = useLoadMorePull()
+  const { colors } = useTheme()
+  const pulling = useInsideLoadMore()
+  // Le pied touché charge par le même chemin que la traction (`DragToLoadMore`) : indicateur natif et conservation de la position de lecture.
+  const load = useLoadMoreAction()
+  const busy = useLoadMoreBusy()
   // Hors de `DragToLoadMore` (liste dans une feuille) : rien à tirer, un vrai bouton charge la suite.
-  if (!pull) {
+  if (!pulling) {
     return (
       <View style={[{ alignItems: 'center', gap: tokens.space[2], paddingVertical: tokens.space[3] }, style]}>
         <Button variant="plain" tone="accent" size="S" icon={CaretDownIcon} onPress={onLoadMore} style={{ alignSelf: 'center' }}>
@@ -130,52 +142,38 @@ function PullHint({ onLoadMore, remainingLabel, style }: { onLoadMore?: () => vo
       </View>
     )
   }
-  return <PullHintBody pull={pull} onLoadMore={onLoadMore} remainingLabel={remainingLabel} style={style} />
-}
-
-function PullHintBody({
-  pull,
-  onLoadMore,
-  remainingLabel,
-  style,
-}: {
-  pull: NonNullable<ReturnType<typeof useLoadMorePull>>
-  onLoadMore?: () => void
-  remainingLabel?: string
-  style?: StyleProp<ViewStyle>
-}) {
-  const t = useT()
-  const { colors } = useTheme()
-  // Le pied touché charge par le même chemin que la traction (`DragToLoadMore`) : indicateur natif et conservation de la position de lecture.
-  const load = useLoadMoreAction()
-  const fade = useAnimatedStyle(() => ({ opacity: interpolate(pull.value, [0, LOAD_MORE_THRESHOLD * 0.35], [1, 0], 'clamp') }))
   return (
-    <Animated.View style={[{ alignItems: 'center' }, fade, style]}>
-      <PressableScale
-        accessibilityRole="button"
-        accessibilityLabel={remainingLabel ? t('ds.loadMoreRemaining', { remaining: remainingLabel }) : t('ds.loadMore')}
-        accessibilityHint={t('ds.pullHint')}
-        pressedScale={0.98}
-        onPress={load ?? onLoadMore}
-        style={{
-          minHeight: 44,
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: tokens.space[1],
-          paddingVertical: tokens.space[3],
-          paddingHorizontal: tokens.space[5],
-        }}
-      >
-        <CaretUpIcon size={16} color={colors.muted} />
-        <Text variant="callout" weight="600" color="muted">
-          {t('ds.pullMore')}
-        </Text>
-        {remainingLabel && (
-          <Text variant="caption" color="muted">
-            {remainingLabel}
-          </Text>
-        )}
-      </PressableScale>
-    </Animated.View>
+    <View style={style}>
+      <LoadMoreZone>
+        <View style={{ alignItems: 'center' }}>
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel={busy ? t('ds.loadingMore') : remainingLabel ? t('ds.loadMoreRemaining', { remaining: remainingLabel }) : t('ds.loadMore')}
+            accessibilityHint={t('ds.pullHint')}
+            accessibilityState={{ busy }}
+            pressedScale={0.98}
+            onPress={load ?? onLoadMore}
+            style={{
+              minHeight: 44,
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: tokens.space[1],
+              paddingVertical: tokens.space[3],
+              paddingHorizontal: tokens.space[5],
+            }}
+          >
+            <CaretUpIcon size={16} color={colors.muted} />
+            <Text variant="callout" weight="600" color="muted">
+              {t('ds.pullMore')}
+            </Text>
+            {remainingLabel && (
+              <Text variant="caption" color="muted">
+                {remainingLabel}
+              </Text>
+            )}
+          </PressableScale>
+        </View>
+      </LoadMoreZone>
+    </View>
   )
 }

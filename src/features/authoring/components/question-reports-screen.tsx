@@ -37,6 +37,7 @@ import {
 import { useWorkshopCommand } from '../hooks/use-authoring'
 import { openQuestionEditor } from './questions-screen'
 import { LANGUAGE_NAME, REASON_LABEL, currentLanguage, formatDate, t, useT } from '@/lib/i18n'
+import { errorText } from '@/lib/errors'
 
 type Version = 'current' | 'reported'
 
@@ -237,7 +238,7 @@ export function QuestionReportsScreen() {
         <EmptyState
           icon={WarningCircleIcon}
           title={t('workshop.reportsUnavailable')}
-          description={t('workshop.reportsUnavailableText')}
+          description={errorText(screen.error)}
           action={
             <Button style={{ alignSelf: 'center' }} onPress={() => void screen.refetch()}>
               {t('callback.retry')}

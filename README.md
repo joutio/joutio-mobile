@@ -5,7 +5,7 @@ les conventions sont dans [`AGENTS.md`](AGENTS.md), les notifications push dans
 [`docs/push-notifications.md`](docs/push-notifications.md).
 
 L'app est un **dev build** (`expo-dev-client`), pas Expo Go : elle embarque des modules natifs (TrueSheet, Google
-Sign-In, Facebook, `modules/bottom-load`). On compile l'app native **une fois**, puis on itère avec Metro et le Fast
+Sign-In, Facebook, `modules/joutio-refresh`). On compile l'app native **une fois**, puis on itère avec Metro et le Fast
 Refresh.
 
 ---

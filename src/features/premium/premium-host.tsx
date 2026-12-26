@@ -85,7 +85,8 @@ export function PremiumHost() {
       }
     >
       <View style={{ gap: tokens.space[5] }}>
-        <View style={{ alignItems: 'center', gap: tokens.space[3] }}>
+        {/* La marge contient les coins de la pastille inclinée, sinon rognés en haut du défilement. */}
+        <View style={{ alignItems: 'center', gap: tokens.space[3], paddingTop: tokens.space[1] }}>
           <View
             style={{
               width: 64,

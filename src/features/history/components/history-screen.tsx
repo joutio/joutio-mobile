@@ -32,6 +32,7 @@ import { feedFooterProps, pagedQuery } from '@/shared/utils/paging'
 import { finishedMatches, groupByDay, matchOutcome, matchScore, openMatchResult } from '@/shared/utils/match'
 import { useRefreshActive } from '@/shared/hooks/use-refresh-active'
 import { t, useT } from '@/lib/i18n'
+import { errorText } from '@/lib/errors'
 
 const GUTTER = tokens.space[5]
 
@@ -150,7 +151,7 @@ export function HistoryScreen() {
           <EmptyState
             icon={WarningCircleIcon}
             title={t('topic.gamesError')}
-            description={t('home.errorText')}
+            description={errorText(list.error)}
             action={
               <Button style={{ alignSelf: 'center' }} loading={list.isRefetching} onPress={() => void list.refetch()}>
                 {t('callback.retry')}

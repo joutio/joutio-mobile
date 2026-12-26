@@ -11,6 +11,9 @@ export interface PullHapticState {
 }
 export const PULL_HAPTIC_REST: PullHapticState = { step: 0, armed: false }
 
+/** Progressions où le natif prévient JS : hors de ces passages, `pullHapticStep` ne change rien. */
+export const PULL_HAPTIC_MARKS: number[] = [0.02, ...STEPS, DISARM_AT, 1]
+
 /** Retour à jouer pour la progression `progress` (1 = seuil), et état à garder pour l'appel suivant. */
 export function pullHapticStep(state: PullHapticState, progress: number): { state: PullHapticState; tick: PullTick | null } {
   'worklet'

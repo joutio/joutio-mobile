@@ -1,6 +1,6 @@
 import { Image } from 'expo-image'
 import { BottomBarBackground } from './glass'
-import { TopBannerAnchor, TopBannerFrame, useScreenTopInset } from './top-banner'
+import { TopBannerFrame, useScreenTopInset } from './top-banner'
 import { memo, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react'
 import { Platform, SectionList, StyleSheet, View } from 'react-native'
 import {
@@ -27,14 +27,23 @@ import { compactHeaderEdge, headerSeparators } from './header-geometry'
 import { HeaderSeparator } from './header-separator'
 import { usePageRefresh } from './page-refresh'
 import { useBottomInset } from './tab-bar-inset'
-import { dockHaptic } from './dock-haptic'
 import { FloatingSlot } from './floating-slot'
 import { PullIndicator, useRefreshHold } from './pull-to-refresh'
 import { useTransitionDone } from './use-transition-done'
 import { ScrollToTopPill } from './scroll-to-top-pill'
 import { Skeleton } from '../primitives/skeleton'
 import { PullDragContext, TabPageActiveContext, withActivePageScrollsToTop } from './tab-page'
-import { CompactBarRow, compactBarProgress, HERO_HEIGHT, heroImageTransform, heroTitleOpacity, ParallaxProgressProvider, useTitleHandoff, HeroEyebrow, type TitleHandoff } from './parallax-screen'
+import {
+  CompactBarRow,
+  compactBarProgress,
+  HERO_HEIGHT,
+  heroImageTransform,
+  heroTitleOpacity,
+  ParallaxProgressProvider,
+  useTitleHandoff,
+  HeroEyebrow,
+  type TitleHandoff,
+} from './parallax-screen'
 import { heroHold, heroPull } from './hero-transform'
 
 export type { CollapsibleTabsRef }
@@ -140,19 +149,7 @@ interface HeroProps {
  * Image en parallaxe et titre qui s'efface : l'en-tête que le natif replie. Mémorisé : changer d'onglet ne le rend pas
  * de nouveau.
  */
-const Hero = memo(function Hero({
-  heroHeight,
-  image,
-  title,
-  premium = false,
-  official = false,
-  eyebrow,
-  centered,
-  intro,
-  scroll,
-  hold,
-  handoff,
-}: HeroProps) {
+const Hero = memo(function Hero({ heroHeight, image, title, premium = false, official = false, eyebrow, centered, intro, scroll, hold, handoff }: HeroProps) {
   const { start: titleStart, length: titleLength, onBlockLayout, onTitleLayout } = handoff
   const { colors } = useTheme()
   const reduced = useReducedMotion()
@@ -388,16 +385,7 @@ export function CollapsibleTabsScreen<T extends string>({
             renderScene={({ route }) => (
               <TabScene active={route.key === routes[index]?.key} ready={ready} content={tabs.find((tab) => tab.value === route.key)?.content ?? null} />
             )}
-            renderHeader={() => (
-              <Hero
-                {...hero}
-                heroHeight={heroHeight}
-                title={title}
-                scroll={scroll}
-                hold={hold}
-                handoff={handoff}
-              />
-            )}
+            renderHeader={() => <Hero {...hero} heroHeight={heroHeight} title={title} scroll={scroll} hold={hold} handoff={handoff} />}
             renderTabBar={renderTabBar}
             // Le bas de l'en-tête reste sous la barre compacte, qui le recouvre : les onglets se collent sous elle.
             headerMinHeight={barHeight}
@@ -406,7 +394,6 @@ export function CollapsibleTabsScreen<T extends string>({
             {...refresh.tabProps}
             refreshIndicatorOffset={barHeight + tokens.space[5]}
             heroHold={heroHold(heroHeight)}
-            onDockSnap={dockHaptic}
             lazy
           />
         </Animated.View>
@@ -474,7 +461,7 @@ export function CollapsibleTabsScreen<T extends string>({
 
       <FloatingSlot bottom={bottomInset + (bottomBarContent ? bottomBarHeight : 0)}>{floatingContent}</FloatingSlot>
       {bottomBarContent && (
-        <TopBannerAnchor
+        <View
           onLayout={(event) => setBottomBarHeight(event.nativeEvent.layout.height)}
           style={{
             position: 'absolute',
@@ -488,7 +475,7 @@ export function CollapsibleTabsScreen<T extends string>({
         >
           <BottomBarBackground />
           {bottomBarContent}
-        </TopBannerAnchor>
+        </View>
       )}
     </TopBannerFrame>
   )

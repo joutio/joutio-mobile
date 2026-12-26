@@ -1,11 +1,12 @@
 import { useAcceptChallenge, useDeclineChallenge } from '@joutio/client/game'
 import { useShellScreen } from '@joutio/client/home'
 import { View } from 'react-native'
-import { RematchPrompt, toast, tokens, useTheme, useToastStore } from '@/design-system'
+import { RematchPrompt, tokens, useTheme, useToastStore } from '@/design-system'
 import { useAcceptedChallengeStore } from '@/features/challenges/accepted-challenge'
 import { useT } from '@/lib/i18n'
 import { playerAvatar } from '@/shared/utils/avatar'
 import { useSecondsUntil } from '../lib/countdown'
+import { toastError } from '@/lib/errors'
 
 /**
  * Revanche reçue (`ShellScreen.incomingRematch`, défi reçu lancé depuis une partie) : `RematchPrompt` sur un voile.
@@ -48,8 +49,10 @@ export function IncomingRematch() {
         seconds={seconds}
         accepting={accept.isPending}
         declining={decline.isPending}
-        onAccept={() => accept.mutate({ path }, { onSuccess: () => follow(request.challengeId), onError: () => toast.error(t('mobile.rematch.unavailable')) })}
-        onDecline={() => decline.mutate({ path }, { onError: () => toast.error(t('challenges.declineError')) })}
+        onAccept={() =>
+          accept.mutate({ path }, { onSuccess: () => follow(request.challengeId), onError: (error) => toastError(error, t('mobile.rematch.unavailable')) })
+        }
+        onDecline={() => decline.mutate({ path }, { onError: (error) => toastError(error, t('challenges.declineError')) })}
       />
     </View>
   )

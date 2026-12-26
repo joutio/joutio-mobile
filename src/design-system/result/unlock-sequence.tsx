@@ -7,7 +7,7 @@ import { ShareNetworkIcon } from '../icons'
 import { Button } from '../primitives/button'
 import { TOP_BAR_HEIGHT } from '../mobile/mobile-top-bar'
 import { IconButton } from '../primitives/icon-button'
-import { PageDots } from '../primitives/page-dots'
+import { PageDots, usePagerPosition } from '../primitives/page-dots'
 import { useTheme } from '../theme/theme-provider'
 import { tokens } from '../tokens.generated'
 import { UnlockActiveContext } from './unlock-content'
@@ -33,6 +33,7 @@ export function UnlockSequence({ pages, step, onStepChange, onDone, onShare }: U
   const insets = useSafeAreaInsets()
   const screenTop = useScreenTopInset()
   const pager = useRef<PagerViewRef>(null)
+  const { position, onPageScroll } = usePagerPosition(step)
   const steps = pages.length
   const last = step >= steps - 1
   const next = () => {
@@ -44,7 +45,7 @@ export function UnlockSequence({ pages, step, onStepChange, onDone, onShare }: U
     <View style={{ flex: 1, overflow: 'hidden', backgroundColor: colors.bg, paddingTop: screenTop }}>
       <View style={{ height: TOP_BAR_HEIGHT, flexDirection: 'row', alignItems: 'center', paddingLeft: tokens.space[5], paddingRight: tokens.space[3] }}>
         <View style={{ flex: 1 }} />
-        <PageDots count={steps} index={step} />
+        <PageDots count={steps} index={step} position={position} />
         <View style={{ flex: 1, alignItems: 'flex-end' }}>
           {!last && (
             <Button variant="plain" tone="neutral" size="M" onPress={onDone}>
@@ -55,7 +56,13 @@ export function UnlockSequence({ pages, step, onStepChange, onDone, onShare }: U
       </View>
       {/* Balayage horizontal entre les déblocages (pager natif) ; chacun tient entre les deux barres, sans défiler
           (2026-11-16) : son héros se comprime sur un écran court. */}
-      <PagerView ref={pager} style={{ flex: 1 }} initialPage={step} onPageSelected={(event) => onStepChange(event.nativeEvent.position)}>
+      <PagerView
+        ref={pager}
+        style={{ flex: 1 }}
+        initialPage={step}
+        onPageScroll={onPageScroll}
+        onPageSelected={(event) => onStepChange(event.nativeEvent.position)}
+      >
         {pages.map((page, index) => (
           <View key={index} style={{ flex: 1, overflow: 'hidden' }}>
             <UnlockActiveContext.Provider value={index === step}>{page}</UnlockActiveContext.Provider>

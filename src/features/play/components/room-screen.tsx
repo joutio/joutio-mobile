@@ -55,6 +55,8 @@ import { router } from '@/shared/navigation/router'
 import { playerAvatar } from '@/shared/utils/avatar'
 import { botTier, tierOf } from '@/shared/utils/tier'
 import { useServerNow } from '../lib/countdown'
+import { toastError } from '@/lib/errors'
+import { errorText } from '@/lib/errors'
 
 type RoomStatus = RoomScreenData['state']['status']
 
@@ -109,6 +111,7 @@ export function RoomScreen() {
           fill
           icon={WarningCircleIcon}
           title={t('room.presenceError')}
+          description={errorText(screen.error)}
           action={
             <Button style={{ alignSelf: 'center' }} loading={screen.isRefetching} onPress={() => void screen.refetch()}>
               {t('callback.retry')}
@@ -181,15 +184,14 @@ function Salon({
     ? { icon: RobotIcon, label: t('room.training'), cancel: t('room.cancelDuel') }
     : origin === 'SHARED'
       ? { icon: LinkIcon, label: t('room.private'), cancel: t('room.closeRoom') }
-      : { icon: SwordIcon, label: t('room.challenge'), cancel: t('room.cancelChallenge') }
+      : origin === 'MATCHMAKING'
+        ? { icon: SwordIcon, label: t('mm.ranked'), cancel: t('room.cancelDuel') }
+        : { icon: SwordIcon, label: t('room.challenge'), cancel: t('room.cancelChallenge') }
   const remindLabel = t('room.wizz', { name: opponentName ?? t('room.opponentFallback') })
 
   // Le bouton attend la réponse, puis l'écran se ferme ; il reste en attente jusqu'à son départ.
   const close = () => {
-    cancel.mutate(
-      { path: { roomId } },
-      { onSuccess: () => router.back(), onError: () => toast.error(t('play.closeError'), { description: t('home.errorText') }) },
-    )
+    cancel.mutate({ path: { roomId } }, { onSuccess: () => router.back(), onError: (error) => toastError(error, t('play.closeError')) })
   }
 
   return (
@@ -213,7 +215,9 @@ function Salon({
               loading={remind.isPending}
               disabled={!reminder.available}
               accessibilityLabel={remindLabel}
-              onPress={() => remind.mutate({ path: { roomId } }, { onSuccess: () => haptic('light'), onError: () => toast.error(t('play.wizzError')) })}
+              onPress={() =>
+                remind.mutate({ path: { roomId } }, { onSuccess: () => haptic('light'), onError: (error) => toastError(error, t('play.wizzError')) })
+              }
             >
               {reminderSeconds > 0 ? t('room.wizzIn', { seconds: reminderSeconds }) : remindLabel}
             </Button>

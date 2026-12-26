@@ -8,6 +8,7 @@ import { useT } from '@/lib/i18n'
 import { playerAvatar } from '@/shared/utils/avatar'
 import { feedFooterProps, loadMoreOptions, pagedQuery } from '@/shared/utils/paging'
 import { Group, SettingsFrame } from './settings-frame'
+import { errorText } from '@/lib/errors'
 
 /**
  * Joueurs bloqués (`reglages.md` § 1, Confidentialité et sécurité ; lab `reglages.tsx`) : un `PlayerRow` par joueur avec
@@ -27,7 +28,7 @@ export function BlockedPlayersScreen() {
         <EmptyState
           icon={WarningCircleIcon}
           title={t('social.errorTitle')}
-          description={t('home.errorText')}
+          description={errorText(blocked.error)}
           action={
             <Button loading={blocked.isRefetching} onPress={() => void blocked.refetch()}>
               {t('common.retry')}
