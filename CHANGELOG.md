@@ -1,3 +1,9 @@
+## [0.17.1](https://github.com/joutio/joutio-mobile/compare/v0.17.0...v0.17.1) (2026-12-27)
+
+### Bug Fixes
+
+* drop the blur under the top bar and ask the bot difficulty after a failed matchmaking ([0abf7e4](https://github.com/joutio/joutio-mobile/commit/0abf7e436622fc42635eb7d4050a24616d10b0c7))
+
 ## [0.17.0](https://github.com/joutio/joutio-mobile/compare/v0.16.4...v0.17.0) (2026-12-27)
 
 ### Features
