@@ -275,7 +275,7 @@ export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
         bottomBar={(active) => (active === 'board' && myRowBelow ? <MyBoardRow entry={myEntry} /> : undefined)}
         onRefresh={() => screen.refetch()}
       />
-      <DuelSheet open={duelOpen} onClose={() => setDuelOpen(false)} topic={{ topicId, name }} />
+      <DuelSheet open={duelOpen} onClose={() => setDuelOpen(false)} topic={{ topicId, name, category }} />
       <PostSheet open={postOpen} onClose={() => setPostOpen(false)} topic={name} onPublish={wall.publish} />
       <CommentsSheet post={commented} me={pseudonym} onClose={() => setCommented(undefined)} />
     </>

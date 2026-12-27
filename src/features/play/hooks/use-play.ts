@@ -9,6 +9,8 @@ import { getItem, setItem } from '@/lib/storage'
 import { useResetOnReturn } from '@/shared/hooks/use-reset-on-return'
 import { router } from '@/shared/navigation/router'
 import { toastError } from '@/lib/errors'
+import { useSearchTransition, type SearchedTopic } from '../lib/search-transition'
+import { searchPlayers } from '../lib/search-players'
 
 /** Le sujet d'un lancement : son identifiant, et son nom pour les feuilles et les toasts. */
 export type PlayTopic = Pick<TopicItem, 'topicId' | 'name'>
@@ -87,23 +89,38 @@ export function useStartTraining({ replace = false }: LaunchOptions = {}) {
   }
 }
 
-/** « Défier le monde » : la recherche démarre, puis son écran s'ouvre. */
+/**
+ * « Défier le monde » : la recherche démarre, puis son écran s'ouvre. Depuis la fiche sujet (`intro`), `SearchIntro`
+ * couvre l'attente : la feuille se ferme tout de suite, et un échec rouvre les volets sur la fiche avec un toast.
+ */
 export function useStartMatchmaking({ replace = false }: LaunchOptions = {}) {
   const start = useStartMatchmakingAction()
+  const transition = useSearchTransition()
   useResetOnReturn(start.reset)
   return {
     isPending: start.isPending || start.isSuccess,
-    mutate: (topicId: string, then?: Then) =>
-      start.mutate(
-        { body: { topicId } },
-        {
-          onSuccess: ({ matchmakingId }) => {
-            then?.onSuccess?.()
-            router[replace ? 'replace' : 'push']({ pathname: '/matchmaking/[matchmakingId]', params: { matchmakingId } })
-          },
-          onError: (error) => toastError(error, t('play.matchmakingError')),
+    mutate: (topicId: string, { intro, ...then }: Then & { intro?: SearchedTopic } = {}) => {
+      if (intro) {
+        transition.start(intro)
+        then.onSuccess?.()
+      }
+      // Le temps de la réponse sert à dessiner les avatars de la carte, sans retarder la requête.
+      requestIdleCallback(() => searchPlayers())
+      // `mutateAsync` : la suite est jouée même si la fiche a été quittée entre-temps.
+      void start.mutateAsync({ body: { topicId } }).then(
+        ({ matchmakingId }) => {
+          const open = () => router[replace ? 'replace' : 'push']({ pathname: '/matchmaking/[matchmakingId]', params: { matchmakingId } })
+          if (intro) return transition.arrive(open)
+          then.onSuccess?.()
+          open()
         },
-      ),
+        (error) => {
+          const report = () => toastError(error, t('play.matchmakingError'))
+          if (intro) transition.fail(report)
+          else report()
+        },
+      )
+    },
   }
 }
 

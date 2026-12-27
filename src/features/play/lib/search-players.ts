@@ -28,5 +28,11 @@ const optionsAt = (index: number) => {
   return style ? { style, backgroundColor: BACKGROUNDS[index % BACKGROUNDS.length] } : null
 }
 
-/** Joueurs décoratifs de la carte pendant la recherche (le BFF n'expose pas la file d'attente). */
-export const searchPlayers = (): MapPlayer[] => POOL.map(([name, tier], index) => ({ name, tier, src: avatarSvg(optionsAt(index), name) ?? undefined }))
+let players: MapPlayer[] | undefined
+
+/**
+ * Joueurs décoratifs de la carte pendant la recherche (le BFF n'expose pas la file d'attente). Leurs avatars sont
+ * dessinés une fois, de préférence pendant que la recherche se crée.
+ */
+export const searchPlayers = (): MapPlayer[] =>
+  (players ??= POOL.map(([name, tier], index) => ({ name, tier, src: avatarSvg(optionsAt(index), name) ?? undefined })))

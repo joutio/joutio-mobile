@@ -1,4 +1,3 @@
-import { countryFlag, countryName } from '@joutio/client/core/geo'
 import { toastError } from '@/lib/errors'
 import {
   LATE_JOIN_MS,
@@ -12,10 +11,8 @@ import {
   isBonusRound,
   useDuelScreen,
   useForfeitGame,
-  type DuelPlayerCard,
   type DuelState,
 } from '@joutio/client/game'
-import { titleLabel } from '@joutio/client/topics'
 import { useLocalSearchParams, usePreventRemove } from 'expo-router'
 import { useEffect, useRef, useState } from 'react'
 import { AccessibilityInfo, View } from 'react-native'
@@ -42,12 +39,12 @@ import {
   type AnswerCardProps,
   type RoundResult,
 } from '@/design-system'
-import { useLanguage, useT } from '@/lib/i18n'
+import { useT } from '@/lib/i18n'
 import { readServerNow, useServerClock } from '@/lib/realtime/server-clock'
 import { router } from '@/shared/navigation/router'
-import { playerAvatar } from '@/shared/utils/avatar'
-import { botTier, tierOf } from '@/shared/utils/tier'
 import { useDuelArena } from '../hooks/use-duel-arena'
+import { useDuelFaces } from '../hooks/use-duel-faces'
+import { useVersusTransition } from '../lib/versus-transition'
 import { usePrefetchQuestionImages, useServerNow } from '../hooks/use-game'
 import { DuelCancelled } from './duel-cancelled'
 import { DuelResult } from './duel-result'
@@ -90,7 +87,6 @@ function roundResults(game: DuelState, current: number): RoundResult[] {
  */
 export function DuelScreen() {
   const t = useT()
-  const language = useLanguage()
   const { gameId } = useLocalSearchParams<{ gameId: string }>()
   useServerClock()
   const { colors } = useTheme()
@@ -164,22 +160,9 @@ export function DuelScreen() {
     if (abandoned) router.back()
   }, [abandoned])
 
-  const bot = duel?.botDifficulty != null
-  const topic = duel?.topic.name ?? t('pending.duel')
-  const category = duel?.topic.category ?? 'GENERAL'
-  const myName = duel?.me.player.pseudonym ?? t('common.me')
-  const opponentName = bot ? t('topic.bot') : (duel?.opponent?.player.pseudonym ?? t('topic.opponent'))
-  const seatOf = (card: DuelPlayerCard | null | undefined) => ({
-    src: playerAvatar(card?.player),
-    premium: card?.player.premium ?? false,
-    tier: card?.rating == null ? undefined : tierOf(card.rating),
-  })
-  const mySeat = seatOf(duel?.me)
-  const opponentCardSeat = seatOf(duel?.opponent)
-  const opponentSeat = duel?.botDifficulty ? { ...opponentCardSeat, tier: botTier(duel.botDifficulty) } : opponentCardSeat
-  const titleOf = (title: NonNullable<typeof duel>['myTitle'] | undefined) =>
-    title ? { tier: title.tier, text: titleLabel({ tier: title.tier, topicName: title.topic?.name, custom: title.title }, language) } : undefined
-  const countryLabel = (code?: string | null) => (code ? `${countryFlag(code)} ${countryName(code, language)}` : undefined)
+  const { topic, category, myName, opponentName, mySeat, opponentSeat, versus: faces } = useDuelFaces(duel)
+  // Arrivé par le salon : le face-à-face est joué par la transition, au-dessus des écrans.
+  const introduced = useVersusTransition((state) => state.played === gameId)
 
   // Adversaire sans connexion : compte à rebours jusqu'à son forfait, à l'horloge serveur, annoncé une seule fois.
   const forfeitIn = forfeitSecondsOf(game?.opponentForfeitAt, now)
@@ -204,7 +187,7 @@ export function DuelScreen() {
   const roundNumber = arena.roundIndex + 1
   const results = roundResults(game, arena.roundIndex)
 
-  const versus = scene.kind === 'vs' || scene.kind === 'swoosh'
+  const versus = !introduced && (scene.kind === 'vs' || scene.kind === 'swoosh')
   const versusElapsed = scene.kind === 'vs' ? scene.elapsedMs : scene.kind === 'swoosh' ? VS_DURATION_MS + scene.elapsedMs : 0
 
   // L'arène reste montée pendant les intros de manche : l'intro la recouvre puis se retire, sans écran vide si la
@@ -328,24 +311,7 @@ export function DuelScreen() {
         {versus && (
           <VersusIntro
             key="versus"
-            me={{
-              name: myName,
-              ...mySeat,
-              title: titleOf(duel?.myTitle),
-              rating: duel?.me.rating ?? undefined,
-              country: countryLabel(duel?.me.country),
-            }}
-            opponent={{
-              name: opponentName,
-              ...opponentSeat,
-              title: titleOf(duel?.opponentTitle),
-              rating: duel?.opponent?.rating ?? undefined,
-              country: countryLabel(duel?.opponent?.country),
-              detail: bot ? t('room.training') : undefined,
-            }}
-            topic={topic}
-            category={category}
-            rounds={ROUNDS}
+            {...faces}
             animated
             duration={VS_DURATION_MS + SWOOSH_DURATION_MS}
             elapsedMs={versusElapsed}

@@ -30,14 +30,12 @@ import {
   haptic,
   LightningIcon,
   LargeTitleSpacer,
-  Pill,
   PreparationSteps,
-  RobotIcon,
   RoomPlayers,
+  clearSeatFlight,
   Screen,
   ShareNetworkIcon,
   Spinner,
-  SwordIcon,
   Text,
   TopicChip,
   toast,
@@ -56,6 +54,7 @@ import { botTier, tierOf } from '@/shared/utils/tier'
 import { useServerNow } from '../lib/countdown'
 import { toastError } from '@/lib/errors'
 import { errorText } from '@/lib/errors'
+import { useVersusTransition } from '@/features/duel/lib/versus-transition'
 
 type RoomStatus = RoomScreenData['state']['status']
 
@@ -78,6 +77,11 @@ export function RoomScreen() {
   const t = useT()
   const { colors } = useTheme()
   const screen = useRoomScreen(roomId)
+  // Le vol des avatars s'arrête avec la page, ou si le salon ne peut pas s'afficher.
+  useEffect(() => clearSeatFlight, [])
+  useEffect(() => {
+    if (screen.isError) clearSeatFlight()
+  }, [screen.isError])
   const { refusal, retry } = useRoomPresence(roomId)
   // Portée par l'écran : le salon annulé se relit avant le départ, la commande doit survivre à cette relecture.
   const cancel = useCancelRoom()
@@ -146,13 +150,15 @@ function Salon({
   const remind = useRemindRoom()
   const { roomId, origin, topic, players, state } = room
 
-  // La partie est créée : l'arène remplace le salon (le retour ramène à l'écran d'avant).
+  // La partie est créée : `VersusIntro` se ferme sur le salon, puis l'arène le remplace (le retour ramène à l'écran
+  // d'avant).
+  const startVersus = useVersusTransition((versus) => versus.start)
   const opened = useRef(false)
   useEffect(() => {
     if (!focused || !state.gameId || opened.current) return
     opened.current = true
-    router.replace({ pathname: '/duel/[gameId]', params: { gameId: state.gameId } })
-  }, [focused, state.gameId])
+    startVersus(state.gameId)
+  }, [focused, startVersus, state.gameId])
 
   const bot = origin === 'BOT'
   const waiting = state.status === 'WAITING_PLAYERS'
@@ -178,13 +184,8 @@ function Salon({
   const reminder = reminderState(room, playerId, now)
   const reminderSeconds = reminder.cooldownEndsAt ? Math.max(0, Math.ceil((reminder.cooldownEndsAt - now) / 1000)) : 0
   const countdown = waiting ? countdownOf(state.expiresAt, now, t) : null
-  const kind = bot
-    ? { pill: { icon: RobotIcon, label: t('room.training') }, cancel: t('room.cancelDuel') }
-    : origin === 'SHARED'
-      ? { pill: null, cancel: t('room.closeRoom') }
-      : origin === 'MATCHMAKING'
-        ? { pill: { icon: SwordIcon, label: t('mm.ranked') }, cancel: t('room.cancelDuel') }
-        : { pill: { icon: SwordIcon, label: t('room.challenge') }, cancel: t('room.cancelChallenge') }
+  const cancelLabel =
+    origin === 'SHARED' ? t('room.closeRoom') : bot || origin === 'MATCHMAKING' ? t('room.cancelDuel') : t('room.cancelChallenge')
   const remindLabel = t('room.wizz', { name: opponentName ?? t('room.opponentFallback') })
 
   // Le bouton attend la réponse, puis l'écran se ferme ; il reste en attente jusqu'à son départ.
@@ -232,19 +233,13 @@ function Salon({
           )}
           {isInitiator(state, playerId) && (
             <Button full size="L" variant="tinted" tone="destructive" loading={cancel.isPending || cancel.isSuccess} onPress={close}>
-              {kind.cancel}
+              {cancelLabel}
             </Button>
           )}
         </>
       }
     >
       <View style={{ alignItems: 'center', gap: tokens.space[3] }}>
-        {/* Un salon partagé ne redit pas son titre : seule une autre origine s'annonce. */}
-        {kind.pill && (
-          <Pill icon={kind.pill.icon} style={{ alignSelf: 'center' }}>
-            {kind.pill.label}
-          </Pill>
-        )}
         <View accessible accessibilityRole="header" accessibilityLabel={topic.name} style={{ maxWidth: '100%' }}>
           <TopicChip topic={topic.name} category={topic.category} />
         </View>

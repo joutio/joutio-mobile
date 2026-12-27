@@ -1,5 +1,5 @@
 import { countryName } from '@joutio/client/core/geo'
-import { useCancelRoom, useCreateRoom, useMatchmakingScreen, useStartMatchmaking } from '@joutio/client/game'
+import { useCancelRoom, useCreateRoom, useMatchmakingScreen, useRoomScreen, useStartMatchmaking } from '@joutio/client/game'
 import { useLocalSearchParams } from 'expo-router'
 import { useEffect, useRef, useState } from 'react'
 import { useWindowDimensions, View } from 'react-native'
@@ -7,6 +7,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
   Avatar,
   Button,
+  departSeat,
+  type MeasurableView,
   CheckCircleIcon,
   EmptyState,
   haptic,
@@ -34,6 +36,7 @@ import { botRoomError, useAutoTrain, useBotDifficulty } from '../hooks/use-play'
 import { useSecondsUntil } from '../lib/countdown'
 import { searchPlayers } from '../lib/search-players'
 import { toastError } from '@/lib/errors'
+import { useRevealSearch } from '../lib/search-transition'
 
 /** Position de l'adversaire trouvé : la salle n'expose pas de coordonnées, la carte se pose sur l'Europe. */
 const FOUND_AT = { lon: 2.35, lat: 46.6 }
@@ -62,6 +65,12 @@ function Chrome() {
  * annule la recherche. Le décompte suit l'échéance serveur (`deadlineAt`). À l'expiration, le serveur ne bascule
  * jamais seul vers un bot : l'entraînement automatique (réglage du joueur) ou les choix.
  */
+/** Lit le salon pendant « Adversaire trouvé » : sa page s'ouvre remplie, les avatars ont leur place d'arrivée. */
+function PreloadRoom({ roomId }: { roomId: string }) {
+  useRoomScreen(roomId)
+  return null
+}
+
 export function MatchmakingScreen() {
   const t = useT()
   useToastSuppression()
@@ -70,7 +79,8 @@ export function MatchmakingScreen() {
   const { colors, radius } = useTheme()
   const insets = useSafeAreaInsets()
   const { width, height } = useWindowDimensions()
-  const screen = useMatchmakingScreen(matchmakingId).data
+  const { data: screen, isError } = useMatchmakingScreen(matchmakingId)
+  useRevealSearch(screen !== undefined || isError)
   const status = screen?.state.status ?? 'SEARCHING'
   const roomId = screen?.state.roomId ?? null
   const topic = screen?.topic
@@ -81,6 +91,7 @@ export function MatchmakingScreen() {
   const restart = useStartMatchmaking()
   const [pickerOpen, setPickerOpen] = useState(false)
   const [levelOpen, setLevelOpen] = useState(false)
+  const foundSeat = useRef<MeasurableView>(null)
 
   const opponent = screen?.opponent ?? null
   const opponentName = opponent?.player.pseudonym ?? t('topic.opponent')
@@ -94,11 +105,21 @@ export function MatchmakingScreen() {
     .filter(Boolean)
     .join(' · ')
 
+  // Visage de l'adversaire au moment de partir : il ne relance pas la temporisation.
+  const foundFace = useRef({ name: opponentName, src: playerAvatar(opponent?.player), tier: opponentTier })
+  useEffect(() => {
+    foundFace.current = { name: opponentName, src: playerAvatar(opponent?.player), tier: opponentTier }
+  })
+
   // Adversaire trouvé : un temps sur sa carte, puis le salon prépare le duel.
   useEffect(() => {
     if (status !== 'COMPLETED' || !roomId) return
     haptic('light')
-    const timer = setTimeout(() => router.replace({ pathname: '/room/[roomId]', params: { roomId } }), FOUND_MS)
+    const timer = setTimeout(() => {
+      // L'avatar de l'adversaire quitte sa carte pour sa place dans le salon.
+      departSeat(foundSeat.current, foundFace.current)
+      router.replace({ pathname: '/room/[roomId]', params: { roomId, found: '1' } })
+    }, FOUND_MS)
     return () => clearTimeout(timer)
   }, [status, roomId])
 
@@ -175,6 +196,7 @@ export function MatchmakingScreen() {
           </View>
         )}
 
+        {found && roomId && <PreloadRoom roomId={roomId} />}
         {found && (
           <View style={[bottom, { alignItems: 'center', gap: tokens.space[3] }]}>
             {topic && <TopicChip topic={topic.name} category={topic.category} />}
@@ -191,7 +213,9 @@ export function MatchmakingScreen() {
                 backgroundColor: colors.surface,
               }}
             >
-              <Avatar name={opponentName} src={playerAvatar(opponent?.player)} size="lg" decorative />
+              <View ref={foundSeat} collapsable={false}>
+                <Avatar name={opponentName} src={playerAvatar(opponent?.player)} tier={opponentTier} size="lg" decorative />
+              </View>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text variant="caption" weight="600" color="correct">
                   {t('mm.found')}

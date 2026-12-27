@@ -1,9 +1,11 @@
 import { ActiveGameBanner, BannerGameWatch } from '@/features/play/components/active-game-banner'
+import { SearchTransitionHost } from '@/features/play/components/search-transition'
 import { IncomingRematch } from '@/features/play/components/incoming-rematch'
 import { Stack } from 'expo-router'
 import { useRef, useState } from 'react'
 import { View } from 'react-native'
-import { TopBannerProvider, useTheme } from '@/design-system'
+import { SeatFlightHost, TopBannerProvider, useTheme } from '@/design-system'
+import { VersusTransitionHost } from '@/features/duel/components/versus-transition'
 import { AcceptedChallengeRuntime } from '@/features/challenges/accepted-challenge'
 import { NotificationsRuntime } from '@/features/notifications/components/notifications-runtime'
 import { PremiumHost } from '@/features/premium/premium-host'
@@ -42,7 +44,8 @@ export default function AppLayout() {
           <Stack.Screen name="workshop" />
           <Stack.Screen name="delete-account" />
           {/* Salon : page classique avec retour. Matchmaking et duel gardent leur présentation immersive. */}
-          <Stack.Screen name="room/[roomId]" options={{ presentation: 'card' }} />
+          {/* Depuis « Adversaire trouvé », le salon apparaît en fondu pendant que les avatars le rejoignent. */}
+          <Stack.Screen name="room/[roomId]" options={({ route }) => ({ presentation: 'card', animation: (route.params as { found?: string } | undefined)?.found ? 'fade' : 'default' })} />
           <Stack.Screen name="matchmaking/[matchmakingId]" options={{ animation: 'fade', gestureEnabled: false }} />
           <Stack.Screen name="duel/[gameId]" options={{ animation: 'fade', gestureEnabled: false }} />
           {/* Résultat d'une partie passée, ouvert depuis l'historique : le retour ramène à la liste. */}
@@ -55,6 +58,10 @@ export default function AppLayout() {
           <Stack.Screen name="question-editor" />
         </Stack>
       </TopBannerProvider>
+      {/* Transition « Défier le monde », au-dessus de la fiche puis de la recherche. */}
+      <SearchTransitionHost />
+      <SeatFlightHost />
+      <VersusTransitionHost />
       <BannerGameWatch onChange={setBannerGame} />
       {/* Toasts des notifications reçues ; la pastille suit l'écran de la coque. */}
       <NotificationsRuntime />

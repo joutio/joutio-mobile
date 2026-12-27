@@ -11,8 +11,8 @@ import { Badge } from '../atoms/badge'
 import { Pill } from '../atoms/pill'
 import { Text } from '../atoms/text'
 import { TopicChip } from '../molecules/topic-chip'
-import { alpha } from '../theme/color'
 import { useTheme } from '../theme/theme-provider'
+import { IntroStage, useCovered } from './intro-stage'
 import { keyframe, useTimeline } from '../timeline'
 import { tokens, type CategoryCode, type TierCode } from '../tokens.generated'
 import { currentLanguage, tierKey, translate, useT } from '@/lib/i18n'
@@ -41,6 +41,8 @@ export interface VersusIntroProps {
   animated?: boolean
   /** Durée de la séquence (`VS_DURATION_MS` ; le lab joue 4 s). */
   duration?: number
+  /** Volets fermés : la page dessous peut changer. */
+  onCovered?: () => void
   /** Déjà écoulé (le serveur a ouvert la fenêtre plus tôt) : la séquence reprend à cet endroit. */
   elapsedMs?: number
   onComplete?: () => void
@@ -56,23 +58,11 @@ function WornTitle({ title }: { title: NonNullable<VersusPlayer['title']> }) {
   )
 }
 
-function Panel({ player, side, t, height }: { player: VersusPlayer; side: 'top' | 'bottom'; t: ReturnType<typeof useTimeline>; height: number }) {
+function Player({ player, side, t }: { player: VersusPlayer; side: 'top' | 'bottom'; t: ReturnType<typeof useTimeline> }) {
   const tr = useT()
-  const { colors } = useTheme()
   const insets = useSafeAreaInsets()
   const screenTop = useScreenTopInset()
   const top = side === 'top'
-  // Halo du palier ; sans palier (profil en chargement) : halo gris neutre, jamais l'accent doré.
-  const glow = player.tier ? tokens.tier[player.tier].hex : colors.muted
-  const panel = useAnimatedStyle(() => {
-    const y = keyframe(t.value, [
-      [0, 1],
-      [0.11, 0],
-      [0.74, 0],
-      [0.85, 1],
-    ])
-    return { transform: [{ translateY: (top ? -1 : 1) * y * height }] }
-  })
   const content = useAnimatedStyle(() => {
     const stops = top
       ? ([
@@ -93,163 +83,88 @@ function Panel({ player, side, t, height }: { player: VersusPlayer; side: 'top' 
   return (
     <Animated.View
       style={[
-        { position: 'absolute', left: 0, right: 0, height, overflow: 'hidden', backgroundColor: top ? colors.surface : colors.bg },
-        top ? { top: 0 } : { bottom: 0 },
-        panel,
+        // Pile verticale centrée dans la place libre : de la zone sûre au disque « VS » en haut, de la pastille du sujet à
+        // la zone sûre en bas.
+        {
+          position: 'absolute',
+          left: tokens.space[6],
+          right: tokens.space[6],
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: tokens.space[3],
+        },
+        top ? { top: screenTop + tokens.space[3], bottom: 54 } : { top: 94, bottom: insets.bottom + tokens.space[3] },
+        content,
       ]}
     >
-      <View
-        style={[
-          StyleSheet.absoluteFill,
-          { experimental_backgroundImage: `radial-gradient(circle at ${top ? '10% 90%' : '90% 10%'}, ${alpha(glow, 0.2)}, transparent 65%)` },
-        ]}
-      />
-      <Animated.View
-        style={[
-          // Pile verticale centrée dans la place libre : de la zone sûre au disque « VS » en haut, de la pastille du sujet à
-          // la zone sûre en bas.
-          {
-            position: 'absolute',
-            left: tokens.space[6],
-            right: tokens.space[6],
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: tokens.space[3],
-          },
-          top ? { top: screenTop + tokens.space[3], bottom: 54 } : { top: 94, bottom: insets.bottom + tokens.space[3] },
-          content,
-        ]}
-      >
-        <Avatar name={player.name} src={player.src} tier={player.tier} size="xxl" decorative />
-        <View style={{ alignSelf: 'stretch', alignItems: 'center' }}>
-          <PlayerName name={player.name} premium={player.premium} badgeSize={22} variant="title2" weight="700" justify="center" />
+      <Avatar name={player.name} src={player.src} tier={player.tier} size="xxl" decorative />
+      <View style={{ alignSelf: 'stretch', alignItems: 'center' }}>
+        <PlayerName name={player.name} premium={player.premium} badgeSize={22} variant="title2" weight="700" justify="center" />
+      </View>
+      {player.title && <WornTitle title={player.title} />}
+      {(player.rating !== undefined || player.country || player.detail) && (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tokens.space[3], justifyContent: 'center' }}>
+          {player.rating !== undefined && player.tier && (
+            <Badge variant="tier" tier={player.tier}>
+              {tr('common.dotPair', { a: tr(tierKey(player.tier)), b: player.rating })}
+            </Badge>
+          )}
+          {player.country && <Pill>{player.country}</Pill>}
+          {player.detail && <Pill>{player.detail}</Pill>}
         </View>
-        {player.title && <WornTitle title={player.title} />}
-        {(player.rating !== undefined || player.country || player.detail) && (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tokens.space[3], justifyContent: 'center' }}>
-            {player.rating !== undefined && player.tier && (
-              <Badge variant="tier" tier={player.tier}>
-                {tr('common.dotPair', { a: tr(tierKey(player.tier)), b: player.rating })}
-              </Badge>
-            )}
-            {player.country && <Pill>{player.country}</Pill>}
-            {player.detail && <Pill>{player.detail}</Pill>}
-          </View>
-        )}
-      </Animated.View>
+      )}
     </Animated.View>
   )
 }
 
-/** Face-à-face plein écran avant la première manche. */
-export function VersusIntro({ me, opponent, topic, category, rounds, animated = false, duration = 4000, elapsedMs, onComplete }: VersusIntroProps) {
-  const { colors, radius } = useTheme()
+/** Halo du palier ; sans palier (profil en chargement) : halo gris neutre, jamais l'accent doré. */
+function useGlow(player: VersusPlayer) {
+  const { colors } = useTheme()
+  return player.tier ? tokens.tier[player.tier].hex : colors.muted
+}
+
+/**
+ * Face-à-face plein écran avant la première manche, et transition vers elle : les volets se ferment sur la page en cours
+ * (le salon), qui reste visible jusque-là, puis se rouvrent sur la partie.
+ */
+export function VersusIntro({ me, opponent, topic, category, rounds, animated = false, duration = 4000, elapsedMs, onCovered, onComplete }: VersusIntroProps) {
+  const { colors } = useTheme()
   const reduced = useReducedMotion()
-  const { height } = useWindowDimensions()
+  // La hauteur est la sienne, pas celle de la fenêtre : une bannière en tête la réduit, et les volets la suivent.
+  const window = useWindowDimensions()
+  const [height, setHeight] = useState(window.height)
   // État tenu : volets fermés, joueurs, VS et puce visibles (≈ 45 % de la séquence).
   const t = useTimeline({ duration, elapsedMs, animated: animated && !reduced, held: 0.45, onComplete })
 
-  const cover = useAnimatedStyle(() => ({ opacity: t.value < 0.7401 ? 1 : 0 }))
-  const seam = useAnimatedStyle(() => ({
-    transform: [
-      {
-        scaleX: keyframe(t.value, [
-          [0.09, 0],
-          [0.14, 1],
-          [0.7, 1],
-          [0.75, 0],
-        ]),
-      },
-    ],
-  }))
-  const disc = useAnimatedStyle(() => {
-    const scale = keyframe(t.value, [
-      [0.18, 0],
-      [0.26, 1.12],
-      [0.3, 1],
-      [0.58, 1],
-      [0.62, 1.12],
-      [0.7, 0],
-    ])
-    const rotate = keyframe(t.value, [
-      [0.18, -90],
-      [0.26, 0],
-      [0.62, 0],
-      [0.7, 90],
-    ])
-    const opacity = keyframe(t.value, [
-      [0.18, 0],
-      [0.26, 1],
-      [0.62, 1],
-      [0.7, 0],
-    ])
-    return { opacity, transform: [{ scale }, { rotate: `${rotate}deg` }] }
-  })
-  const ring = useAnimatedStyle(() => ({
-    opacity: keyframe(t.value, [
-      [0.25, 0],
-      [0.27, 0.7],
-      [0.42, 0],
-      [0.59, 0],
-      [0.61, 0.7],
-      [0.7, 0],
-    ]),
-    transform: [
-      {
-        scale: keyframe(t.value, [
-          [0.25, 0.8],
-          [0.42, 2.4],
-          [0.59, 2.4],
-          [0.7, 0.8],
-        ]),
-      },
-    ],
-  }))
-  const chip = useAnimatedStyle(() => {
-    const shown = keyframe(t.value, [
-      [0.28, 0],
-      [0.36, 1],
-      [0.54, 1],
-      [0.6, 0],
-    ])
-    return { opacity: shown, transform: [{ translateY: (1 - shown) * 12 }] }
-  })
+  const myGlow = useGlow(me)
+  const opponentGlow = useGlow(opponent)
+  // Le fond ne masque le dessous qu'une fois les volets joints, et jusqu'à ce qu'ils s'ouvrent.
+  const cover = useAnimatedStyle(() => ({ opacity: t.value >= 0.11 && t.value < 0.7401 ? 1 : 0 }))
+  useCovered(t, onCovered)
 
   return (
     <View
       accessible
       accessibilityLabel={translate(currentLanguage(), 'ds.versusA11y', { me: me.name, opponent: opponent.name, topic, rounds })}
       style={StyleSheet.absoluteFill}
+      onLayout={(event) => setHeight(event.nativeEvent.layout.height)}
       pointerEvents="none"
     >
-      {/* Le fond masque l'arène tant que les volets ne sont pas sur le point de s'ouvrir. */}
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.bg }, cover]} />
-      <Panel player={me} side="top" t={t} height={height / 2} />
-      <Panel player={opponent} side="bottom" t={t} height={height / 2} />
-      <Animated.View style={[{ position: 'absolute', left: 0, right: 0, top: height / 2 - 1, height: 2, backgroundColor: colors.accent }, seam]} />
-      <View style={{ position: 'absolute', top: height / 2 - 38, left: '50%', marginLeft: -38, width: 76, height: 76 }}>
-        <Animated.View style={[StyleSheet.absoluteFill, { borderRadius: radius.full, borderWidth: 2, borderColor: colors.accent }, ring]} />
-        <Animated.View
-          style={[
-            {
-              flex: 1,
-              alignItems: 'center',
-              justifyContent: 'center',
-              borderRadius: radius.full,
-              backgroundColor: colors.accent,
-              boxShadow: `0 0 0 8px ${alpha(colors.accent, 0.15)}`,
-            },
-            disc,
-          ]}
-        >
+      <IntroStage
+        t={t}
+        height={height}
+        topGlow={myGlow}
+        bottomGlow={opponentGlow}
+        top={<Player player={me} side="top" t={t} />}
+        bottom={<Player player={opponent} side="bottom" t={t} />}
+        mark={
           <Text variant="title2" weight="700" color="onAccent">
             VS
           </Text>
-        </Animated.View>
-      </View>
-      <Animated.View style={[{ position: 'absolute', left: 0, right: 0, top: height / 2 + 54, alignItems: 'center' }, chip]}>
-        <TopicChip topic={topic} category={category} detail={`${rounds} manches`} />
-      </Animated.View>
+        }
+        chip={<TopicChip topic={topic} category={category} detail={`${rounds} manches`} />}
+      />
     </View>
   )
 }

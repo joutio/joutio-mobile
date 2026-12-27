@@ -18,6 +18,7 @@ import {
   tokens,
   UserPlusIcon,
   UsersThreeIcon,
+  type CategoryCode,
   type Icon,
 } from '@/design-system'
 import type { BotDifficulty } from '@joutio/client/game'
@@ -213,7 +214,7 @@ export function BotLevelSheet({ open, onClose, topicName, pending, onStart }: { 
  * « Lancer un duel » (`lancer-partie.md` § 1) : les quatre modes. Difficulté et adversaire s'ouvrent dans une feuille
  * empilée sur celle des modes ; la fermer ramène aux modes. La difficulté reste en mémoire sur l'appareil.
  */
-export function DuelSheet({ open, onClose, topic }: { open: boolean; onClose: () => void; topic: PlayTopic }) {
+export function DuelSheet({ open, onClose, topic }: { open: boolean; onClose: () => void; topic: PlayTopic & { category: CategoryCode } }) {
   const t = useT()
   const [step, setStep] = useState<Step>('modes')
   const difficulty = useBotDifficulty((state) => state.difficulty)
@@ -228,7 +229,7 @@ export function DuelSheet({ open, onClose, topic }: { open: boolean; onClose: ()
   const choose = (mode: Mode) => {
     if (mode === 'training') return setStep('training')
     if (mode === 'player') return setStep('player')
-    if (mode === 'world') matchmaking.mutate(topic.topicId, { onSuccess: close })
+    if (mode === 'world') matchmaking.mutate(topic.topicId, { intro: { name: topic.name, category: topic.category }, onSuccess: close })
     else room.mutate(topic.topicId, { onSuccess: close, onLeave: close })
   }
   const busy = matchmaking.isPending || room.isPending
