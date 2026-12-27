@@ -1,3 +1,9 @@
+## [0.18.0](https://github.com/joutio/joutio-mobile/compare/v0.17.1...v0.18.0) (2026-12-27)
+
+### Features
+
+* game transitions from topic to duel and no origin pill in rooms ([ddbfb17](https://github.com/joutio/joutio-mobile/commit/ddbfb179edb8d23cea3e7b27d05a2ee81a132323))
+
 ## [0.17.1](https://github.com/joutio/joutio-mobile/compare/v0.17.0...v0.17.1) (2026-12-27)
 
 ### Bug Fixes
