@@ -1,3 +1,9 @@
+## [0.17.0](https://github.com/joutio/joutio-mobile/compare/v0.16.4...v0.17.0) (2026-12-27)
+
+### Features
+
+* port the lab redesign of the top bar, sheets and sign-in ([3138b99](https://github.com/joutio/joutio-mobile/commit/3138b991b381a483eb18c676c20294c41f462df0))
+
 ## [0.16.4](https://github.com/joutio/joutio-mobile/compare/v0.16.3...v0.16.4) (2026-12-26)
 
 ### Bug Fixes
