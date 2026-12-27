@@ -24,6 +24,7 @@ import {
   RadioGroup,
   RobotIcon,
   ShieldCheckIcon,
+  showDialog,
   SpeakerHighIcon,
   TrashIcon,
   UserPlusIcon,
@@ -32,9 +33,9 @@ import {
   VibrateIcon,
 } from '@/design-system'
 import {
-  useBlockedPlayersScreen,
   useDisableNotificationCategory,
   useEnableNotificationCategory,
+  useRequestDeletionCode,
   useSettingsScreen,
   useUpdateLanguage,
   type SettingsScreen,
@@ -44,7 +45,6 @@ import { useAutoTrain } from '@/features/play/hooks/use-play'
 import { usePremiumSheet } from '@/features/premium/premium-store'
 import { config } from '@/lib/config'
 import { appVersion } from '@/shared/utils/app-info'
-import { formatBirthDate } from '@/shared/components/birth-date-picker'
 import { APPEARANCE, LANGUAGES } from '../lib/settings-options'
 import { Group, openBlockedPlayers, SettingsFrame, useSettingsOrigin, type SettingsPage } from './settings-frame'
 import { useT } from '@/lib/i18n'
@@ -83,33 +83,39 @@ function AccountPage() {
   const t = useT()
   const data = useSettingsScreen().data
   const showPremium = usePremiumSheet((state) => state.show)
+  const requestCode = useRequestDeletionCode()
+
+  // Le code part à la confirmation, puis l'écran de suppression s'ouvre (`reglages.md` § 3).
+  const confirmDeletion = () =>
+    showDialog({
+      title: t('deletion.confirmTitle'),
+      message: t('deletion.confirmText', { email: data?.email ?? t('settings.yourAddress') }),
+      icon: TrashIcon,
+      tone: 'danger',
+      actions: [
+        {
+          label: t('deletion.sendCode'),
+          variant: 'filled',
+          tone: 'destructive',
+          onPress: () => requestCode.mutateAsync(undefined, { onError: (error) => toastError(error) }).then(() => router.push('/delete-account')),
+        },
+        { label: t('topic.cancel'), variant: 'plain', tone: 'neutral' },
+      ],
+    })
+
   return (
     <SettingsFrame title={t('settings.account')}>
       <Group title={t('onboarding.code.back')}>
         <ListRow icon={EnvelopeSimpleIcon} label="E-mail" value={data?.email} control="value" last />
       </Group>
-      <Group footer={t('account.birthDateFooter')}>
-        <ListRow
-          icon={CakeIcon}
-          label={t('account.birthDate')}
-          value={formatBirthDate(data?.birthDate)}
-          control="chevron"
-          onPress={() => router.push('/birth-date')}
-          last
-        />
+      <Group>
+        <ListRow icon={CakeIcon} label={t('account.birthDate')} control="chevron" onPress={() => router.push('/birth-date')} last />
       </Group>
       <Group>
-        <ListRow
-          icon={CrownSimpleIcon}
-          label={t('pending.premium')}
-          value={data?.premium != null ? t('settings.premiumActive') : t('settings.premiumSoon')}
-          control="chevron"
-          onPress={() => showPremium()}
-          last
-        />
+        <ListRow icon={CrownSimpleIcon} label={t('pending.premium')} control="chevron" onPress={() => showPremium()} last />
       </Group>
       <Group>
-        <ListRow icon={TrashIcon} label={t('settings.deleteAccount')} control="none" destructive onPress={() => router.push('/delete-account')} last />
+        <ListRow icon={TrashIcon} label={t('settings.deleteAccount')} control="none" destructive onPress={confirmDeletion} last />
       </Group>
     </SettingsFrame>
   )
@@ -118,23 +124,14 @@ function AccountPage() {
 function PrivacyPage() {
   const t = useT()
   const origin = useSettingsOrigin()
-  // Le nombre de bloqués : le total de la première page.
-  const blocked = useBlockedPlayersScreen().data?.pages[0]?.players.totalElements ?? 0
   return (
     <SettingsFrame title={t('settings.privacyCategory')}>
       <Group title={t('privacy.players')}>
-        <ListRow
-          icon={ProhibitIcon}
-          label={t('privacy.blocked')}
-          value={blocked > 0 ? String(blocked) : undefined}
-          control="chevron"
-          onPress={() => openBlockedPlayers(origin)}
-          last
-        />
+        <ListRow icon={ProhibitIcon} label={t('privacy.blocked')} control="chevron" onPress={() => openBlockedPlayers(origin)} last />
       </Group>
       <Group title={t('privacy.data')}>
         <ListRow icon={ShieldCheckIcon} label={t('privacy.policy')} control="chevron" onPress={openPage('/privacy')} />
-        <ListRow icon={DatabaseIcon} label={t('privacy.myData')} sub={t('privacy.myDataSub')} control="chevron" onPress={openPage('/data-deletion')} last />
+        <ListRow icon={DatabaseIcon} label={t('privacy.myData')} control="chevron" onPress={openPage('/data-deletion')} last />
       </Group>
     </SettingsFrame>
   )
@@ -160,10 +157,10 @@ function NotificationsPage() {
         <PushPermissionRow />
       </ListGroup>
       <Group title={t('notifications.when')}>
-        <ListRow icon={LightningIcon} label={t('settings.notifyChallenges')} sub={t('settings.notifyChallengesText')} {...row('ROOM')} />
-        <ListRow icon={ArrowCounterClockwiseIcon} label={t('settings.notifyRematches')} sub={t('settings.notifyRematchesText')} {...row('REMATCH')} />
-        <ListRow icon={UserPlusIcon} label={t('settings.notifyFollowers')} sub={t('notifications.followersSub')} {...row('FOLLOW')} />
-        <ListRow icon={FlagIcon} label={t('settings.notifyReports')} sub={t('notifications.reportsSub')} {...row('QUESTION')} last />
+        <ListRow icon={LightningIcon} label={t('settings.notifyChallenges')} {...row('ROOM')} />
+        <ListRow icon={ArrowCounterClockwiseIcon} label={t('settings.notifyRematches')} {...row('REMATCH')} />
+        <ListRow icon={UserPlusIcon} label={t('settings.notifyFollowers')} {...row('FOLLOW')} />
+        <ListRow icon={FlagIcon} label={t('settings.notifyReports')} {...row('QUESTION')} last />
       </Group>
     </SettingsFrame>
   )
@@ -181,7 +178,6 @@ function GamePage() {
         <ListRow
           icon={CheckCircleIcon}
           label={t('settings.answerDetails')}
-          sub={t('settings.answerDetailsSub')}
           control="toggle"
           on={device.answerDetails}
           onToggle={(answerDetails) => device.set({ answerDetails })}
@@ -192,7 +188,6 @@ function GamePage() {
         <ListRow
           icon={RobotIcon}
           label={t('settings.autoTrain')}
-          sub={t('settings.autoTrainSub')}
           control="toggle"
           on={autoTrain.enabled}
           loading={autoTrain.pending}
@@ -267,21 +262,8 @@ function DisplayPage() {
       }
     >
       <Group>
-        <ListRow
-          icon={GlobeHemisphereWestIcon}
-          label={t('settings.language')}
-          value={LANGUAGES.find((option) => option.value === (data?.language ?? 'fr'))?.label}
-          control="chevron"
-          onPress={() => setSheet('language')}
-        />
-        <ListRow
-          icon={PaletteIcon}
-          label={t('settings.appearance')}
-          value={APPEARANCE().find((option) => option.value === appearance)?.label}
-          control="chevron"
-          onPress={() => setSheet('appearance')}
-          last
-        />
+        <ListRow icon={GlobeHemisphereWestIcon} label={t('settings.language')} control="chevron" onPress={() => setSheet('language')} />
+        <ListRow icon={PaletteIcon} label={t('settings.appearance')} control="chevron" onPress={() => setSheet('appearance')} last />
       </Group>
     </SettingsFrame>
   )

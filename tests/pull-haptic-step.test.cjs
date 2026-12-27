@@ -4,7 +4,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const ts = require('typescript')
 
-const code = ts.transpileModule(fs.readFileSync(require.resolve('../src/design-system/mobile/pull-haptic-step.ts'), 'utf8'), {
+const code = ts.transpileModule(fs.readFileSync(require.resolve('../src/design-system/lib/pull-haptic-step.ts'), 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText
 const mod = { exports: {} }

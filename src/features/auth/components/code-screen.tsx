@@ -49,7 +49,9 @@ export function CodeScreen() {
 
   return (
     <Screen
-      largeTitle={{ title: t('onboarding.code.title'), back: t('onboarding.code.back'), onBack: () => router.back() }}
+      title={t('onboarding.code.title')}
+      back={t('onboarding.code.back')}
+      onBack={() => router.back()}
       scrollProps={{ keyboardShouldPersistTaps: 'handled' }}
       contentStyle={{ gap: tokens.space[6], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[5], paddingBottom: tokens.space[6] }}
     >

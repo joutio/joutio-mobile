@@ -215,11 +215,11 @@ export function QuestionReportsScreen() {
   }
 
   // Un pager et sa feuille : rien ne défile d'un bloc, le titre reste dans la barre.
-  const largeTitle = { title: t('workshop.reports'), subtitle: `${name}${position}`, back, onBack: () => router.back(), compact: true }
+  const bar = { title: t('workshop.reports'), subtitle: `${name}${position}`, back, onBack: () => router.back(), compact: true }
 
   if (allDone)
     return (
-      <Screen largeTitle={largeTitle}>
+      <Screen {...bar}>
         <EmptyState
           icon={CheckCircleIcon}
           title={t('workshop.allDone')}
@@ -234,7 +234,7 @@ export function QuestionReportsScreen() {
     )
   if (!data && screen.isError)
     return (
-      <Screen largeTitle={largeTitle}>
+      <Screen {...bar}>
         <EmptyState
           icon={WarningCircleIcon}
           title={t('workshop.reportsUnavailable')}
@@ -249,7 +249,7 @@ export function QuestionReportsScreen() {
     )
   if (!data)
     return (
-      <Screen largeTitle={largeTitle} contentStyle={{ gap: tokens.space[3], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[2] }}>
+      <Screen {...bar} contentStyle={{ gap: tokens.space[3], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[2] }}>
         <Skeleton shape="card" />
         <Skeleton shape="row" />
         <Skeleton shape="row" />
@@ -264,23 +264,21 @@ export function QuestionReportsScreen() {
   return (
     <Screen
       scroll={false}
-      largeTitle={largeTitle}
-      header={
-        <>
-          {data.reported && (
-            <View style={{ paddingHorizontal: tokens.space[5], paddingTop: tokens.space[1], paddingBottom: tokens.space[2] }}>
-              <Segmented<Version>
-                label={t('workshop.version')}
-                value={version}
-                onChange={setVersion}
-                options={[
-                  { value: 'current', label: t('workshop.versionCurrent') },
-                  { value: 'reported', label: t('workshop.versionReported') },
-                ]}
-              />
-            </View>
-          )}
-        </>
+      {...bar}
+      sticky={
+        data.reported ? (
+          <View style={{ paddingHorizontal: tokens.space[5], paddingTop: tokens.space[1], paddingBottom: tokens.space[2] }}>
+            <Segmented<Version>
+              label={t('workshop.version')}
+              value={version}
+              onChange={setVersion}
+              options={[
+                { value: 'current', label: t('workshop.versionCurrent') },
+                { value: 'reported', label: t('workshop.versionReported') },
+              ]}
+            />
+          </View>
+        ) : undefined
       }
       contentStyle={{ paddingBottom: 0 }}
     >

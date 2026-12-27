@@ -104,12 +104,12 @@ function harness(os = 'ios') {
     },
     '../icons': {},
     '../motion': { useReducedMotion: () => false },
-    '../primitives/icon-button': { IconButton: 'IconButton' },
-    '../primitives/search-field': { SearchField: 'SearchField' },
+    '../atoms/icon-button': { IconButton: 'IconButton' },
+    '../molecules/search-field': { SearchField: 'SearchField' },
     '../tokens.generated': { tokens: { space: { 3: 8, 5: 16 }, motion: { base: { duration: 500, easing: { points: [] } } } } },
     '@/lib/i18n': require('./i18n-mock.cjs'),
   }
-  const source = fs.readFileSync(path.join(__dirname, '../src/design-system/mobile/search-header.tsx'), 'utf8')
+  const source = fs.readFileSync(path.join(__dirname, '../src/design-system/organisms/search-header.tsx'), 'utf8')
   const code = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
   }).outputText

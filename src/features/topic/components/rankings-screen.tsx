@@ -9,7 +9,7 @@ import {
   Button,
   DragToLoadMore,
   EmptyState,
-  LargeTitleSpacer,
+  ScreenHeadSpacer,
   FeedFooter,
   IconButton,
   LoadMoreScrollView,
@@ -118,16 +118,20 @@ export function RankingsScreen() {
   return (
     <Screen
       scroll={false}
-      largeTitle={{ title: t('topic.allRankings'), subtitle: params.topicName, back: params.backLabel ?? t('pending.topic'), onBack: () => router.back(), rightAction: (
-<IconButton
-              icon={SlidersHorizontalIcon}
-              label={t('titles.filter')}
-              variant="gray"
-              tone="neutral"
-              badge={active ? 'dot' : undefined}
-              onPress={() => setSheetOpen(true)}
-            />
-) }}
+      title={t('topic.allRankings')}
+      subtitle={params.topicName}
+      back={params.backLabel ?? t('pending.topic')}
+      onBack={() => router.back()}
+      actions={
+        <IconButton
+          icon={SlidersHorizontalIcon}
+          label={t('titles.filter')}
+          variant="gray"
+          tone="neutral"
+          badge={active ? 'dot' : undefined}
+          onPress={() => setSheetOpen(true)}
+        />
+      }
       overlay={
         <RankingsFiltersSheet
           open={sheetOpen}
@@ -154,7 +158,7 @@ export function RankingsScreen() {
       contentStyle={{ flex: 1 }}
     >
       {/* La liste réserve la place du grand titre dans son en-tête ; les autres états ici. */}
-      {((list.isPending && !list.data) || (list.isError && !list.isFetchNextPageError) || entries.length === 0) && <LargeTitleSpacer />}
+      {((list.isPending && !list.data) || (list.isError && !list.isFetchNextPageError) || entries.length === 0) && <ScreenHeadSpacer />}
       {list.isPending && !list.data ? (
         <Loading />
       ) : list.isError && !list.isFetchNextPageError ? (
@@ -198,7 +202,7 @@ export function RankingsScreen() {
                 ListHeaderComponent={
                   <View style={{ gap: tokens.space[4], paddingHorizontal: GUTTER, paddingBottom: tokens.space[3] }}>
                     <View>
-                      <LargeTitleSpacer />
+                      <ScreenHeadSpacer />
                       <Text variant="caption" color="muted">
                         {legend}
                       </Text>

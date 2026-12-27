@@ -23,15 +23,15 @@ for (const file of walk(SRC)) {
 assert.deepEqual(offenders, [], `Pull-to-refresh hors du composant Joutio : ${offenders.join(', ')} (voir AGENTS.md § refresh)`)
 
 // Les conteneurs partagés passent tous par le geste Joutio, lui-même gardé par useGuardedRefresh.
-for (const f of ['design-system/mobile/pull-to-refresh.tsx', 'design-system/mobile/page-refresh.tsx']) {
+for (const f of ['design-system/organisms/pull-to-refresh.tsx', 'design-system/organisms/page-refresh.tsx']) {
   assert.match(read(f), /useGuardedRefresh/, `${f} doit utiliser useGuardedRefresh`)
 }
-assert.match(read('design-system/mobile/screen.tsx'), /PullToRefresh|usePullRefresh/)
-assert.match(read('design-system/mobile/parallax-screen.tsx'), /usePullRefresh/)
-assert.match(read('design-system/mobile/guarded-refresh.ts'), /haptic\('light'\)/)
-assert.match(read('design-system/mobile/guarded-refresh.ts'), /MIN_PENDING_MS/)
+assert.match(read('design-system/templates/screen.tsx'), /PullToRefresh|usePullRefresh/)
+assert.match(read('design-system/templates/parallax-screen.tsx'), /usePullRefresh/)
+assert.match(read('design-system/lib/guarded-refresh.ts'), /haptic\('light'\)/)
+assert.match(read('design-system/lib/guarded-refresh.ts'), /MIN_PENDING_MS/)
 // La montée en crans est partagée par le défilement et les onglets.
-for (const f of ['design-system/mobile/pull-to-refresh.tsx', 'design-system/mobile/page-refresh.tsx']) {
+for (const f of ['design-system/organisms/pull-to-refresh.tsx', 'design-system/organisms/page-refresh.tsx']) {
   assert.match(read(f), /usePullHaptics/, `${f} doit utiliser usePullHaptics`)
 }
 console.log('refresh-haptic: ok')

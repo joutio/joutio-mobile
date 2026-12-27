@@ -28,7 +28,6 @@ export function OwnQuestions({ topicId, name, own }: { topicId: string; name: st
             leading={<StatusIcon status={row.status} />}
             label={t(row.label)}
             control="chevron"
-            value={String(row.count)}
             onPress={() => router.push({ pathname: '/workshop/[id]/questions', params: { id: topicId, name, status: row.status } })}
             last={index === rows.length - 1}
           />

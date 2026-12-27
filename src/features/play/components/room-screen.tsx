@@ -29,8 +29,7 @@ import {
   EmptyState,
   haptic,
   LightningIcon,
-  LinkIcon,
-  LargeTitleSpacer,
+  ScreenHeadSpacer,
   Pill,
   PreparationSteps,
   RobotIcon,
@@ -180,12 +179,12 @@ function Salon({
   const reminderSeconds = reminder.cooldownEndsAt ? Math.max(0, Math.ceil((reminder.cooldownEndsAt - now) / 1000)) : 0
   const countdown = waiting ? countdownOf(state.expiresAt, now, t) : null
   const kind = bot
-    ? { icon: RobotIcon, label: t('room.training'), cancel: t('room.cancelDuel') }
+    ? { pill: { icon: RobotIcon, label: t('room.training') }, cancel: t('room.cancelDuel') }
     : origin === 'SHARED'
-      ? { icon: LinkIcon, label: t('room.private'), cancel: t('room.closeRoom') }
+      ? { pill: null, cancel: t('room.closeRoom') }
       : origin === 'MATCHMAKING'
-        ? { icon: SwordIcon, label: t('mm.ranked'), cancel: t('room.cancelDuel') }
-        : { icon: SwordIcon, label: t('room.challenge'), cancel: t('room.cancelChallenge') }
+        ? { pill: { icon: SwordIcon, label: t('mm.ranked') }, cancel: t('room.cancelDuel') }
+        : { pill: { icon: SwordIcon, label: t('room.challenge') }, cancel: t('room.cancelChallenge') }
   const remindLabel = t('room.wizz', { name: opponentName ?? t('room.opponentFallback') })
 
   // Le bouton attend la réponse, puis l'écran se ferme ; il reste en attente jusqu'à son départ.
@@ -240,9 +239,12 @@ function Salon({
       }
     >
       <View style={{ alignItems: 'center', gap: tokens.space[3] }}>
-        <Pill icon={kind.icon} style={{ alignSelf: 'center' }}>
-          {kind.label}
-        </Pill>
+        {/* Un salon partagé ne redit pas son titre : seule une autre origine s'annonce. */}
+        {kind.pill && (
+          <Pill icon={kind.pill.icon} style={{ alignSelf: 'center' }}>
+            {kind.pill.label}
+          </Pill>
+        )}
         <View accessible accessibilityRole="header" accessibilityLabel={topic.name} style={{ maxWidth: '100%' }}>
           <TopicChip topic={topic.name} category={topic.category} />
         </View>
@@ -283,13 +285,15 @@ function Frame({ footer, children }: { footer?: ReactNode; children: ReactNode }
   const t = useT()
   return (
     <Screen
-      largeTitle={{ title: t('room.title'), back: t('topic.back'), onBack: () => router.back() }}
+      title={t('room.title')}
+      back={t('topic.back')}
+      onBack={() => router.back()}
       scroll={footer !== undefined}
       contentStyle={footer ? { gap: tokens.space[6], padding: tokens.space[5] } : undefined}
       bottomBar={footer ? <View style={{ gap: tokens.space[3], padding: tokens.space[5] }}>{footer}</View> : undefined}
     >
       {/* Sans pied, l'écran ne défile pas : la place du grand titre se réserve ici. */}
-      {footer === undefined && <LargeTitleSpacer />}
+      {footer === undefined && <ScreenHeadSpacer />}
       {children}
     </Screen>
   )

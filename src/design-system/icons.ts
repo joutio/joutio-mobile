@@ -58,8 +58,6 @@ export { FileDashedIcon } from 'phosphor-react-native/src/icons/FileDashed'
 
 export { HeartIcon } from 'phosphor-react-native/src/icons/Heart'
 export { ShareNetworkIcon } from 'phosphor-react-native/src/icons/ShareNetwork'
-export { GoogleLogoIcon } from 'phosphor-react-native/src/icons/GoogleLogo'
-export { FacebookLogoIcon } from 'phosphor-react-native/src/icons/FacebookLogo'
 export { LightningIcon } from 'phosphor-react-native/src/icons/Lightning'
 export { FlagIcon } from 'phosphor-react-native/src/icons/Flag'
 export { GiftIcon } from 'phosphor-react-native/src/icons/Gift'

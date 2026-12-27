@@ -9,7 +9,7 @@ import {
   ChecksIcon,
   DragToLoadMore,
   EmptyState,
-  LargeTitleSpacer,
+  ScreenHeadSpacer,
   FeedFooter,
   IconButton,
   ListGroup,
@@ -71,28 +71,31 @@ export function NotificationsScreen() {
   return (
     <Screen
       scroll={false}
-      largeTitle={{ title: t('home.notifications'), back: t('nav.home'), onBack: () => router.back(), rightAction: (
-<>
-              <IconButton
-                icon={ChecksIcon}
-                label={t('notifications.readAll')}
-                variant="plain"
-                tone="accent"
-                disabled={!anyUnread || removeAll.isPending}
-                loading={readAll.isPending}
-                onPress={() => readAll.mutate(undefined, { onError: (error) => toastError(error, t('notifications.readAllError')) })}
-              />
-              <IconButton
-                icon={TrashIcon}
-                label={t('notifications.clear')}
-                variant="plain"
-                tone="destructive"
-                disabled={items.length === 0 || readAll.isPending}
-                loading={removeAll.isPending}
-                onPress={confirmClear}
-              />
-            </>
-) }}
+      title={t('home.notifications')}
+      back={t('nav.home')}
+      onBack={() => router.back()}
+      actions={
+        <>
+          <IconButton
+            icon={ChecksIcon}
+            label={t('notifications.readAll')}
+            variant="plain"
+            tone="accent"
+            disabled={!anyUnread || removeAll.isPending}
+            loading={readAll.isPending}
+            onPress={() => readAll.mutate(undefined, { onError: (error) => toastError(error, t('notifications.readAllError')) })}
+          />
+          <IconButton
+            icon={TrashIcon}
+            label={t('notifications.clear')}
+            variant="plain"
+            tone="destructive"
+            disabled={items.length === 0 || readAll.isPending}
+            loading={removeAll.isPending}
+            onPress={confirmClear}
+          />
+        </>
+      }
     >
       <PullToRefresh onRefresh={() => list.refetch()}>
         {(pull) => (
@@ -102,7 +105,7 @@ export function NotificationsScreen() {
             onLoadMore={() => list.fetchNextPage()}
           >
             <LoadMoreScrollView contentContainerStyle={{ flexGrow: 1, paddingBottom: tokens.space[7] }} {...pull}>
-              <LargeTitleSpacer />
+              <ScreenHeadSpacer />
               {list.isPending ? (
                 <View accessibilityLabel={t('home.loading')} style={{ gap: tokens.space[3], paddingHorizontal: GUTTER, paddingTop: tokens.space[2] }}>
                   {[0, 1, 2, 3, 4].map((index) => (

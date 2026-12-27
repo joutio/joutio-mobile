@@ -26,9 +26,9 @@ import {
   ScrollToTopPill,
   Screen,
   SearchHeader,
-  LargeTitleSpacer,
-  useLargeTitleHeight,
+  ScreenHeadSpacer,
   useTitleRoom,
+  useLargeTitleHeight,
   SectionHeader,
   Skeleton,
   Text,
@@ -117,8 +117,8 @@ export function TopicsScreen() {
   const [sheetOpen, setSheetOpen] = useState(false)
   // Défilement de la liste, publié par `LoadMoreScrollView` : il pilote le grand titre et la pastille.
   const offset = useSharedValue(0)
-  const titleHeight = useLargeTitleHeight()
   const [searching, setSearching] = useState(false)
+  const titleHeight = useLargeTitleHeight()
   const titleRoom = useTitleRoom(titleHeight)
 
   const search = useDebounced(query.trim())
@@ -165,7 +165,7 @@ export function TopicsScreen() {
 
   const listHeader = (
     <View style={{ gap: tokens.space[3], paddingBottom: tokens.space[4] }}>
-      <LargeTitleSpacer />
+      <ScreenHeadSpacer />
       <ScrollView
         horizontal
         scrollsToTop={false}
@@ -229,27 +229,25 @@ export function TopicsScreen() {
   return (
     <Screen
       scroll={false}
-      largeTitle={{
-        title: t('nav.topics'),
-        scrollY: offset,
-        searching,
-        rightAction: (
-          <>
-            <NotificationButton />
-            <SettingsButton />
-          </>
-        ),
-        accessory: (
-          <SearchHeader
-            value={query}
-            onChange={setQuery}
-            onSearchingChange={setSearching}
-            placeholder={t('topics.search')}
-            onFilter={() => setSheetOpen(true)}
-            filterDot={categories.length > 0 || sort !== DEFAULT_SORT || scope !== 'ALL'}
-          />
-        ),
-      }}
+      title={t('nav.topics')}
+      scrollY={offset}
+      searching={searching}
+      actions={
+        <>
+          <NotificationButton />
+          <SettingsButton />
+        </>
+      }
+      sticky={
+        <SearchHeader
+          value={query}
+          onChange={setQuery}
+          onSearchingChange={setSearching}
+          placeholder={t('topics.search')}
+          onFilter={() => setSheetOpen(true)}
+          filterDot={categories.length > 0 || sort !== DEFAULT_SORT || scope !== 'ALL'}
+        />
+      }
       overlay={
         <MobileSheet
           open={sheetOpen}
@@ -318,7 +316,7 @@ export function TopicsScreen() {
     >
       <View style={{ flex: 1 }}>
         {/* Suite : traction en bas de la grille (`DragToLoadMore`), loader sous la liste. */}
-        <PullToRefresh onRefresh={() => topics.refetch()} top={titleHeight}>
+        <PullToRefresh onRefresh={() => topics.refetch()}>
           {(pull) => (
             <DragToLoadMore
               enabled={Boolean(topics.hasNextPage) && !topics.isFetchNextPageError}

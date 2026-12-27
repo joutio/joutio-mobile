@@ -50,8 +50,14 @@ import { DuelReview } from './duel-review'
 import { ResultPages } from './result-pages'
 import { ResultProgress } from './result-progress'
 
-/** Hauteur des pages sous laquelle le résultat passe en compact (`resultat.md` § 4 bis) : l'iPhone Duo plié y passe. */
-const COMPACT_RESULT_HEIGHT = 640
+/**
+ * Hauteur des pages sous laquelle le résultat passe en compact (`resultat.md` § 4 bis) : l'iPhone Duo plié et les petits
+ * téléphones (360 × 780) y passent, les téléphones de référence non.
+ */
+const COMPACT_RESULT_HEIGHT = 690
+
+/** Écart entre l'en-tête, la progression et les actions de la page 1. */
+const BLOCK_GAP = tokens.space[5] + tokens.space[2]
 
 /** Chat d'après-duel (écran mocké, le BFF n'a pas de messagerie) : masqué jusqu'à une prochaine itération (2026-11-13). */
 const RESULT_CHAT_ENABLED = false
@@ -154,7 +160,7 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
   const [wornTier, setWornTier] = useState<MasteryTier | null>(null)
   // Deux pages verticales fixes (résultat, Détails du duel), hauteur mesurée sous la barre.
   const [pageHeight, setPageHeight] = useState(0)
-  // Zone des pages trop courte (iPhone Duo plié) : résultat compact (`resultat.md` § 4 bis).
+  // Zone des pages trop courte : résultat compact (`resultat.md` § 4 bis).
   const compact = pageHeight > 0 && pageHeight < COMPACT_RESULT_HEIGHT
   const [page, setPage] = useState(0)
 
@@ -343,7 +349,7 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
                 {/* Page 1 : le résultat, jamais de défilement ni de débordement (le geste vertical ouvre les détails). */}
                 <View style={{ flex: 1, overflow: 'hidden' }}>
                   {/* Trois zones à place fixe (`resultat.md` § 4) : en-tête en haut, actions en bas, progression dans le reste. */}
-                  <View style={{ flex: 1, paddingHorizontal: tokens.space[5] }}>
+                  <View style={{ flex: 1, gap: BLOCK_GAP, paddingHorizontal: tokens.space[5], paddingBottom: tokens.space[3] }}>
                     <ResultHeader
                       outcome={cancelled ? 'draw' : outcome}
                       topic={topicName}
@@ -369,7 +375,7 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
                       }}
                     />
                     {bot || cancelled ? (
-                      <View style={{ flex: 1, justifyContent: 'center', paddingVertical: tokens.space[5] }}>
+                      <View style={{ flex: 1, justifyContent: 'center' }}>
                         <Notice
                           tone="training"
                           title={cancelled ? t('result.cancelled') : t('room.training')}

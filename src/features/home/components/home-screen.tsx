@@ -342,30 +342,25 @@ export function HomeScreen() {
     // Le bonjour est le grand titre ; le logo occupe la barre jusqu'à ce qu'il y monte.
     <Screen
       scroll={false}
-      largeTitle={{
-        title: greeting,
-        badge: premium ? <PremiumBadge size={26} /> : undefined,
-        brand: <Logo variant="lockup" size={28} />,
-        rightAction: (
-          <>
-            <IconButton icon={MagnifyingGlassIcon} label={t('search.label')} variant="plain" tone="neutral" onPress={() => router.push('/home/search')} />
-            <NotificationButton />
-            <IconButton icon={GearSixIcon} label={t('profile.settings')} variant="plain" tone="neutral" onPress={() => router.push('/home/settings')} />
-          </>
-        ),
-      }}
+      title={greeting}
+      badge={premium ? <PremiumBadge size={26} /> : undefined}
+      brand={<Logo variant="lockup" size={28} />}
+      actions={
+        <>
+          <IconButton icon={MagnifyingGlassIcon} label={t('search.label')} variant="plain" tone="neutral" onPress={() => router.push('/home/search')} />
+          <NotificationButton />
+          <IconButton icon={GearSixIcon} label={t('profile.settings')} variant="plain" tone="neutral" onPress={() => router.push('/home/settings')} />
+        </>
+      }
     >
       <TabsScrollView
         tabsRef={tabsRef}
         label={t('home.tabs')}
         initialValue="for-you"
-        floating={(tab) =>
-          tab === 'creation' &&
-          workshop.data && <CreateTopicButton />
-        }
+        floating={(tab) => tab === 'creation' && workshop.data && <CreateTopicButton />}
         // Tiré vers le bas : les écrans de l'Accueil se relisent (en-tête et rails, sujets suivis, mes sujets).
         onRefresh={() => Promise.all([home.refetch(), followedList.refetch(), workshop.refetch()])}
-        header={
+        intro={
           <View style={{ paddingHorizontal: GUTTER, paddingTop: tokens.space[2], paddingBottom: tokens.space[3] }}>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: tokens.space[3] }}>
               {tier && rating !== null && (

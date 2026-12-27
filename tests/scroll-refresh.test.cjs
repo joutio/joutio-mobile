@@ -7,15 +7,16 @@ const ts = require('typescript')
 const MIN_PENDING_MS = 5
 
 function harness(callback, options) {
-  const states = [], haptics = []
+  const states = [],
+    haptics = []
   const mocks = {
     'react-native': { Platform: { OS: 'ios' } },
     '@joutio/client/core': { MIN_PENDING_MS },
-    './pull-threshold': { PULL_THRESHOLD: 72 },
-    './pull-haptics': { usePullHaptics: () => {} },
-    react: { useRef: value => ({ current: value }), useState: value => [value, next => states.push(next)] },
-    'react-native-reanimated': { useSharedValue: value => ({ value }), useEvent: fn => fn },
-    '../haptics': { haptic: kind => haptics.push(kind) },
+    '../lib/pull-threshold': { PULL_THRESHOLD: 72 },
+    '../lib/pull-haptics': { usePullHaptics: () => {} },
+    react: { useRef: (value) => ({ current: value }), useState: (value) => [value, (next) => states.push(next)] },
+    'react-native-reanimated': { useSharedValue: (value) => ({ value }), useEvent: (fn) => fn },
+    '../haptics': { haptic: (kind) => haptics.push(kind) },
     '../theme/theme-provider': { useTheme: () => ({ colors: { muted: 'gray', surface: 'white' } }) },
   }
   const load = (file, requireFn) => {
@@ -27,16 +28,22 @@ function harness(callback, options) {
     return mod
   }
   // Le hook partagé (verrou + haptic) est chargé réellement : c'est lui que le conteneur utilise.
-  mocks['./guarded-refresh'] = load('../src/design-system/mobile/guarded-refresh.ts', id => mocks[id]).exports
-  const module = load('../src/design-system/mobile/page-refresh.tsx', id => mocks[id])
+  mocks['../lib/guarded-refresh'] = load('../src/design-system/lib/guarded-refresh.ts', (id) => mocks[id]).exports
+  const module = load('../src/design-system/organisms/page-refresh.tsx', (id) => mocks[id])
   return { refresh: module.exports.usePageRefresh(callback, options), states, haptics }
 }
-const settled = () => new Promise(resolve => setTimeout(resolve, MIN_PENDING_MS * 4))
+const settled = () => new Promise((resolve) => setTimeout(resolve, MIN_PENDING_MS * 4))
 
 test('the library indicator stays hidden and duplicate native events start one request', async () => {
-  let finish, calls = 0
-  const request = new Promise(resolve => { finish = resolve })
-  const h = harness(() => { calls++; return request })
+  let finish,
+    calls = 0
+  const request = new Promise((resolve) => {
+    finish = resolve
+  })
+  const h = harness(() => {
+    calls++
+    return request
+  })
   assert.equal(h.refresh.tabProps.refreshIndicatorHidden, true, 'the Joutio indicator is the only one')
   h.refresh.tabProps.onRefresh()
   h.refresh.tabProps.onRefresh()
@@ -53,7 +60,9 @@ test('the library indicator stays hidden and duplicate native events start one r
 })
 
 test('failure releases the spinner and allows another pull', async () => {
-  const h = harness(() => { throw new Error('offline') })
+  const h = harness(() => {
+    throw new Error('offline')
+  })
   h.refresh.tabProps.onRefresh()
   await settled()
   assert.deepEqual(h.states, [true, false])
@@ -69,7 +78,10 @@ test('pages without a callback do not arm refresh', () => {
 // Execute the native callback's condition against the platform's DOWN/MOVE
 // lifecycle: SwipeRefreshLayout cannot track MOVE if DOWN was rejected.
 test('Android accepts the initial pointer, then rejects horizontal drags and scrolled pages', () => {
-  const source = fs.readFileSync(require.resolve('../node_modules/react-native-collapsible-tabs-native/android/src/main/java/com/collapsibletabs/ui/CollapsibleTabsHostView.kt'), 'utf8')
+  const source = fs.readFileSync(
+    require.resolve('../node_modules/react-native-collapsible-tabs-native/android/src/main/java/com/collapsibletabs/ui/CollapsibleTabsHostView.kt'),
+    'utf8',
+  )
   const block = source.slice(source.indexOf('refreshLayout.setOnChildScrollUpCallback'))
   const condition = block.match(/\n\s+(gestureDirection[^\n]+)/)[1].replace('(activeScrollView()?.scrollY ?: 0)', 'scrollY')
   const canScrollUp = new Function('gestureDirection', 'horizontalChildDrag', 'headerOffset', 'scrollY', `return ${condition}`)
@@ -97,45 +109,5 @@ test('header geometry comes from the native event alongside pull feedback, with 
     assert.equal(refresh.pull.value, 35)
     assert.equal(refresh.header.value.offset, 0)
     assert.equal(refresh.header.value.collapsibleHeight, 120)
-  }
-})
-
-test('separator transfer follows the native docking interval, including short and headerless pages', () => {
-  const code = ts.transpileModule(fs.readFileSync(require.resolve('../src/design-system/mobile/header-geometry.ts'), 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText
-  const module = { exports: {} }
-  new Function('module', 'exports', code)(module, module.exports)
-  const progress = (offset, height = 100, pinned = true, measured = true) => module.exports.headerDockProgress({ offset, collapsibleHeight: height, measured }, pinned)
-  assert.equal(progress(0, 0, true, false), 0, 'initial measurement cannot flash the lower separator')
-  assert.equal(progress(0, 0), 1, 'headerless tabs are already docked')
-  assert.equal(progress(91), 0)
-  assert.equal(progress(92), 0)
-  assert.equal(progress(96), 0, 'no crossfade: the line stays under the bar until docking')
-  assert.equal(progress(99.7), 1, 'fractional native offsets still dock')
-  assert.equal(progress(100), 1)
-  assert.equal(progress(140), 1)
-  assert.equal(progress(2, 4), 0, 'small headers dock at their full collapse distance')
-  assert.equal(progress(100, 100, false), 0, 'unpinned tabs never take the separator')
-  assert.equal(progress(-20), 0, 'pulling does not dock the tabs')
-  assert.deepEqual([100, 96, 92, 80].map(value => progress(value)), [1, 0, 0, 0], 'expansion reverses the transfer')
-})
-
-test('scroll-edge separator is hidden at rest and during refresh, and follows positive scrolling', () => {
-  const code = ts.transpileModule(fs.readFileSync(require.resolve('../src/design-system/mobile/header-geometry.ts'), 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText
-  const module = { exports: {} }
-  new Function('module', 'exports', code)(module, module.exports)
-  const { scrollEdgeProgress: edge, headerDockProgress: dock } = module.exports
-  assert.equal(edge(0), 0)
-  assert.equal(edge(-40), 0)
-  assert.equal(edge(4), 0.5)
-  assert.equal(edge(8), 1)
-  assert.equal(edge(120), 1)
-  for (const offset of [0, 4, 8, 92, 96, 100, 120, 96, 0]) {
-    const transfer = dock({ offset, collapsibleHeight: 100, measured: true })
-    const top = edge(offset) * (1 - transfer), bottom = edge(offset) * transfer
-    assert.equal(top + bottom, edge(offset), 'transfer preserves the scroll-edge visibility')
   }
 })

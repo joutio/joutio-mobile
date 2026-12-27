@@ -109,22 +109,21 @@ function PeopleList({
     </>
   )
 
-  const emptyState =
-    list.isPending ? null : list.isError && !list.isFetchNextPageError ? (
-      <EmptyState
-        style={{ paddingHorizontal: GUTTER }}
-        icon={WarningCircleIcon}
-        title={t('mobile.social.loadFailed')}
-        description={errorText(list.error)}
-        action={
-          <Button style={{ alignSelf: 'center' }} loading={list.isRefetching} onPress={() => void list.refetch()}>
-            {t('callback.retry')}
-          </Button>
-        }
-      />
-    ) : (
-      <EmptyState style={{ paddingHorizontal: GUTTER }} icon={UsersThreeIcon} title={emptyTitle} description={emptyDescription} />
-    )
+  const emptyState = list.isPending ? null : list.isError && !list.isFetchNextPageError ? (
+    <EmptyState
+      style={{ paddingHorizontal: GUTTER }}
+      icon={WarningCircleIcon}
+      title={t('mobile.social.loadFailed')}
+      description={errorText(list.error)}
+      action={
+        <Button style={{ alignSelf: 'center' }} loading={list.isRefetching} onPress={() => void list.refetch()}>
+          {t('callback.retry')}
+        </Button>
+      }
+    />
+  ) : (
+    <EmptyState style={{ paddingHorizontal: GUTTER }} icon={UsersThreeIcon} title={emptyTitle} description={emptyDescription} />
+  )
 
   return (
     <DragToLoadMore enabled={Boolean(list.hasNextPage) && !list.isFetchNextPageError} loading={list.isFetchingNextPage} onLoadMore={() => list.fetchNextPage()}>
@@ -175,15 +174,13 @@ export function SocialScreen() {
   return (
     <Screen
       scroll={false}
-      largeTitle={{
-        title: t('nav.social'),
-        rightAction: (
-          <>
-            <NotificationButton />
-            <SettingsButton />
-          </>
-        ),
-      }}
+      title={t('nav.social')}
+      actions={
+        <>
+          <NotificationButton />
+          <SettingsButton />
+        </>
+      }
     >
       <TabsScrollView
         label={t('play.contacts')}

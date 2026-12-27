@@ -26,7 +26,7 @@ for (const file of walk(SRC)) {
   for (const [name, pattern] of Object.entries(FORBIDDEN)) if (pattern.test(code)) offenders.push(`${path.relative(SRC, file)} : ${name}`)
 }
 // TrueSheet est le moteur des feuilles Joutio : lui seul les porte, et seules ces deux surcouches l'emploient.
-const SHEETS = ['design-system/mobile/mobile-sheet.tsx', 'design-system/mobile/persistent-sheet.tsx']
+const SHEETS = ['design-system/organisms/mobile-sheet.tsx', 'design-system/organisms/persistent-sheet.tsx']
 const engines = walk(SRC)
   .filter((file) => /^\s*<TrueSheet$/m.test(fs.readFileSync(file, 'utf8')))
   .map((file) => path.relative(SRC, file).split(path.sep).join('/'))

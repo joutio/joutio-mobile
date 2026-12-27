@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { LargeTitleSpacer, NotificationBell, Screen, SearchHeader, Text, tokens, useLargeTitleScroll } from '@/design-system'
+import { ScreenHeadSpacer, NotificationBell, Screen, SearchHeader, Text, tokens, useLargeTitleScroll } from '@/design-system'
 import Animated from 'react-native-reanimated'
 import { ThemeSwitch } from './kit'
 
@@ -11,18 +11,22 @@ export function SearchHeaderDemo() {
   return (
     <Screen
       scroll={false}
-      largeTitle={{
-        title: 'Recherche',
-        scrollY,
-        searching,
-        rightAction: <NotificationBell count={3} onPress={() => setAction('Notifications')} />,
-        accessory: (
-          <SearchHeader value={query} onChange={setQuery} onSearchingChange={setSearching} placeholder="Chercher un sujet" onFilter={() => setAction('Filtres')} />
-        ),
-      }}
+      title="Recherche"
+      scrollY={scrollY}
+      searching={searching}
+      actions={<NotificationBell count={3} onPress={() => setAction('Notifications')} />}
+      sticky={
+        <SearchHeader
+          value={query}
+          onChange={setQuery}
+          onSearchingChange={setSearching}
+          placeholder="Chercher un sujet"
+          onFilter={() => setAction('Filtres')}
+        />
+      }
     >
       <Animated.ScrollView ref={ref} contentContainerStyle={{ padding: tokens.space[5], gap: tokens.space[5] }} keyboardShouldPersistTaps="handled">
-        <LargeTitleSpacer />
+        <ScreenHeadSpacer />
         <ThemeSwitch />
         <Text>Touche le champ : la barre, le champ et le contenu montent d’un bloc. Le filtre disparaît. Annuler refait le chemin inverse.</Text>
         <Text>{query ? `Recherche : ${query}` : 'Aucune recherche'}</Text>

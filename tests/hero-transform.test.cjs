@@ -4,7 +4,7 @@ const fs = require('node:fs')
 const ts = require('typescript')
 
 const module_ = { exports: {} }
-const code = ts.transpileModule(fs.readFileSync(require.resolve('../src/design-system/mobile/hero-transform.ts'), 'utf8'), {
+const code = ts.transpileModule(fs.readFileSync(require.resolve('../src/design-system/lib/hero-transform.ts'), 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText
 new Function('module', 'exports', code)(module_, module_.exports)

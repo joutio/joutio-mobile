@@ -31,6 +31,15 @@ const copySvg = (from, to) => {
 copySvg(join(LAB, 'brand/logo-mark.svg'), join(OUT, 'brand/logo-mark.svg'))
 copySvg(join(LAB, 'brand/world-map.svg'), join(OUT, 'brand/world-map.svg'))
 
+// Logos des fournisseurs de connexion, ni recolorés ni redessinés. Le G de Google tient à des dégradés hérités
+// (`xlink:href`) et à un flou que react-native-svg ne rend pas : PNG à 6x sa taille d'affichage.
+copySvg(join(LAB, 'brand/provider/facebook.svg'), join(OUT, 'brand/provider/facebook.svg'))
+mkdirSync(join(OUT, 'brand/provider'), { recursive: true })
+writeFileSync(
+  join(OUT, 'brand/provider/google.png'),
+  new Resvg(readFileSync(join(LAB, 'brand/provider/google.svg'), 'utf8'), { fitTo: { mode: 'height', value: 120 } }).render().asPng(),
+)
+
 /** Rang verrouillé : le même dessin en gris (`grayscale(1)` du lab, qu'iOS n'applique pas en filtre). */
 // Les couleurs sont grisées une à une : un filtre SVG posé sur un groupe perd les tranches décalées des rubans.
 const grey = (svg) =>

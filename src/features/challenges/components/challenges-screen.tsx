@@ -297,7 +297,13 @@ export function ChallengesScreen() {
   // Chargement, erreur ou aucun défi : un seul écran, sans onglets.
   if (loading || failed || empty)
     return (
-      <Screen largeTitle={{ title: t('nav.challenges'), rightAction: barActions }} onRefresh={reload} contentStyle={{ flexGrow: 1, paddingBottom: tokens.space[7] }} overlay={overlay}>
+      <Screen
+        title={t('nav.challenges')}
+        actions={barActions}
+        onRefresh={reload}
+        contentStyle={{ flexGrow: 1, paddingBottom: tokens.space[7] }}
+        overlay={overlay}
+      >
         {loading ? (
           <Loading />
         ) : failed ? (
@@ -402,7 +408,7 @@ export function ChallengesScreen() {
   const content: Record<ChallengesTab, ReactNode> = { received: receivedPage, sent: sentPage, rooms: roomsPage }
 
   return (
-    <Screen scroll={false} largeTitle={{ title: t('nav.challenges'), rightAction: barActions }} overlay={overlay}>
+    <Screen scroll={false} title={t('nav.challenges')} actions={barActions} overlay={overlay}>
       <TabsScrollView
         label={t('nav.challenges')}
         tabsRef={tabsRef}

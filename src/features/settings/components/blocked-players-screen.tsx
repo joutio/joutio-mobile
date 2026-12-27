@@ -39,7 +39,7 @@ export function BlockedPlayersScreen() {
         <EmptyState icon={ProhibitIcon} title={t('privacy.blockedEmpty')} description={t('privacy.blockedEmptyText')} />
       ) : (
         <>
-          <Group footer={t('privacy.blockedFooter')}>
+          <Group>
             {players.map(({ player }, index) => (
               <BlockedRow key={player.playerId} player={player} last={index === players.length - 1} />
             ))}

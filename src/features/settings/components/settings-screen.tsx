@@ -56,10 +56,10 @@ export function SettingsScreen() {
         action={{ label: premium ? t('workshop.manage') : t('settings.premiumDiscover'), onPress: () => showPremium() }}
       />
       <Group>
-        <ListRow icon={UserCircleIcon} label={t('settings.account')} sub={t('settings.accountSub')} control="chevron" onPress={open('account')} />
+        <ListRow icon={UserCircleIcon} label={t('settings.account')} control="chevron" onPress={open('account')} />
         <ListRow icon={ShieldCheckIcon} label={t('settings.privacyCategory')} control="chevron" onPress={open('privacy')} />
         <ListRow icon={BellIcon} label={t('home.notifications')} control="chevron" onPress={open('notifications')} />
-        <ListRow icon={GameControllerIcon} label={t('settings.game')} sub={t('settings.gameSub')} control="chevron" onPress={open('game')} />
+        <ListRow icon={GameControllerIcon} label={t('settings.game')} control="chevron" onPress={open('game')} />
         <ListRow icon={PaletteIcon} label={t('settings.display')} control="chevron" onPress={open('display')} last />
       </Group>
       <Group>

@@ -1,23 +1,6 @@
-import { useEffect, useState } from 'react'
-import { ScrollView, View } from 'react-native'
-// keyboard-controller : même comportement sur iOS et Android bord à bord (le KeyboardAvoidingView de RN ne bougeait pas sur Android).
-import { KeyboardAvoidingView } from 'react-native-keyboard-controller'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import {
-  CaretLeftIcon,
-  Composer,
-  HAIRLINE,
-  IconButton,
-  Message,
-  Pill,
-  Text,
-  tokens,
-  useTheme,
-  TOP_BAR_HEIGHT,
-  BottomBarBackground,
-  TopBannerFrame,
-  useScreenTopInset,
-} from '@/design-system'
+import { useEffect, useRef, useState } from 'react'
+import { View, type ScrollViewInstance } from 'react-native'
+import { Composer, Message, Pill, Screen, tokens } from '@/design-system'
 import { t, useT } from '@/lib/i18n'
 
 /** Réponses rapides du chat d'après-duel. */
@@ -42,9 +25,7 @@ const conversations = new Map<string, ChatMessage[]>()
  */
 export function DuelChat({ gameId, opponentName, recap, onBack }: { gameId: string; opponentName: string; recap: string; onBack: () => void }) {
   const t = useT()
-  const { colors } = useTheme()
-  const insets = useSafeAreaInsets()
-  const screenTop = useScreenTopInset()
+  const scroll = useRef<ScrollViewInstance>(null)
   const [draft, setDraft] = useState('')
   const [messages, setMessages] = useState<ChatMessage[]>(() => conversations.get(gameId) ?? [OPENING()])
   useEffect(() => {
@@ -57,42 +38,25 @@ export function DuelChat({ gameId, opponentName, recap, onBack }: { gameId: stri
     setDraft('')
   }
   return (
-    <TopBannerFrame style={{ backgroundColor: colors.bg }}>
-      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: colors.bg }}>
-        <View
-          style={{
-            paddingTop: screenTop,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: tokens.space[3],
-            paddingHorizontal: tokens.space[3],
-            minHeight: TOP_BAR_HEIGHT + screenTop,
-          }}
-        >
-          <IconButton icon={CaretLeftIcon} label={t('mobile.chat.backToResult')} onPress={onBack} />
-          <Text variant="headline" numberOfLines={1} style={{ flex: 1 }}>
-            {opponentName}
-          </Text>
-        </View>
-        <ScrollView contentContainerStyle={{ gap: tokens.space[3], paddingHorizontal: tokens.space[5], paddingVertical: tokens.space[3] }}>
-          <Pill style={{ alignSelf: 'center' }}>{recap}</Pill>
-          {messages.map((message) => (
-            <Message key={message.id} text={message.text} from={message.mine ? 'me' : 'opp'} author={message.mine ? undefined : opponentName} />
-          ))}
-        </ScrollView>
-        <View
-          style={{
-            borderTopWidth: HAIRLINE,
-            borderTopColor: colors.border,
-            paddingHorizontal: tokens.space[5],
-            paddingTop: tokens.space[3],
-            paddingBottom: insets.bottom + tokens.space[3],
-          }}
-        >
-          <BottomBarBackground />
+    <Screen
+      title={opponentName}
+      back={t('pending.result')}
+      onBack={onBack}
+      scrollRef={scroll}
+      // Le dernier message reste visible : à l'envoi, et à l'ouverture du clavier (qui allonge le contenu).
+      scrollProps={{ onContentSizeChange: () => scroll.current?.scrollToEnd(), keyboardShouldPersistTaps: 'handled' }}
+      contentStyle={{ gap: tokens.space[3], paddingHorizontal: tokens.space[5], paddingVertical: tokens.space[3] }}
+      stickyBottomBar
+      bottomBar={
+        <View style={{ paddingHorizontal: tokens.space[5], paddingVertical: tokens.space[3] }}>
           <Composer value={draft} onChange={setDraft} onSend={send} placeholder={t('mobile.chat.message')} suggestions={SUGGESTIONS()} onSuggestion={send} />
         </View>
-      </KeyboardAvoidingView>
-    </TopBannerFrame>
+      }
+    >
+      <Pill style={{ alignSelf: 'center' }}>{recap}</Pill>
+      {messages.map((message) => (
+        <Message key={message.id} text={message.text} from={message.mine ? 'me' : 'opp'} author={message.mine ? undefined : opponentName} />
+      ))}
+    </Screen>
   )
 }

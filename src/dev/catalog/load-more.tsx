@@ -34,7 +34,7 @@ export function LoadMoreDemo() {
     </>
   )
   return (
-    <Screen largeTitle={{ title: 'Suite native', back: 'Catalogue', onBack: () => router.back(), compact: true }} scroll={false}>
+    <Screen title="Suite native" back="Catalogue" onBack={() => router.back()} compact scroll={false}>
       <View style={{ gap: tokens.space[2], padding: tokens.space[4] }}>
         <Text variant="caption">Mode : {mode}. Dernière page : 30 éléments. Fermer puis rouvrir la feuille pendant une requête est aussi testable.</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>

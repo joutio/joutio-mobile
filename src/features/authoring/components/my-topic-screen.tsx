@@ -1,5 +1,4 @@
 import {
-  customizedTierCount,
   missingForPublication,
   useClearTopicBanner,
   useClearTopicPictogram,
@@ -106,10 +105,7 @@ export function MyTopicScreen() {
   const uploading = progress !== undefined
   const close = () => setSheet(undefined)
   const path = { topicId }
-
-  const names = { fr: data?.names.fr ?? params.name ?? '', en: data?.names.en ?? '' }
   const name = data ? workshopTopicName(data.names, language, t) : (params.name ?? '')
-  const description = data?.descriptions[language] || (data?.descriptions.fr ?? '')
   // Avant la lecture, l'univers passé par la liste ; un brouillon peut n'en avoir aucun.
   const passed = params.category ? toCategoryCode(params.category) : null
   const code: CategoryCode | null = data ? data.category : passed
@@ -167,7 +163,7 @@ export function MyTopicScreen() {
   // Un sujet supprimé se relit avant le départ de l'écran : ce qui est déjà lu reste affiché.
   if (screen.isError && !screen.data)
     return (
-      <Screen largeTitle={{ title: t('pending.topic'), back: t('topic.back'), onBack: () => router.back() }}>
+      <Screen title={t('pending.topic')} back={t('topic.back')} onBack={() => router.back()}>
         <Text>{errorText(screen.error)}</Text>
         <Button onPress={() => void screen.refetch()}>{t('callback.retry')}</Button>
       </Screen>
@@ -284,8 +280,6 @@ export function MyTopicScreen() {
                   label={t('workshop.name')}
                   control={editable ? 'chevron' : 'none'}
                   disabled={!editable}
-                  value={name}
-                  sub={names.en ? t('mobile.authoring.englishName', { name: names.en }) : t('workshop.englishOptional')}
                   onPress={editable ? () => router.push({ pathname: `${base}/name`, params: { id: topicId } }) : undefined}
                 />
                 <ListRow
@@ -293,8 +287,6 @@ export function MyTopicScreen() {
                   label={t('workshop.description')}
                   control={editable ? 'chevron' : 'none'}
                   disabled={!editable}
-                  value={description ? t('settings.bannerEdit') : t('settings.bannerAdd')}
-                  sub={description || t('mobile.authoring.descriptionSubShort')}
                   onPress={editable ? () => router.push({ pathname: `${base}/description`, params: { id: topicId } }) : undefined}
                 />
                 <ListRow
@@ -302,7 +294,6 @@ export function MyTopicScreen() {
                   label={t('topics.universes')}
                   control={editable ? 'chevron' : 'none'}
                   disabled={!editable}
-                  value={code ? universeLabel(code) : t('workshop.universeEmpty')}
                   onPress={editable ? () => setSheet('universe') : undefined}
                 />
                 <ListRow
@@ -310,7 +301,6 @@ export function MyTopicScreen() {
                   label={t('workshop.thumbnail')}
                   control={editable ? 'chevron' : 'none'}
                   disabled={!editable}
-                  value={imageUrl ? t('settings.bannerEdit') : t('settings.bannerAdd')}
                   onPress={editable ? () => setSheet('image') : undefined}
                 />
                 <ListRow
@@ -318,7 +308,6 @@ export function MyTopicScreen() {
                   label={t('workshop.pictogram')}
                   control={editable ? 'chevron' : 'none'}
                   disabled={!editable}
-                  value={pictogramUrl ? t('settings.bannerEdit') : t('settings.bannerAdd')}
                   onPress={editable ? () => setSheet('pictogram') : undefined}
                 />
                 <ListRow
@@ -326,8 +315,6 @@ export function MyTopicScreen() {
                   label={t('workshop.titles')}
                   control={editable ? 'chevron' : 'none'}
                   disabled={!editable}
-                  value={t('mobile.authoring.counter', { count: data ? customizedTierCount(data.titles) : 0, max: data?.tiers.length ?? 0 })}
-                  sub={t('workshop.titlesSub')}
                   onPress={editable ? () => router.push({ pathname: `${base}/titles`, params: { id: topicId } }) : undefined}
                   last
                 />
@@ -341,7 +328,6 @@ export function MyTopicScreen() {
                 icon={ListChecksIcon}
                 label={t('topic.questions')}
                 control="chevron"
-                value={draft ? t('mobile.authoring.counter', { count: playable.count, max: playable.minimum }) : String(data?.questions.count ?? 0)}
                 onPress={() => router.push({ pathname: `${base}/questions`, params: { id: topicId, name } })}
                 last={!manager}
               />
@@ -351,7 +337,6 @@ export function MyTopicScreen() {
                   icon={UsersThreeIcon}
                   label={t('workshop.team')}
                   control="chevron"
-                  value={String(data?.members.length ?? 1)}
                   onPress={() => router.push({ pathname: `${base}/team`, params: { id: topicId, name } })}
                 />
               )}

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ScrollView, View } from 'react-native'
+import { View } from 'react-native'
 import { router } from '@/shared/navigation/router'
 import {
   BottomNav,
@@ -11,12 +11,10 @@ import {
   Screen,
   SearchField,
   SquaresFourIcon,
-  StickyBar,
   Text,
   tokens,
   UserIcon,
   UsersThreeIcon,
-  useStickyBar,
 } from '@/design-system'
 import { Specimen } from './kit'
 
@@ -44,32 +42,27 @@ export function BottomNavDemo() {
   )
 }
 
-/** Plein écran : Screen + StickyBar collée par `stickyHeaderIndices`. */
+/** Plein écran : le champ de recherche reste collé sous la barre (`Screen` `sticky`). */
 export function StickyScreenDemo() {
   const [query, setQuery] = useState('')
-  const sticky = useStickyBar()
   return (
-    <Screen largeTitle={{ title: 'Screen et StickyBar', back: 'Catalogue', onBack: () => router.back(), compact: true }} scroll={false}>
-      <ScrollView onScroll={sticky.onScroll} scrollEventThrottle={16} stickyHeaderIndices={[1]} showsVerticalScrollIndicator={false}>
-        <View style={{ padding: tokens.space[5], gap: tokens.space[3] }}>
-          <Text variant="title2">Identité, défile</Text>
-          <Text color="muted">Le contexte défile avec le contenu ; seule la recherche reste collée.</Text>
+    <Screen
+      title="Bloc collé"
+      back="Catalogue"
+      onBack={() => router.back()}
+      sticky={
+        <View style={{ paddingHorizontal: tokens.space[5], paddingVertical: tokens.space[3] }}>
+          <SearchField value={query} onChange={setQuery} onCancel={() => setQuery('')} />
         </View>
-        <StickyBar {...sticky.bar}>
-          <View style={{ paddingHorizontal: tokens.space[5], paddingVertical: tokens.space[3] }}>
-            <SearchField value={query} onChange={setQuery} onCancel={() => setQuery('')} />
-          </View>
-        </StickyBar>
-        {Array.from({ length: 30 }, (_, index) => (
-          <ListRow
-            key={index}
-            icon={MagnifyingGlassIcon}
-            label={`Résultat ${index + 1}`}
-            sub={sticky.stuck ? 'Barre collée' : 'Barre libre'}
-            last={index === 29}
-          />
-        ))}
-      </ScrollView>
+      }
+    >
+      <View style={{ padding: tokens.space[5], gap: tokens.space[3] }}>
+        <Text variant="title2">Identité, défile</Text>
+        <Text color="muted">Le contexte passe sous la barre et le champ, derrière le flou.</Text>
+      </View>
+      {Array.from({ length: 30 }, (_, index) => (
+        <ListRow key={index} icon={MagnifyingGlassIcon} label={`Résultat ${index + 1}`} last={index === 29} />
+      ))}
     </Screen>
   )
 }

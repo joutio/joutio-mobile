@@ -129,7 +129,7 @@ export function CollapsibleTabsScreenDemo() {
         </Text>
       }
       onBack={() => router.back()}
-      right={
+      actions={
         <>
           <ParallaxIconButton icon={HeartIcon} label="Suivre" />
           <ParallaxIconButton icon={ShareNetworkIcon} label="Partager" />
@@ -176,7 +176,7 @@ export function ParallaxScreenDemo() {
         </Text>
       }
       onBack={() => router.back()}
-      right={<ParallaxIconButton icon={ShareNetworkIcon} label="Partager" />}
+      actions={<ParallaxIconButton icon={ShareNetworkIcon} label="Partager" />}
       intro={<Text color="muted">1 240 abonnés · 320 questions</Text>}
     >
       {ROWS.slice(0, 30).map((item) => (

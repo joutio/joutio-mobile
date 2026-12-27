@@ -49,7 +49,7 @@ export const CATALOG: CatalogEntry[] = [
   { id: 'skeleton', title: 'Skeleton', row: 1, spec: 'components/primitives.md', Demo: SkeletonDemo },
   { id: 'morphing-header', title: 'MorphingHeader · Grand titre', row: 2, spec: 'components/navigation.md', Demo: MorphingHeaderDemo, fullscreen: true },
   { id: 'bottom-nav', title: 'BottomNav', row: 2, spec: 'components/navigation.md', Demo: BottomNavDemo },
-  { id: 'sticky-bar', title: 'Screen et StickyBar', row: 2, spec: 'foundations.md § 10', Demo: StickyScreenDemo, fullscreen: true },
+  { id: 'sticky-screen', title: 'Screen et bloc collé', row: 2, spec: 'components/navigation.md § Screen', Demo: StickyScreenDemo, fullscreen: true },
   { id: 'list-row', title: 'ListRow', row: 3, spec: 'components/formulaires.md', Demo: ListRowDemo },
   { id: 'player-row', title: 'PlayerRow', row: 3, spec: 'components/listes.md', Demo: PlayerRowDemo },
   { id: 'match-row', title: 'MatchRow', row: 3, spec: 'components/listes.md', Demo: MatchRowDemo },

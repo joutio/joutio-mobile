@@ -9,7 +9,7 @@ export default function CatalogIndex() {
   const { colors, radius } = useTheme()
   const rows = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const
   return (
-    <Screen largeTitle={{ title: 'Catalogue' }} contentStyle={{ padding: tokens.space[5], gap: tokens.space[6] }}>
+    <Screen title="Catalogue" contentStyle={{ padding: tokens.space[5], gap: tokens.space[6] }}>
       <ThemeSwitch />
       <View style={{ borderRadius: radius.lg, backgroundColor: colors.surface, overflow: 'hidden' }}>
         <ListRow

@@ -244,7 +244,11 @@ export function QuestionsScreen() {
           </FloatingButton>
         )
       }
-      largeTitle={{ title: t('topic.questions'), back: t('pending.topic'), onBack: () => router.back(), accessory: searchField, searching: focusing }}
+      title={t('topic.questions')}
+      back={t('pending.topic')}
+      onBack={() => router.back()}
+      sticky={searchField}
+      searching={focusing}
       loadMore={loadMoreOptions(source)}
       onRefresh={() => list.refetch()}
       contentStyle={{ flexGrow: 1, gap: tokens.space[3], paddingHorizontal: GUTTER, paddingTop: tokens.space[1], paddingBottom: tokens.space[7] }}

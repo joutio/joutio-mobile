@@ -113,7 +113,7 @@ export function PlayerProfileScreen() {
         centered
         onBack={() => router.back()}
         onRefresh={() => screen.refetch()}
-        right={
+        actions={
           player && !isMe ? (
             <>
               <Menu

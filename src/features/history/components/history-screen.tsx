@@ -8,7 +8,7 @@ import {
   Button,
   DragToLoadMore,
   EmptyState,
-  LargeTitleSpacer,
+  ScreenHeadSpacer,
   FeedFooter,
   IconButton,
   ListGroup,
@@ -112,16 +112,20 @@ export function HistoryScreen() {
   return (
     <Screen
       scroll={false}
-      largeTitle={{ title: t('pending.games'), subtitle: subtitle, back: backLabel, onBack: () => router.back(), rightAction: (
-<IconButton
-              icon={SlidersHorizontalIcon}
-              label={t('titles.filter')}
-              variant="gray"
-              tone="neutral"
-              badge={active ? 'dot' : undefined}
-              onPress={() => setSheetOpen(true)}
-            />
-) }}
+      title={t('pending.games')}
+      subtitle={subtitle}
+      back={backLabel}
+      onBack={() => router.back()}
+      actions={
+        <IconButton
+          icon={SlidersHorizontalIcon}
+          label={t('titles.filter')}
+          variant="gray"
+          tone="neutral"
+          badge={active ? 'dot' : undefined}
+          onPress={() => setSheetOpen(true)}
+        />
+      }
       overlay={
         <HistoryFiltersSheet
           open={sheetOpen}
@@ -136,7 +140,7 @@ export function HistoryScreen() {
       contentStyle={{ flex: 1 }}
     >
       {/* La liste réserve la place du grand titre dans son en-tête ; les autres états ici. */}
-      {(list.isPending || (list.isError && !list.isFetchNextPageError) || empty) && <LargeTitleSpacer />}
+      {(list.isPending || (list.isError && !list.isFetchNextPageError) || empty) && <ScreenHeadSpacer />}
       {list.isPending ? (
         <Loading />
       ) : list.isError && !list.isFetchNextPageError ? (
@@ -187,7 +191,7 @@ export function HistoryScreen() {
                 contentContainerStyle={{ paddingTop: tokens.space[3], paddingBottom: tokens.space[7] }}
                 ListHeaderComponent={
                   <>
-                    <LargeTitleSpacer />
+                    <ScreenHeadSpacer />
                     <ListSummary
                       style={{ paddingHorizontal: GUTTER, paddingBottom: tokens.space[2] }}
                       count={countLabel(count)}

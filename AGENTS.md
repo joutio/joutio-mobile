@@ -26,8 +26,9 @@ un nouveau dev build.
 ```
 src/
   app/            routes expo-router (couche mince) : (auth), (app) [(tabs) + tâches ciblées], (dev), j|p|t/[id], join/[roomId]
-  design-system/  traduction native du lab (sans import de app/ ni dev/) : tokens.generated.*, theme/, primitives/,
-                  mobile/ (Screen, MorphingHeader, JoTabBar, MobileSheet, ToastHost…), brand/, result/, duel/, vendor/ (Reacticx)
+  design-system/  traduction native du lab (sans import de app/ ni dev/), rangée comme lui : atoms/, molecules/,
+                  organisms/ (MorphingHeader, JoTabBar, MobileSheet, ToastHost…), templates/ (Screen, FormScreen,
+                  ParallaxScreen, CollapsibleTabsScreen), lib/, theme/, vendor/ (Reacticx), tokens.generated.*
   features/<f>/   components/ hooks/ lib/ index.ts
   lib/            config, endpoints, auth (jetons, refresh), api-client (`HttpClient` de la lib), i18n, realtime (horloge
                   serveur, `realtime` : `createRealtime` de la lib)
@@ -37,6 +38,8 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
 ```
 
 - Tout s'importe depuis `@/design-system`.
+- Couches : un niveau n'importe que les précédents (atoms, molecules, organisms, templates) ; ce que plusieurs niveaux
+  partagent va dans `lib/`. Vérifié par `scripts/check-layers.mjs`, joué par `npm run typecheck`.
 - Le layout racine pose `JoutioClientProvider` (`api`, `realtime`, `Date.now`, `createJoutioQueryClient()`) avec
   **un cache par session** (`JoutioRoot`, clé `userId` du store de session).
 - La navigation est protégée dans le layout racine : `Stack.Protected` bascule entre `(auth)` et `(app)` selon la
@@ -95,15 +98,23 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
     (`FloatingSlot`). Une page d'onglets réserve sa place par `useFloatingClearance()`.
   - Toujours `router` de `@/shared/navigation/router`, jamais d'`expo-router` : il ignore un
     double appui vers la même destination en moins de 700 ms.
-- **Grand titre** (tout écran titré) : `Screen` `largeTitle` (`MorphingHeader`, barre `size.topBar`, titre replié à gauche) ;
-  pas d'autre barre de titre. Recherche sous
-  le titre : `largeTitle.accessory` et `searching`, la barre, le champ et le contenu montent d'un bloc (`useSearchLift`,
-  deux `transform`). `TabsScrollView` et `LoadMoreScrollView` s'y branchent seuls ; une liste
-  (`ListHeaderComponent`) ou un état hors défilement (squelette, erreur) pose `LargeTitleSpacer` en tête. Sur une image,
-  `ParallaxScreen` et `CollapsibleTabsScreen` font monter le nom dans la barre (`design/specs/components/navigation.md`).
-  Course ajoutée seulement à un contenu qui déborde de moins que le titre (`useTitleRoom`, patch des onglets) : un
-  contenu qui tient, un état vide ou en échec ne défile pas et reste centré (`flexGrow: 1`, `EmptyState`). Le
-  repli d'un titre est une seule courbe (`collapseScale`).
+- **Barre du haut** (tout écran titré) : elle appartient à `Screen` (`title`, `subtitle`, `badge`, `back`/`onBack`,
+  `actions`, `brand`, `compact`, `sticky`, `header` pour un parcours sur mesure), rendue par `MorphingHeader` (grand titre
+  replié à gauche) ; pas d'autre barre de titre. `ParallaxScreen` reprend les mêmes noms. Un titre long est tronqué à la
+  largeur de l'écran tant qu'il est grand, puis prend dans la barre toute la place entre retour et actions.
+  - Le contenu passe **sous** la barre et le bloc collé, derrière `ProgressiveBlur` : **aucun filet** sous eux. La
+    couverture du flou vient des valeurs partagées de l'écran (`lib/scroll-edge.ts`).
+  - Recherche sous le titre : `sticky` et `searching`, la barre, le champ et le contenu montent d'un bloc
+    (`useSearchLift`, deux `transform`). `TabsScrollView` (`intro` défile au-dessus des onglets) et `LoadMoreScrollView`
+    s'y branchent seuls ; une liste (`ListHeaderComponent`) ou un état hors défilement (squelette, erreur) pose
+    `ScreenHeadSpacer` en tête.
+  - Sur une image, `ParallaxScreen` et `CollapsibleTabsScreen` font monter le nom dans la barre
+    (`design/specs/components/navigation.md`).
+  - Course ajoutée seulement à un contenu qui déborde de moins que le titre (`useTitleRoom`, patch des onglets) : un
+    contenu qui tient, un état vide ou en échec ne défile pas et reste centré (`flexGrow: 1`, `EmptyState`). Le
+    repli d'un titre est une seule courbe (`collapseScale`).
+- **Actions en bas d'écran** : toujours dans la barre basse (`Screen` `bottomBar`, `FormScreen` `footer`). Trois
+  exceptions, celles du lab : Connexion, carte « Aucun adversaire trouvé », page 1 du Résultat.
 - **Onglets** (barre principale et onglets internes) : les écrans restent montés, une bascule ne rend que ce qui change.
   - Aucun hook de chemin (`usePathname`, `useSegments`) dans un layout : il rend de nouveau tous les écrans en dessous à
     chaque bascule. Le lire dans un composant feuille qui remonte une valeur stable (`BannerGameWatch`).
@@ -134,7 +145,7 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
     virtualisée en feuille : FlashList y est mesurée à 0 de haut.
 - **Formulaires** : jamais dans une feuille. Toute saisie au clavier ou tout envoi a son écran `FormScreen`, route de
   `(app)` (`design/specs/components/formulaires.md`, gardé par `tests/form-sheets.test.cjs`). Envoi en barre basse
-  (`FormScreen` `footer`), jamais dans la barre du haut ; contenu par langue : `tabs` (`FormTabs`), libellés nommant la
+  (`FormScreen` `footer`), jamais dans la barre du haut ; contenu par langue : `FormScreen` `tabs`, libellés nommant la
   langue ; barre ‹ › OK : `fieldToolbar`.
 - **Listes** :
   - toute liste non bornée finit par `FeedFooter` ;
@@ -162,7 +173,7 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
 - **Clavier** :
   - `Screen` défile dans un `KeyboardAwareScrollView` ;
   - **jamais de `KeyboardAwareScrollView` dans une page d'onglets** : il change à chaud la classe de la vue native que
-    les onglets observent (KVO) et iOS plante (2026-12-25) ; `FormTabs` réserve la hauteur du clavier lui-même ;
+    les onglets observent (KVO) et iOS plante (2026-12-25) ; `FormScreen` `tabs` réserve la hauteur du clavier lui-même ;
   - formulaires à plusieurs champs : `FieldToolbar` et `returnKeyType="next"` ;
   - le champ entier remonte au-dessus du clavier (`field-reveal`).
 - **Données** ([règle](../../docs/frontend/donnees-et-etat.md)) : l'app ne touche jamais au cache. Ni `useQueryClient`,
@@ -233,7 +244,7 @@ npm run android:dev                # Android signé joutio-preview (Google et Fa
 npm start                          # Metro pour un dev build déjà installé
 npm run typecheck && npm run lint && npm test   # npm test : tous les tests node de tests/
 npm run doctor
-npm run test:refresh | test:refresh-haptic | test:push | test:search-header | test:api-client | test:headers
+npm run test:refresh | test:refresh-haptic | test:push | test:search-header | test:api-client | test:scroll-edge
 npm run tokens:sync | tokens:check | assets:sync   # après « npm run tokens » dans design/
 npm run format
 ```
@@ -253,6 +264,9 @@ Guide d'installation (macOS, Linux, émulateurs, appareil USB ou Wi-Fi) : [`READ
 
 ## Pièges
 
+- `patches/expo-backdrop+0.1.4.patch` ajoute `coverage` à `ProgressiveBlurView` : la bibliothèque ne trouve que la
+  première vue défilante derrière elle, ce qui ne marche ni avec les onglets repliables ni avec la parallaxe.
+  La partie Swift n'a pas encore été compilée (macOS) : à valider au prochain build iOS.
 - `patches/react-native+0.88.1.patch` borne à 1 s l'inertie retenue par
   `ScrollView._isAnimating()` : sans lui, les touchers sont perdus après une inertie (iOS).
   Revérifier le hunk à chaque montée de React Native.

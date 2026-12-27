@@ -7,18 +7,18 @@ import { router } from '@/shared/navigation/router'
 export default function CatalogEntryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const entry = CATALOG.find((candidate) => candidate.id === id)
-  const largeTitle = { title: entry?.title ?? 'Introuvable', back: 'Catalogue', onBack: () => router.back() }
+  const bar = { title: entry?.title ?? 'Introuvable', back: 'Catalogue', onBack: () => router.back() }
 
   if (!entry) {
     return (
-      <Screen largeTitle={{ ...largeTitle, compact: true }} scroll={false}>
+      <Screen {...bar} compact scroll={false}>
         <EmptyState icon={WarningIcon} title="Composant introuvable" />
       </Screen>
     )
   }
   if (entry.fullscreen) return <entry.Demo />
   return (
-    <Screen largeTitle={largeTitle} contentStyle={{ padding: tokens.space[5], gap: tokens.space[6] }} scrollProps={{ keyboardShouldPersistTaps: 'handled' }}>
+    <Screen {...bar} contentStyle={{ padding: tokens.space[5], gap: tokens.space[6] }} scrollProps={{ keyboardShouldPersistTaps: 'handled' }}>
       <ThemeSwitch />
       <entry.Demo />
     </Screen>

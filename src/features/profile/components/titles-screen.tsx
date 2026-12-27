@@ -8,7 +8,7 @@ import {
   Button,
   CrownSimpleIcon,
   EmptyState,
-  LargeTitleSpacer,
+  ScreenHeadSpacer,
   FeedFooter,
   IconButton,
   ListGroup,
@@ -113,18 +113,21 @@ export function TitlesScreen() {
   return (
     <Screen
       scroll={false}
-      largeTitle={{ title: t('titles.title'), back: t('nav.profile'), onBack: () => router.back(), rightAction: (
-hasTitles && !failed ? (
-              <IconButton
-                icon={SlidersHorizontalIcon}
-                label={t('titles.filter')}
-                variant="gray"
-                tone="neutral"
-                badge={filtered ? 'dot' : undefined}
-                onPress={() => setFiltersOpen(true)}
-              />
-            ) : undefined
-) }}
+      title={t('titles.title')}
+      back={t('nav.profile')}
+      onBack={() => router.back()}
+      actions={
+        hasTitles && !failed ? (
+          <IconButton
+            icon={SlidersHorizontalIcon}
+            label={t('titles.filter')}
+            variant="gray"
+            tone="neutral"
+            badge={filtered ? 'dot' : undefined}
+            onPress={() => setFiltersOpen(true)}
+          />
+        ) : undefined
+      }
       overlay={
         <MobileSheet
           open={filtersOpen}
@@ -196,7 +199,7 @@ hasTitles && !failed ? (
               }}
               ListHeaderComponent={
                 <>
-                  <LargeTitleSpacer />
+                  <ScreenHeadSpacer />
                   {items.length > 0 && (
                     <ListSummary
                       style={{ paddingBottom: tokens.space[2] }}

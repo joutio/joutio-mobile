@@ -9,7 +9,7 @@ export function DevTab({ title }: { title: string }) {
   const scroller = useRef<ScrollViewInstance>(null)
   useScrollToTop(scroller)
   return (
-    <Screen scrollRef={scroller} largeTitle={{ title }}>
+    <Screen scrollRef={scroller} title={title}>
       <Text color="muted">Toucher l'onglet actif remonte en haut</Text>
       <ListRow label="Retour au catalogue" onPress={() => router.dismissTo('/catalog')} />
       {Array.from({ length: 40 }, (_, index) => (

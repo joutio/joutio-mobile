@@ -17,7 +17,7 @@ const defaultDate = () => {
 
 const toDate = (iso: string) => new Date(`${iso}T12:00:00`)
 
-export const formatBirthDate = (iso: string | null | undefined) =>
+const formatBirthDate = (iso: string | null | undefined) =>
   iso ? toDate(iso).toLocaleDateString(currentLanguage(), { day: '2-digit', month: '2-digit', year: 'numeric' }) : t('account.birthDateEmpty')
 
 /** Message d'erreur de la date, ou `undefined` si elle est acceptable. */

@@ -150,7 +150,7 @@ export function ModerationScreen() {
 
   if (moderation.isError && !first)
     return (
-      <Screen largeTitle={{ title: t('workshop.moderation'), back: t('pending.topic'), onBack: () => router.back() }}>
+      <Screen title={t('workshop.moderation')} back={t('pending.topic')} onBack={() => router.back()}>
         <Text>{t('workshop.moderationUnavailable')}</Text>
         <Text color="muted">{errorText(moderation.error)}</Text>
         <Button onPress={() => void moderation.refetch()}>{t('callback.retry')}</Button>
@@ -158,7 +158,7 @@ export function ModerationScreen() {
     )
 
   return (
-    <Screen scroll={false} largeTitle={{ title: t('workshop.moderation'), back: t('pending.topic'), onBack: () => router.back() }}>
+    <Screen scroll={false} title={t('workshop.moderation')} back={t('pending.topic')} onBack={() => router.back()}>
       <View style={{ flex: 1 }}>
         <TabsScrollView<Tab>
           label={t('workshop.moderation')}

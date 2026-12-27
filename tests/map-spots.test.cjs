@@ -9,7 +9,7 @@ const ts = require('typescript')
 const ROOT = resolve(__dirname, '..')
 
 function load(name, requires = {}) {
-  const source = readFileSync(join(ROOT, 'src/design-system/duel', `${name}.ts`), 'utf8')
+  const source = readFileSync(join(ROOT, 'src/design-system/lib', `${name}.ts`), 'utf8')
   const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } })
   const module = { exports: {} }
   new Function('module', 'exports', 'require', outputText)(module, module.exports, (id) => requires[id])
@@ -23,7 +23,12 @@ const rings = readFileSync(join(ROOT, 'assets/brand/world-map.svg'), 'utf8')
   .match(/ d="([^"]+)"/)[1]
   .split('Z')
   .filter(Boolean)
-  .map((ring) => ring.slice(1).split('L').map((point) => point.split(' ').map(Number)))
+  .map((ring) =>
+    ring
+      .slice(1)
+      .split('L')
+      .map((point) => point.split(' ').map(Number)),
+  )
 
 function onLand(lon, lat) {
   const x = ((lon + 180) / 360) * 1000
@@ -41,7 +46,10 @@ function onLand(lon, lat) {
 
 test('every generated point is on the land of the drawn map', () => {
   assert.ok(land.MAP_LAND.length > 500)
-  assert.deepEqual(land.MAP_LAND.filter(([lon, lat]) => !onLand(lon, lat)), [])
+  assert.deepEqual(
+    land.MAP_LAND.filter(([lon, lat]) => !onLand(lon, lat)),
+    [],
+  )
 })
 
 test('pins are drawn on land, between the top bar and the bottom actions, without stacking', () => {

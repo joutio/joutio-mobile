@@ -103,7 +103,7 @@ export function ProfileScreen() {
         title={name}
         premium={player?.premium === true}
         eyebrow={data ? <Avatar name={name} src={avatar} tier={tier} size="xxl" /> : undefined}
-        right={
+        actions={
           <>
             <ProfileNotificationButton />
             <ParallaxIconButton icon={GearSixIcon} label={t('profile.settings')} onPress={() => router.push('/profile/settings')} />
