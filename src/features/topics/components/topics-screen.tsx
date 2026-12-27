@@ -26,7 +26,7 @@ import {
   ScrollToTopPill,
   Screen,
   SearchHeader,
-  ScreenHeadSpacer,
+  LargeTitleSpacer,
   useTitleRoom,
   useLargeTitleHeight,
   SectionHeader,
@@ -165,7 +165,7 @@ export function TopicsScreen() {
 
   const listHeader = (
     <View style={{ gap: tokens.space[3], paddingBottom: tokens.space[4] }}>
-      <ScreenHeadSpacer />
+      <LargeTitleSpacer />
       <ScrollView
         horizontal
         scrollsToTop={false}

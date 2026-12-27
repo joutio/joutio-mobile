@@ -29,7 +29,7 @@ import {
   EmptyState,
   haptic,
   LightningIcon,
-  ScreenHeadSpacer,
+  LargeTitleSpacer,
   Pill,
   PreparationSteps,
   RobotIcon,
@@ -293,7 +293,7 @@ function Frame({ footer, children }: { footer?: ReactNode; children: ReactNode }
       bottomBar={footer ? <View style={{ gap: tokens.space[3], padding: tokens.space[5] }}>{footer}</View> : undefined}
     >
       {/* Sans pied, l'écran ne défile pas : la place du grand titre se réserve ici. */}
-      {footer === undefined && <ScreenHeadSpacer />}
+      {footer === undefined && <LargeTitleSpacer />}
       {children}
     </Screen>
   )

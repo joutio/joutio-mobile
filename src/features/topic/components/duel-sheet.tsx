@@ -105,12 +105,14 @@ export function ContactPickerSheet({
 }) {
   const t = useT()
   const [contacts, setContacts] = useState<SocialTab>('FOLLOWING')
-  const list = useSocialScreen(contacts, { enabled: open })
+  // La lecture attend que la feuille soit arrivée : l'animation passe avant le réseau.
+  const [presented, setPresented] = useState(false)
+  const list = useSocialScreen(contacts, { enabled: presented })
   const players = contentOfPages(list.data?.pages, (page) => page.players)
   const paged = pagedQuery(list)
 
   return (
-    <MobileSheet open={open} onClose={onClose} title={t('play.playerTitle')} subtitle={subtitle} tall loadMore={loadMoreOptions(paged)}>
+    <MobileSheet open={open} onClose={onClose} title={t('play.playerTitle')} subtitle={subtitle} tall onDidPresent={() => setPresented(true)} onDismissed={() => setPresented(false)} loadMore={loadMoreOptions(paged)}>
       <View style={{ gap: tokens.space[4] }}>
         <Segmented label={t('play.contacts')} options={CONTACTS()} value={contacts} onChange={setContacts} />
         {list.isPending ? (
@@ -164,13 +166,57 @@ export function PlayerPickerSheet({ open, onClose, topic, onSent }: { open: bool
 }
 
 /**
+ * « Quelle difficulté ? » (`lancer-partie.md` § 1) : partagée par « Lancer un duel » et la recherche sans adversaire.
+ * La difficulté choisie reste en mémoire sur l'appareil.
+ */
+export function BotLevelSheet({ open, onClose, topicName, pending, onStart }: { open: boolean; onClose: () => void; topicName: string; pending?: boolean; onStart: () => void }) {
+  const t = useT()
+  const { difficulty, set: setDifficulty } = useBotDifficulty()
+  return (
+    <MobileSheet
+      open={open}
+      onClose={onClose}
+      title={t('play.levelTitle')}
+      subtitle={topicName}
+      footer={
+        <Button full loading={pending} onPress={onStart}>
+          {t('play.startTraining')}
+        </Button>
+      }
+    >
+      <View style={{ gap: tokens.space[4] }}>
+        <ListGroup>
+          <RadioGroup label={t('play.level')}>
+            {LEVELS().map((level, index) => (
+              <ListRow
+                key={level.value}
+                icon={RobotIcon}
+                label={level.label}
+                sub={level.sub}
+                control="radio"
+                on={difficulty === level.value}
+                onToggle={() => setDifficulty(level.value)}
+                last={index === LEVELS().length - 1}
+              />
+            ))}
+          </RadioGroup>
+        </ListGroup>
+        <Text variant="caption" color="muted" align="center">
+          {t('play.noXp')}
+        </Text>
+      </View>
+    </MobileSheet>
+  )
+}
+
+/**
  * « Lancer un duel » (`lancer-partie.md` § 1) : les quatre modes. Difficulté et adversaire s'ouvrent dans une feuille
  * empilée sur celle des modes ; la fermer ramène aux modes. La difficulté reste en mémoire sur l'appareil.
  */
 export function DuelSheet({ open, onClose, topic }: { open: boolean; onClose: () => void; topic: PlayTopic }) {
   const t = useT()
   const [step, setStep] = useState<Step>('modes')
-  const { difficulty, set: setDifficulty } = useBotDifficulty()
+  const difficulty = useBotDifficulty((state) => state.difficulty)
   const training = useStartTraining()
   const matchmaking = useStartMatchmaking()
   const room = useCreatePrivateRoom()
@@ -206,39 +252,13 @@ export function DuelSheet({ open, onClose, topic }: { open: boolean; onClose: ()
           ))}
         </ListGroup>
       </MobileSheet>
-      <MobileSheet
+      <BotLevelSheet
         open={open && step === 'training'}
         onClose={() => setStep('modes')}
-        title={t('play.levelTitle')}
-        subtitle={topic.name}
-        footer={
-          <Button full loading={training.isPending} onPress={() => training.mutate({ topicId: topic.topicId, difficulty }, { onSuccess: close })}>
-            {t('play.startTraining')}
-          </Button>
-        }
-      >
-        <View style={{ gap: tokens.space[4] }}>
-          <ListGroup>
-            <RadioGroup label={t('play.level')}>
-              {LEVELS().map((level, index) => (
-                <ListRow
-                  key={level.value}
-                  icon={RobotIcon}
-                  label={level.label}
-                  sub={level.sub}
-                  control="radio"
-                  on={difficulty === level.value}
-                  onToggle={() => setDifficulty(level.value)}
-                  last={index === LEVELS().length - 1}
-                />
-              ))}
-            </RadioGroup>
-          </ListGroup>
-          <Text variant="caption" color="muted" align="center">
-            {t('play.noXp')}
-          </Text>
-        </View>
-      </MobileSheet>
+        topicName={topic.name}
+        pending={training.isPending}
+        onStart={() => training.mutate({ topicId: topic.topicId, difficulty }, { onSuccess: close })}
+      />
       <PlayerPickerSheet open={open && step === 'player'} onClose={() => setStep('modes')} topic={topic} onSent={close} />
     </>
   )

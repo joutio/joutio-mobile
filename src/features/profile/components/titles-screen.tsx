@@ -8,7 +8,7 @@ import {
   Button,
   CrownSimpleIcon,
   EmptyState,
-  ScreenHeadSpacer,
+  LargeTitleSpacer,
   FeedFooter,
   IconButton,
   ListGroup,
@@ -199,7 +199,7 @@ export function TitlesScreen() {
               }}
               ListHeaderComponent={
                 <>
-                  <ScreenHeadSpacer />
+                  <LargeTitleSpacer />
                   {items.length > 0 && (
                     <ListSummary
                       style={{ paddingBottom: tokens.space[2] }}

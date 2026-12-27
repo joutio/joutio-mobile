@@ -11,6 +11,7 @@ import {
   RadioGroup,
   SearchField,
   SectionHeader,
+  Skeleton,
   Text,
   tokens,
 } from '@/design-system'
@@ -50,6 +51,8 @@ export function CountryPicker({
   const t = useT()
   const [query, setQuery] = useState('')
   const [pages, setPages] = useState(1)
+  // Les lignes attendent que la feuille soit arrivée.
+  const [presented, setPresented] = useState(false)
   const results = useMemo(() => searchCountries(query), [query])
   const visible = useMemo(() => results.slice(0, pages * PAGE_SIZE), [results, pages])
   const hasMore = visible.length < results.length
@@ -88,9 +91,18 @@ export function CountryPicker({
       onClose={close}
       title={t('settings.country')}
       tall
+      onDidPresent={() => setPresented(true)}
+      onDismissed={() => setPresented(false)}
       stickyHeader={<SearchField value={query} onChange={search} placeholder={t('settings.countrySearch')} label={t('settings.countrySearch')} />}
       loadMore={{ enabled: hasMore, resetKey: query, onLoadMore: () => source.fetchNextPage() }}
     >
+      {!presented ? (
+        <View style={{ gap: tokens.space[3] }}>
+          {Array.from({ length: 8 }, (_, index) => (
+            <Skeleton key={index} shape="row" style={{ height: 56 }} />
+          ))}
+        </View>
+      ) : (
       <View style={{ gap: tokens.space[4] }}>
         {query.trim() === '' && (
           <>
@@ -115,6 +127,7 @@ export function CountryPicker({
           </>
         )}
       </View>
+      )}
     </MobileSheet>
   )
 }

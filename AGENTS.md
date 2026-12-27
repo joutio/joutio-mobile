@@ -102,12 +102,11 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
   `actions`, `brand`, `compact`, `sticky`, `header` pour un parcours sur mesure), rendue par `MorphingHeader` (grand titre
   replié à gauche) ; pas d'autre barre de titre. `ParallaxScreen` reprend les mêmes noms. Un titre long est tronqué à la
   largeur de l'écran tant qu'il est grand, puis prend dans la barre toute la place entre retour et actions.
-  - Le contenu passe **sous** la barre et le bloc collé, derrière `ProgressiveBlur` : **aucun filet** sous eux. La
-    couverture du flou vient des valeurs partagées de l'écran (`lib/scroll-edge.ts`).
+  - La barre et le bloc collé ont le fond de l'écran, opaque : **aucun filet**, aucun flou, aucun voile dans l'app.
   - Recherche sous le titre : `sticky` et `searching`, la barre, le champ et le contenu montent d'un bloc
     (`useSearchLift`, deux `transform`). `TabsScrollView` (`intro` défile au-dessus des onglets) et `LoadMoreScrollView`
     s'y branchent seuls ; une liste (`ListHeaderComponent`) ou un état hors défilement (squelette, erreur) pose
-    `ScreenHeadSpacer` en tête.
+    `LargeTitleSpacer` en tête.
   - Sur une image, `ParallaxScreen` et `CollapsibleTabsScreen` font monter le nom dans la barre
     (`design/specs/components/navigation.md`).
   - Course ajoutée seulement à un contenu qui déborde de moins que le titre (`useTitleRoom`, patch des onglets) : un
@@ -128,6 +127,11 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
     de montage différé à l'activation (essai `af08265`, annulé : pire).
   - Une liste non bornée d'une page d'onglet est virtualisée : `TabFlashList` et `ListGroupCell` pour la carte. Une
     liste courte ou bornée (montrée par tranches) reste un `.map()`.
+- **L'animation avant le réseau**, partout :
+  - un écran empilé ne lit ses données qu'une fois son entrée finie (`useScreenVisible` de `lib/visibility`, aucun écran
+    n'a à le faire) ; une racine d'onglet n'attend pas ;
+  - une feuille qui charge (requête, longue liste) attend `onDidPresent` (`enabled` du hook), des `Skeleton` à sa place,
+    et repart à `onDismissed`.
 - **Écran poussé** :
   - il s'ouvre immédiatement ;
   - ce qui est déjà connu passe en paramètre ;
@@ -244,7 +248,7 @@ npm run android:dev                # Android signé joutio-preview (Google et Fa
 npm start                          # Metro pour un dev build déjà installé
 npm run typecheck && npm run lint && npm test   # npm test : tous les tests node de tests/
 npm run doctor
-npm run test:refresh | test:refresh-haptic | test:push | test:search-header | test:api-client | test:scroll-edge
+npm run test:refresh | test:refresh-haptic | test:push | test:search-header | test:api-client
 npm run tokens:sync | tokens:check | assets:sync   # après « npm run tokens » dans design/
 npm run format
 ```
@@ -264,9 +268,6 @@ Guide d'installation (macOS, Linux, émulateurs, appareil USB ou Wi-Fi) : [`READ
 
 ## Pièges
 
-- `patches/expo-backdrop+0.1.4.patch` ajoute `coverage` à `ProgressiveBlurView` : la bibliothèque ne trouve que la
-  première vue défilante derrière elle, ce qui ne marche ni avec les onglets repliables ni avec la parallaxe.
-  La partie Swift n'a pas encore été compilée (macOS) : à valider au prochain build iOS.
 - `patches/react-native+0.88.1.patch` borne à 1 s l'inertie retenue par
   `ScrollView._isAnimating()` : sans lui, les touchers sont perdus après une inertie (iOS).
   Revérifier le hunk à chaque montée de React Native.

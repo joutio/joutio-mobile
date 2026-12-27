@@ -9,7 +9,7 @@ import {
   ChecksIcon,
   DragToLoadMore,
   EmptyState,
-  ScreenHeadSpacer,
+  LargeTitleSpacer,
   FeedFooter,
   IconButton,
   ListGroup,
@@ -105,7 +105,7 @@ export function NotificationsScreen() {
             onLoadMore={() => list.fetchNextPage()}
           >
             <LoadMoreScrollView contentContainerStyle={{ flexGrow: 1, paddingBottom: tokens.space[7] }} {...pull}>
-              <ScreenHeadSpacer />
+              <LargeTitleSpacer />
               {list.isPending ? (
                 <View accessibilityLabel={t('home.loading')} style={{ gap: tokens.space[3], paddingHorizontal: GUTTER, paddingTop: tokens.space[2] }}>
                   {[0, 1, 2, 3, 4].map((index) => (

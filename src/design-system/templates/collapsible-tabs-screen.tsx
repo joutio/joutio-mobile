@@ -1,5 +1,5 @@
 import { Image } from 'expo-image'
-import { BottomBarBackground } from '../atoms/glass'
+import { GlassBackground } from '../atoms/glass'
 import { TopBannerFrame, useScreenTopInset } from '../organisms/top-banner'
 import { memo, useState, type ReactNode, type Ref } from 'react'
 import { Platform, SectionList, StyleSheet, View } from 'react-native'
@@ -18,8 +18,6 @@ import { HAIRLINE } from '../theme/hairline'
 import { useTheme } from '../theme/theme-provider'
 import { tokens } from '../tokens.generated'
 import { TOP_BAR_HEIGHT } from '../lib/top-bar'
-import { ProgressiveBlur } from '../atoms/progressive-blur'
-import { BLUR_TAIL, edgeCoverage, heroEdgeCoverage } from '../lib/scroll-edge'
 import { usePageRefresh } from '../organisms/page-refresh'
 import { useBottomInset } from '../lib/tab-bar-inset'
 import { FloatingSlot } from '../atoms/floating-slot'
@@ -257,7 +255,6 @@ export function CollapsibleTabsScreen<T extends string>({
   const barHeight = useScreenTopInset() + TOP_BAR_HEIGHT
   const [rightWidth, setRightWidth] = useState(0)
   const refresh = usePageRefresh(onRefresh)
-  const headerGeometry = refresh.header
   // L'écran s'ouvre tout de suite : en-tête et onglets d'abord, contenu des pages après l'animation d'entrée. Une racine
   // d'onglet (`back={false}`) n'a pas d'animation d'entrée : son contenu se monte sans attendre.
   const ready = useTransitionDone(back)
@@ -300,15 +297,7 @@ export function CollapsibleTabsScreen<T extends string>({
   const handoff = useTitleHandoff(heroHeight, barHeight)
   const { start: titleStart, length: titleLength } = handoff
   const progress = useDerivedValue(() => compactBarProgress(scroll.value, titleStart.value, titleLength.value))
-  // Flou de la barre compacte, à la place d'un fond opaque : il s'installe sur la course de l'image. Sous les onglets
-  // collés, le leur apparaît quand une page passe dessous, et le débord de la barre se retire à mesure qu'ils la rejoignent.
-  const coverage = useDerivedValue(() => heroEdgeCoverage(shown.value, heroHeight - barHeight))
-  const tabsCoverage = useDerivedValue(() => (headerGeometry.value.measured ? edgeCoverage(scroll.value - headerGeometry.value.collapsibleHeight) : 0))
-  const blurStyle = useAnimatedStyle(() => {
-    const geometry = headerGeometry.value
-    const tail = geometry.measured ? Math.min(BLUR_TAIL, Math.max(0, geometry.collapsibleHeight - scroll.value)) : BLUR_TAIL
-    return { transform: [{ translateY: tail - BLUR_TAIL }] }
-  })
+  const opaque = useAnimatedStyle(() => ({ opacity: progress.value }))
 
   // Actions principales passées sous la barre : ses icônes prennent le relais (`right(docked)`).
   const [bottomBarHeight, setBottomBarHeight] = useState(0)
@@ -330,13 +319,13 @@ export function CollapsibleTabsScreen<T extends string>({
     <View
       onLayout={(event) => setTabBarHeight(event.nativeEvent.layout.height)}
       style={{
+        backgroundColor: colors.bg,
         marginTop: -1,
         paddingHorizontal: tokens.space[5],
         paddingTop: tokens.space[3] + 1,
         paddingBottom: tokens.space[3],
       }}
     >
-      <ProgressiveBlur height={tabBarHeight} coverage={tabsCoverage} fade={BLUR_TAIL} />
       <Segmented
         tabs
         scrollable
@@ -412,13 +401,13 @@ export function CollapsibleTabsScreen<T extends string>({
       <StatusBarScrim progress={progress} />
 
       {/* Barre compacte, hors de l'en-tête : fixe en haut de l'écran, elle s'opacifie quand le titre passe dessous. */}
-      <ProgressiveBlur height={barHeight + BLUR_TAIL} coverage={coverage} style={[{ zIndex: 20 }, blurStyle]} />
       <ParallaxProgressProvider progress={progress}>
         <View
           collapsable={false}
           pointerEvents="box-none"
           style={{ position: 'absolute', left: 0, right: 0, top: 0, height: barHeight, zIndex: 30, elevation: 1, shadowColor: 'transparent' }}
         >
+          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.bg }, opaque]} />
           <CompactBarRow back={back} onBack={onBack} actions={actionsContent} onRightWidth={setRightWidth} />
         </View>
       </ParallaxProgressProvider>
@@ -447,7 +436,7 @@ export function CollapsibleTabsScreen<T extends string>({
             borderTopColor: colors.border,
           }}
         >
-          <BottomBarBackground />
+          <GlassBackground />
           {bottomBarContent}
         </View>
       )}

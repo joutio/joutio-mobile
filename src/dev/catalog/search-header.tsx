@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ScreenHeadSpacer, NotificationBell, Screen, SearchHeader, Text, tokens, useLargeTitleScroll } from '@/design-system'
+import { LargeTitleSpacer, NotificationBell, Screen, SearchHeader, Text, tokens, useLargeTitleScroll } from '@/design-system'
 import Animated from 'react-native-reanimated'
 import { ThemeSwitch } from './kit'
 
@@ -26,7 +26,7 @@ export function SearchHeaderDemo() {
       }
     >
       <Animated.ScrollView ref={ref} contentContainerStyle={{ padding: tokens.space[5], gap: tokens.space[5] }} keyboardShouldPersistTaps="handled">
-        <ScreenHeadSpacer />
+        <LargeTitleSpacer />
         <ThemeSwitch />
         <Text>Touche le champ : la barre, le champ et le contenu montent d’un bloc. Le filtre disparaît. Annuler refait le chemin inverse.</Text>
         <Text>{query ? `Recherche : ${query}` : 'Aucune recherche'}</Text>

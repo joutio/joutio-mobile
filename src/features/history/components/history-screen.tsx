@@ -8,7 +8,7 @@ import {
   Button,
   DragToLoadMore,
   EmptyState,
-  ScreenHeadSpacer,
+  LargeTitleSpacer,
   FeedFooter,
   IconButton,
   ListGroup,
@@ -140,7 +140,7 @@ export function HistoryScreen() {
       contentStyle={{ flex: 1 }}
     >
       {/* La liste réserve la place du grand titre dans son en-tête ; les autres états ici. */}
-      {(list.isPending || (list.isError && !list.isFetchNextPageError) || empty) && <ScreenHeadSpacer />}
+      {(list.isPending || (list.isError && !list.isFetchNextPageError) || empty) && <LargeTitleSpacer />}
       {list.isPending ? (
         <Loading />
       ) : list.isError && !list.isFetchNextPageError ? (
@@ -191,7 +191,7 @@ export function HistoryScreen() {
                 contentContainerStyle={{ paddingTop: tokens.space[3], paddingBottom: tokens.space[7] }}
                 ListHeaderComponent={
                   <>
-                    <ScreenHeadSpacer />
+                    <LargeTitleSpacer />
                     <ListSummary
                       style={{ paddingHorizontal: GUTTER, paddingBottom: tokens.space[2] }}
                       count={countLabel(count)}

@@ -1,11 +1,9 @@
-import { ScreenHeadContext, ScreenHeadSpacer } from './morphing-header'
-import { memo, useContext, useEffect, useCallback, useMemo, useState, type ReactNode, type Ref } from 'react'
+import { LargeTitleContext, LargeTitleSpacer } from './morphing-header'
+import { memo, useContext, useCallback, useMemo, useState, type ReactNode, type Ref } from 'react'
 import { View } from 'react-native'
 import { CollapsibleTabView, type CollapsibleTabsRef, type Route } from 'react-native-collapsible-tabs-native'
-import { useAnimatedReaction, useDerivedValue, useSharedValue, type SharedValue } from 'react-native-reanimated'
+import { useSharedValue, type SharedValue } from 'react-native-reanimated'
 import { Segmented } from '../atoms/segmented'
-import { ProgressiveBlur } from '../atoms/progressive-blur'
-import { BLUR_TAIL, edgeCoverage } from '../lib/scroll-edge'
 import { useTheme } from '../theme/theme-provider'
 import { tokens } from '../tokens.generated'
 import { HorizontalGestureContext } from '../lib/horizontal-gesture'
@@ -93,7 +91,6 @@ export function TabsScrollView<T extends string>({
     [onChange],
   )
   const refresh = usePageRefresh(onRefresh)
-  const headerGeometry = refresh.header
   // Le pager est arbitré nativement par la lib (un rail enfant possède le geste horizontal, y compris incliné ou en
   // bout de liste). Ce contexte ne sert qu'au `DragToLoadMore`, pour qu'il ne vole pas le geste du rail.
   const owned = useSharedValue(false)
@@ -113,30 +110,9 @@ export function TabsScrollView<T extends string>({
   const [tabBarHeight, setTabBarHeight] = useState(0)
   const inner = useForwardedTabsRef(tabsRef)
   const ownScroll = useSharedValue(0)
-  // Sous la barre d'un `Screen`, les pages passent sous elle : l'en-tête lui réserve sa place, les onglets se collent
-  // sous elle (`headerMinHeight`) et le défilement des pages replie le grand titre.
-  const head = useContext(ScreenHeadContext)
-  const barHeight = head?.bar ?? 0
-  const offset = scroll ?? head?.scrollY ?? ownScroll
-  // Contenu passé sous les onglets collés.
-  const coverage = useDerivedValue(() => (headerGeometry.value.measured ? edgeCoverage(offset.value - headerGeometry.value.collapsibleHeight) : 0))
-  // Le débord du flou de la barre se retire à mesure que les onglets la rejoignent : ils ne passent pas dessous.
-  const tail = head?.tail
-  useAnimatedReaction(
-    () => {
-      const geometry = headerGeometry.value
-      return geometry.measured ? Math.min(BLUR_TAIL, Math.max(0, geometry.collapsibleHeight - offset.value)) : BLUR_TAIL
-    },
-    (next) => {
-      if (tail) tail.value = next
-    },
-  )
-  useEffect(
-    () => () => {
-      if (tail) tail.value = BLUR_TAIL
-    },
-    [tail],
-  )
+  // Sous un grand titre, l'en-tête lui réserve sa place et le défilement des pages le replie.
+  const title = useContext(LargeTitleContext)
+  const offset = scroll ?? title?.scrollY ?? ownScroll
   const { position, onPageScroll } = usePagerPosition(index)
   const onScrollOffsetChange = useScrollOffsetEvent(offset)
 
@@ -145,7 +121,7 @@ export function TabsScrollView<T extends string>({
       <View style={{ flex: 1 }}>
         <View style={{ flex: 1 }}>
           {/* Les listes des pages publient leur défilement par le pager, pas au grand titre. */}
-          <ScreenHeadContext.Provider value={null}>
+          <LargeTitleContext.Provider value={null}>
             <CollapsibleTabView
               ref={inner}
               navigationState={{ index, routes }}
@@ -156,10 +132,10 @@ export function TabsScrollView<T extends string>({
               renderScene={({ route }) => <TabScene active={route.key === value} content={pages.find((page) => page.value === route.key)?.content ?? null} />}
               renderHeader={() => (
                 <View style={{ backgroundColor: colors.bg }} onLayout={(event) => setHeaderHeight(event.nativeEvent.layout.height)}>
-                  {head && (
-                    <ScreenHeadContext.Provider value={head}>
-                      <ScreenHeadSpacer />
-                    </ScreenHeadContext.Provider>
+                  {title && (
+                    <LargeTitleContext.Provider value={title}>
+                      <LargeTitleSpacer />
+                    </LargeTitleContext.Provider>
                   )}
                   {intro}
                 </View>
@@ -169,6 +145,7 @@ export function TabsScrollView<T extends string>({
                   // Déborde d'1 pt sur l'en-tête (dessinée après lui) : la hauteur fractionnaire de l'en-tête laisse sinon une
                   // rangée de pixels transparente entre les deux, par où la page transparaît sous les onglets collés.
                   style={{
+                    backgroundColor: colors.bg,
                     marginTop: -1,
                     paddingHorizontal: tokens.space[5],
                     paddingTop: tokens.space[3] + 1,
@@ -176,26 +153,24 @@ export function TabsScrollView<T extends string>({
                   }}
                   onLayout={(event) => setTabBarHeight(event.nativeEvent.layout.height)}
                 >
-                  <ProgressiveBlur height={tabBarHeight} coverage={coverage} fade={BLUR_TAIL} />
                   <Segmented tabs label={label} options={pages} value={value} position={position} scrollable={scrollableTabs} onChange={select} />
                 </View>
               )}
               // Collés dès que l'en-tête est entièrement replié.
-              collapseThreshold={Math.max(1, headerHeight - barHeight - 1)}
-              headerMinHeight={barHeight}
+              collapseThreshold={Math.max(1, headerHeight - 1)}
               onCollapsedChange={onStuckChange}
               onPageScroll={onPageScroll}
               onScrollOffsetChange={onScrollOffsetChange}
               {...refresh.tabProps}
               lazy
             />
-          </ScreenHeadContext.Provider>
+          </LargeTitleContext.Provider>
         </View>
         {/* Sous le bloc d'en-tête et ses onglets, qui ne bougent pas : seule la page se tire et se retient. */}
         {onRefresh && <PullIndicator pull={refresh.pull} refreshing={refresh.refreshing} top={headerHeight + tabBarHeight} scroll={offset} />}
         <FloatingSlot bottom={bottomInset}>{floatingContent}</FloatingSlot>
         {scrollToTopPill && (
-          <ScrollToTopPill scroll={offset} top={barHeight + tabBarHeight + tokens.space[2]} onPress={() => inner.current?.scrollToTop({ animated: true })} />
+          <ScrollToTopPill scroll={offset} top={tabBarHeight + tokens.space[2]} onPress={() => inner.current?.scrollToTop({ animated: true })} />
         )}
       </View>
     </HorizontalGestureContext.Provider>

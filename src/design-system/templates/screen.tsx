@@ -1,5 +1,4 @@
-import { BottomBarBackground } from '../atoms/glass'
-import { ProgressiveBlur } from '../atoms/progressive-blur'
+import { GlassBackground } from '../atoms/glass'
 import { TopBannerFrame, useScreenTopInset } from '../organisms/top-banner'
 import { useBottomInset, withBottomInset } from '../lib/tab-bar-inset'
 import { FloatingSlot, ReservedBottomContext, useFloatingInset } from '../atoms/floating-slot'
@@ -28,17 +27,15 @@ import { assignRef } from '../lib/assign-ref'
 import { DragToLoadMore, LoadMoreScrollView, type LoadMoreOptions } from '../organisms/drag-to-load-more'
 import {
   MorphingHeader,
-  ScreenHeadContext,
-  ScreenHeadSpacer,
+  LargeTitleContext,
+  LargeTitleSpacer,
   useLargeTitleHeight,
   useLargeTitleScroll,
-  type ScreenHeadState,
+  type LargeTitleState,
 } from '../organisms/morphing-header'
 import { PullToRefresh, type PullScrollProps } from '../organisms/pull-to-refresh'
-import { BLUR_TAIL, edgeCoverage } from '../lib/scroll-edge'
 import { useSearchLift } from '../lib/search-lift'
 import { useTitleRoom } from '../lib/title-room'
-import { TOP_BAR_HEIGHT } from '../lib/top-bar'
 
 const paddingEnd = (style: StyleProp<ViewStyle>) => {
   const flat = StyleSheet.flatten(style) ?? {}
@@ -69,7 +66,7 @@ export interface ScreenProps {
   searching?: boolean
   /**
    * Défilement qui pilote le titre quand l'écran ne le porte pas (onglets, liste externe) : le contenu réserve alors
-   * lui-même `ScreenHeadSpacer`. Absent, celui de l'écran.
+   * lui-même `LargeTitleSpacer`. Absent, celui de l'écran.
    */
   scrollY?: SharedValue<number>
   /** Barre fixe au-dessus de la bottom nav : action, ligne du joueur, etc. */
@@ -99,8 +96,8 @@ export interface ScreenProps {
 
 /**
  * Structure d'un écran : barre du haut, contenu qui défile (seule zone mobile), barre basse facultative, safe area basse
- * si l'écran n'est pas dans les onglets. Le contenu passe **sous** la barre du haut et le bloc collé, derrière un
- * `ProgressiveBlur`, et leur réserve leur hauteur : aucun filet sous eux.
+ * si l'écran n'est pas dans les onglets. La barre et le bloc collé ont le fond de
+ * l'écran, opaque : ni voile ni filet sous eux.
  */
 export function Screen({
   title,
@@ -139,14 +136,7 @@ export function Screen({
   const keyboardGap = KEYBOARD_GAP + stickyHeight + toolbarHeight
 
   const hasTitle = title !== undefined
-  const hasBar = hasTitle || header !== undefined
   const hasSticky = sticky !== undefined
-  // Barre sur mesure et bloc collé : mesurés.
-  const [headerHeight, setHeaderHeight] = useState(0)
-  const [blockHeight, setBlockHeight] = useState(0)
-  const barHeight = hasTitle ? screenTop + TOP_BAR_HEIGHT : header !== undefined ? headerHeight : screenTop
-  const blockSize = hasSticky ? blockHeight : 0
-
   const largeTitle = useLargeTitleHeight(Boolean(subtitle))
   const titleHeight = hasTitle ? largeTitle : 0
   const titleScroll = useLargeTitleScroll()
@@ -157,12 +147,9 @@ export function Screen({
   // Un champ de recherche n'est pas un formulaire : c'est lui qui pousse la barre (`useSearchLift`).
   const followsKeyboard = (scroll || stickyBottomBar) && !hasSticky
   const collapsed = useDerivedValue(() => (compact ? 1 : followsKeyboard ? keyboard.progress.value : 0), [compact, followsKeyboard])
-  // Sans titre ni barre, rien ne passe sous le haut de l'écran ; en compact, rien ne défile d'un bloc.
-  const reserved = !hasBar || compact
-  const tail = useSharedValue(BLUR_TAIL)
-  const head = useMemo<ScreenHeadState>(
-    () => ({ scrollY: titleOffset, bar: reserved ? 0 : barHeight, sticky: reserved ? 0 : blockSize, height: titleHeight, collapsed, tail }),
-    [titleOffset, reserved, barHeight, blockSize, titleHeight, collapsed, tail],
+  const titleState = useMemo<LargeTitleState | null>(
+    () => (hasTitle ? { scrollY: titleOffset, height: titleHeight, collapsed } : null),
+    [hasTitle, titleOffset, titleHeight, collapsed],
   )
   // Tiré pour rafraîchir ou onglets : le titre reste en place (la pastille passe dessous), sinon il suit le rebond.
   const titleFollowsPull = scroll && scrollY === undefined && onRefresh === undefined
@@ -170,16 +157,6 @@ export function Screen({
   const lift = useSearchLift(searchActive, titleOffset, titleHeight)
   const overlap = hasSticky && !compact ? titleHeight : 0
   const accessoryStyle = useAnimatedStyle(() => ({ transform: [{ translateY: -Math.max(0, Math.min(overlap, titleOffset.value)) }] }), [overlap])
-  // Contenu passé sous la barre : rien avant que le grand titre y soit monté. En recherche, le champ est à sa place
-  // dès le début et le titre ne compte plus.
-  const coverage = useDerivedValue(
-    () => edgeCoverage((hasTitle ? titleOffset.value : ownOffset.value) - titleHeight * (1 - Math.max(collapsed.value, lift.progress.value))),
-    [hasTitle, titleHeight, collapsed],
-  )
-  // Le flou suit la barre poussée par la recherche, et raccourcit son débord sous des onglets collés.
-  const blurStyle = useAnimatedStyle(() => ({ transform: [{ translateY: tail.value - BLUR_TAIL - TOP_BAR_HEIGHT * lift.progress.value }] }))
-  const statusStyle = useAnimatedStyle(() => ({ opacity: lift.progress.value }))
-
   // Champ touché toujours visible au-dessus du clavier (2026-11-07) : le défilement d'un écran suit le clavier
   // (keyboard-controller). Une liste paginée garde son défilement (`LoadMoreScrollView`) : ses champs sont en tête.
   const Scroller = loadMore ? LoadMoreScrollView : KeyboardAwareScrollView
@@ -240,17 +217,17 @@ export function Screen({
       style={{ flex: 1, backgroundColor: colors.bg }}
       contentContainerStyle={titleRoom.extra ? [padded, { paddingBottom: paddingEnd(padded) + titleRoom.extra }] : padded}
     >
-      {!reserved && scrollY === undefined && (
-        <ScreenHeadContext.Provider value={head}>
-          <ScreenHeadSpacer />
-        </ScreenHeadContext.Provider>
+      {hasTitle && scrollY === undefined && (
+        <LargeTitleContext.Provider value={titleState}>
+          <LargeTitleSpacer />
+        </LargeTitleContext.Provider>
       )}
       {children}
     </Scroller>
   )
   const revealable = (pull: PullScrollProps) => <FieldRevealContext.Provider value={revealField}>{list(pull)}</FieldRevealContext.Provider>
   const scroller = (
-    <PullToRefresh onRefresh={onRefresh} top={(reserved ? 0 : barHeight) + blockSize + titleHeight}>
+    <PullToRefresh onRefresh={onRefresh} top={titleHeight}>
       {(pull) =>
         loadMore ? (
           <DragToLoadMore resetKey={loadMore.resetKey} enabled={loadMore.enabled} loading={loadMore.loading} onLoadMore={loadMore.onLoadMore}>
@@ -268,7 +245,7 @@ export function Screen({
       style={{ paddingBottom: safeBottom, borderTopWidth: HAIRLINE, borderTopColor: colors.border }}
       onLayout={stickyBottomBar ? (event) => setStickyHeight(event.nativeEvent.layout.height - safeBottom) : undefined}
     >
-      <BottomBarBackground />
+      <GlassBackground />
       {bottomBar}
     </View>
   )
@@ -281,90 +258,72 @@ export function Screen({
     </>
   )
 
-  const content = (
-    <ScreenHeadContext.Provider value={hasTitle || hasSticky || header !== undefined ? head : null}>
-      {scroll ? (
-        scroller
-      ) : (
-        <View style={[{ flex: 1, paddingBottom: bottom }, contentStyle]}>
-          <ReservedBottomContext.Provider value={bottom}>{children}</ReservedBottomContext.Provider>
-        </View>
-      )}
-    </ScreenHeadContext.Provider>
+  const content = scroll ? (
+    scroller
+  ) : (
+    <View style={[{ flex: 1, paddingBottom: bottom }, contentStyle]}>
+      <ReservedBottomContext.Provider value={bottom}>
+        <LargeTitleContext.Provider value={titleState}>{children}</LargeTitleContext.Provider>
+      </ReservedBottomContext.Provider>
+    </View>
   )
-  // Posé sur le contenu : ni fond ni toucher propres, le flou seul les sépare.
-  const chrome = hasBar && (
-    <Animated.View
-      pointerEvents="box-none"
-      collapsable={false}
-      style={[{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 30, elevation: 1, shadowColor: 'transparent' }, hasSticky && lift.barStyle]}
-    >
+  const chrome = hasTitle ? (
+    // Sans fond ni toucher propres : sous un bloc collé, la liste occupe la place du grand titre.
+    <Animated.View pointerEvents="box-none" collapsable={false} style={[{ zIndex: 30, elevation: 1, shadowColor: 'transparent' }, hasSticky && lift.barStyle]}>
       <View pointerEvents="box-none" accessibilityElementsHidden={searchActive} importantForAccessibility={searchActive ? 'no-hide-descendants' : 'auto'}>
-        {header !== undefined ? (
-          <View style={{ paddingTop: screenTop }} onLayout={(event) => setHeaderHeight(event.nativeEvent.layout.height)}>
-            {header}
-          </View>
-        ) : (
-          <MorphingHeader
-            title={title as string}
-            subtitle={subtitle}
-            badge={badge}
-            back={back}
-            onBack={onBack}
-            brand={brand}
-            collapsed={collapsed}
-            actions={actions}
-            scrollY={titleOffset}
-            followsPull={titleFollowsPull}
-          />
-        )}
+        <MorphingHeader
+          title={title}
+          subtitle={subtitle}
+          badge={badge}
+          back={back}
+          onBack={onBack}
+          brand={brand}
+          collapsed={collapsed}
+          actions={actions}
+          scrollY={titleOffset}
+          followsPull={titleFollowsPull}
+        />
       </View>
       {hasSticky && <View pointerEvents="none" style={{ height: overlap }} />}
-      {hasSticky && (
-        <Animated.View style={accessoryStyle} onLayout={(event) => setBlockHeight(event.nativeEvent.layout.height)}>
-          {sticky}
-        </Animated.View>
-      )}
+      {hasSticky && <Animated.View style={[{ backgroundColor: colors.bg }, accessoryStyle]}>{sticky}</Animated.View>}
     </Animated.View>
+  ) : (
+    <View collapsable={false} style={{ paddingTop: screenTop, zIndex: 30, elevation: 1, shadowColor: 'transparent' }}>
+      {header}
+      {sticky}
+    </View>
   )
 
   return (
     <TopBannerFrame style={{ backgroundColor: colors.bg }}>
       <KeyboardGapContext.Provider value={keyboardGap}>
-        {/* Découpé sous la bande du haut : le bloc qui monte ne passe jamais dessus. */}
-        <View style={{ flex: 1, overflow: hasSticky ? 'hidden' : 'visible' }}>
-          <Animated.View
-            style={[
-              { flex: 1, paddingTop: reserved ? barHeight + blockSize : 0 },
-              hasSticky && { marginBottom: -lift.overflow },
-              hasSticky && lift.contentStyle,
-            ]}
-          >
-            {content}
-          </Animated.View>
-          {hasBar && <ProgressiveBlur height={barHeight + blockSize + BLUR_TAIL} coverage={coverage} style={[{ zIndex: 20 }, blurStyle]} />}
-          {chrome}
-          {hasSticky && (
-            // En recherche, la barre d'état reste opaque au-dessus de ce qui monte.
-            <Animated.View
+        {hasSticky ? (
+          // Découpé sous la bande du haut : le bloc qui monte ne passe jamais dessus.
+          <View style={{ flex: 1, overflow: 'hidden' }}>
+            {chrome}
+            <Animated.View style={[{ flex: 1, marginTop: -overlap, marginBottom: -lift.overflow }, lift.contentStyle]}>{content}</Animated.View>
+            {/* La barre d'état reste opaque au-dessus de ce qui monte. */}
+            <View
               pointerEvents="none"
-              style={[
-                {
-                  position: 'absolute',
-                  left: 0,
-                  right: 0,
-                  top: 0,
-                  height: screenTop,
-                  backgroundColor: colors.bg,
-                  zIndex: 40,
-                  elevation: 2,
-                  shadowColor: 'transparent',
-                },
-                statusStyle,
-              ]}
+              style={{
+                position: 'absolute',
+                left: 0,
+                right: 0,
+                top: 0,
+                height: screenTop,
+                backgroundColor: colors.bg,
+                zIndex: 40,
+                elevation: 2,
+                shadowColor: 'transparent',
+              }}
             />
-          )}
-        </View>
+          </View>
+        ) : (
+          <>
+            {chrome}
+            {content}
+          </>
+        )}
         <View style={{ height: 0, zIndex: 10 }}>
           <FloatingSlot bottom={bottom}>{floating}</FloatingSlot>
         </View>

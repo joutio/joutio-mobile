@@ -1,4 +1,4 @@
-import { ScreenHeadContext, useLargeTitleScroll } from './morphing-header'
+import { LargeTitleContext, useLargeTitleScroll } from './morphing-header'
 import type { SharedValue } from 'react-native-reanimated'
 import { haptic } from '../haptics'
 import { LoadMoreContext } from '../lib/load-more-zone'
@@ -91,7 +91,7 @@ export function DragToLoadMore({ enabled, loading = false, onLoadMore, style, ov
 
 /** The same native scroll node is shared with FlashList, tabs and TrueSheet. */
 export function LoadMoreScrollView(props: ScrollViewProps & { ref?: Ref<ScrollViewInstance | null> }) {
-  const title = useContext(ScreenHeadContext)
+  const title = useContext(LargeTitleContext)
   return title ? <TitleLoadMoreScrollView scrollY={title.scrollY} {...props} /> : <PlainLoadMoreScrollView {...props} />
 }
 

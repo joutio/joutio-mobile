@@ -9,7 +9,7 @@ import {
   Button,
   DragToLoadMore,
   EmptyState,
-  ScreenHeadSpacer,
+  LargeTitleSpacer,
   FeedFooter,
   IconButton,
   LoadMoreScrollView,
@@ -158,7 +158,7 @@ export function RankingsScreen() {
       contentStyle={{ flex: 1 }}
     >
       {/* La liste réserve la place du grand titre dans son en-tête ; les autres états ici. */}
-      {((list.isPending && !list.data) || (list.isError && !list.isFetchNextPageError) || entries.length === 0) && <ScreenHeadSpacer />}
+      {((list.isPending && !list.data) || (list.isError && !list.isFetchNextPageError) || entries.length === 0) && <LargeTitleSpacer />}
       {list.isPending && !list.data ? (
         <Loading />
       ) : list.isError && !list.isFetchNextPageError ? (
@@ -202,7 +202,7 @@ export function RankingsScreen() {
                 ListHeaderComponent={
                   <View style={{ gap: tokens.space[4], paddingHorizontal: GUTTER, paddingBottom: tokens.space[3] }}>
                     <View>
-                      <ScreenHeadSpacer />
+                      <LargeTitleSpacer />
                       <Text variant="caption" color="muted">
                         {legend}
                       </Text>

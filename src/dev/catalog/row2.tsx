@@ -58,7 +58,7 @@ export function StickyScreenDemo() {
     >
       <View style={{ padding: tokens.space[5], gap: tokens.space[3] }}>
         <Text variant="title2">Identité, défile</Text>
-        <Text color="muted">Le contexte passe sous la barre et le champ, derrière le flou.</Text>
+        <Text color="muted">Le contexte passe sous la barre et le champ.</Text>
       </View>
       {Array.from({ length: 30 }, (_, index) => (
         <ListRow key={index} icon={MagnifyingGlassIcon} label={`Résultat ${index + 1}`} last={index === 29} />

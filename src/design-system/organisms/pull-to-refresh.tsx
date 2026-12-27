@@ -1,4 +1,4 @@
-import { ScreenHeadContext } from './morphing-header'
+import { LargeTitleContext } from './morphing-header'
 import { requireNativeViewManager } from 'expo-modules-core'
 import { useEffect, type ReactElement, useContext } from 'react'
 import { View, type ViewProps } from 'react-native'
@@ -246,9 +246,9 @@ interface PullToRefreshProps {
  * propriétés reçues sur sa liste. Sans `onRefresh`, rien ne change.
  */
 export function PullToRefresh({ onRefresh, top: given, hero, children }: PullToRefreshProps) {
-  const head = useContext(ScreenHeadContext)
-  // Sous la barre et le grand titre d'un `Screen`, la pastille sort sous eux.
-  const top = given ?? (head ? head.bar + head.sticky + head.height : undefined)
+  const title = useContext(LargeTitleContext)
+  // Sous un grand titre, la pastille sort sous lui.
+  const top = given ?? title?.height
   if (!onRefresh) return children({})
   return (
     <NativePull onRefresh={onRefresh} top={top} hero={hero}>

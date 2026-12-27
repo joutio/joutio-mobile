@@ -23,7 +23,7 @@ import {
   useTheme,
   useToastSuppression,
 } from '@/design-system'
-import { PlayerPickerSheet } from '@/features/topic/components/duel-sheet'
+import { BotLevelSheet, PlayerPickerSheet } from '@/features/topic/components/duel-sheet'
 import { formatNumber } from '@/features/topic/lib/format'
 import { currentLanguage, tierKey, useT } from '@/lib/i18n'
 import { useServerClock } from '@/lib/realtime/server-clock'
@@ -80,6 +80,7 @@ export function MatchmakingScreen() {
   const training = useTrainingAfterSearch()
   const restart = useStartMatchmaking()
   const [pickerOpen, setPickerOpen] = useState(false)
+  const [levelOpen, setLevelOpen] = useState(false)
 
   const opponent = screen?.opponent ?? null
   const opponentName = opponent?.player.pseudonym ?? t('topic.opponent')
@@ -235,7 +236,7 @@ export function MatchmakingScreen() {
               description={t('mm.noneText', { topic: topic?.name ?? '' })}
               action={
                 <View style={{ alignSelf: 'stretch', gap: tokens.space[3] }}>
-                  <Button full size="L" icon={RobotIcon} loading={training.isPending} disabled={!topic} onPress={() => topic && training.start(topic.topicId)}>
+                  <Button full size="L" icon={RobotIcon} loading={training.isPending} disabled={!topic} onPress={() => setLevelOpen(true)}>
                     {t('mm.train')}
                   </Button>
                   <View style={{ flexDirection: 'row', gap: tokens.space[3] }}>
@@ -260,6 +261,18 @@ export function MatchmakingScreen() {
               }
             />
           </View>
+        )}
+
+        {topic && (
+          <BotLevelSheet
+            open={levelOpen}
+            onClose={() => setLevelOpen(false)}
+            topicName={topic.name}
+            onStart={() => {
+              setLevelOpen(false)
+              training.start(topic.topicId)
+            }}
+          />
         )}
 
         {topic && (

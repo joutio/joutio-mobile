@@ -51,35 +51,24 @@ export function useLargeTitleHeight(subtitle = false) {
   return Math.ceil(TITLE_LINE * scale) + TITLE_PADDING + (subtitle ? Math.ceil(SUBTITLE_LINE * scale) : 0)
 }
 
-export interface ScreenHeadState {
+export interface LargeTitleState {
   /** Défilement qui pilote le titre : les listes et les onglets de l'écran y publient le leur. */
   scrollY: SharedValue<number>
-  /** Barre du haut, zone sûre comprise, que le contenu défilant passe dessous ; 0 si l'écran la réserve lui-même. */
-  bar: number
-  /** Zone du grand titre. */
   height: number
-  /** Bloc collé sous la barre (`Screen` `sticky`). */
-  sticky: number
   /** 1 : titre tenu replié (clavier ouvert), sa place est rendue au contenu. */
   collapsed: SharedValue<number>
-  /** Débord du flou de la barre : réduit quand des onglets viennent se coller dessous. */
-  tail: SharedValue<number>
 }
 
-/** Posé par `Screen` autour de son contenu : listes, onglets et tiré se branchent seuls sur la barre et le titre. */
-export const ScreenHeadContext = createContext<ScreenHeadState | null>(null)
+/** Posé par `Screen` autour de son contenu : listes, onglets et tiré se branchent seuls sur le grand titre. */
+export const LargeTitleContext = createContext<LargeTitleState | null>(null)
 
-/**
- * Place de la barre, du grand titre et du bloc collé en tête du contenu défilant, qui passe dessous (les onglets de
- * `TabsScrollView` la posent seuls).
- */
-export function ScreenHeadSpacer() {
-  const head = useContext(ScreenHeadContext)
-  const bar = head?.bar ?? 0
-  const height = head?.height ?? 0
-  const sticky = head?.sticky ?? 0
-  const collapsed = head?.collapsed
-  const style = useAnimatedStyle(() => ({ height: bar + sticky + height * (1 - (collapsed?.value ?? 0)) }), [bar, sticky, height, collapsed])
+/** Place du grand titre en tête du contenu défilant (les onglets de `TabsScrollView` la posent seuls). */
+export function LargeTitleSpacer() {
+  const title = useContext(LargeTitleContext)
+  const fallback = useLargeTitleHeight()
+  const height = title?.height ?? fallback
+  const collapsed = title?.collapsed
+  const style = useAnimatedStyle(() => ({ height: height * (1 - (collapsed?.value ?? 0)) }), [height, collapsed])
   return <Animated.View style={style} />
 }
 
@@ -119,7 +108,7 @@ export interface MorphingHeaderProps {
 /**
  * Grand titre iOS : **un seul** texte qui monte dans la barre et rétrécit avec le défilement, **toujours aligné à
  * gauche** (après le retour, sinon à la marge). La zone du grand titre déborde sous la barre, par-dessus le contenu,
- * qui lui réserve sa place (`ScreenHeadSpacer`) ; elle ne prend aucun toucher. Tout est calculé sur le thread UI, en
+ * qui lui réserve sa place (`LargeTitleSpacer`) ; elle ne prend aucun toucher. Tout est calculé sur le thread UI, en
  * transformations seules.
  */
 export function MorphingHeader({ title, subtitle, badge, scrollY, back, onBack, actions, brand, followsPull = true, collapsed }: MorphingHeaderProps) {
@@ -198,7 +187,7 @@ export function MorphingHeader({ title, subtitle, badge, scrollY, back, onBack, 
   )
 
   return (
-    <View style={{ paddingTop: top, zIndex: 1 }} onLayout={(event) => setBarWidth(event.nativeEvent.layout.width)}>
+    <View style={{ paddingTop: top, backgroundColor: colors.bg, zIndex: 1 }} onLayout={(event) => setBarWidth(event.nativeEvent.layout.width)}>
       <View style={{ height: TOP_BAR_HEIGHT, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <View
           onLayout={(event) => setLeftWidth(event.nativeEvent.layout.width)}

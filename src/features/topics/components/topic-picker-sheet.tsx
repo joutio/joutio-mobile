@@ -44,7 +44,9 @@ export function TopicPickerSheet({
   const [query, setQuery] = useState('')
   const [picked, setPicked] = useState<string>()
   const search = useDebounced(query.trim())
-  const topics = useTopicsScreen({ q: search || undefined })
+  // La lecture attend que la feuille soit arrivée : l'animation passe avant le réseau.
+  const [presented, setPresented] = useState(false)
+  const topics = useTopicsScreen({ q: search || undefined }, { enabled: presented })
   const list = contentOfPages(topics.data?.pages, (page) => page.topics)
   const paged = pagedQuery(topics)
 
@@ -60,6 +62,8 @@ export function TopicPickerSheet({
       title={title}
       subtitle={subtitle ?? t('player.pickTopic')}
       tall
+      onDidPresent={() => setPresented(true)}
+      onDismissed={() => setPresented(false)}
       loadMore={loadMoreOptions(paged)}
       stickyHeader={<SearchField value={query} onChange={setQuery} placeholder={t('topics.search')} label={t('topics.search')} />}
     >

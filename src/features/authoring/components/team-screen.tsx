@@ -5,7 +5,7 @@ import { View } from 'react-native'
 import {
   Button,
   EmptyState,
-  ScreenHeadSpacer,
+  LargeTitleSpacer,
   SearchField,
   FloatingButton,
   ListGroup,
@@ -195,7 +195,7 @@ export function TeamScreen() {
       }
     >
       {/* Hors des onglets, la place du grand titre se réserve ici. */}
-      {(team.isPending || team.isError) && <ScreenHeadSpacer />}
+      {(team.isPending || team.isError) && <LargeTitleSpacer />}
       {team.isPending ? (
         <View accessibilityLabel={t('home.loading')} style={[PAGE, { gap: tokens.space[3] }]}>
           {Array.from({ length: 4 }, (_, index) => (

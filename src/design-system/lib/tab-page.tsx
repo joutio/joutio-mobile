@@ -12,12 +12,13 @@ export function useTabPageActive() {
 }
 
 /**
- * Défilement de page d'onglets qui n'accepte `scrollsToTop` que sur la page visible.
+ * Défilement de page d'onglets : n'accepte `scrollsToTop` que sur la page visible, et sans barre de défilement, comme
+ * les autres défilements de l'app.
  */
-export function withActivePageScrollsToTop<P extends { scrollsToTop?: boolean }>(List: ComponentType<P>) {
+export function withActivePageScrollsToTop<P extends { scrollsToTop?: boolean; showsVerticalScrollIndicator?: boolean }>(List: ComponentType<P>) {
   const Wrapped = (props: P) => {
     const active = useContext(TabPageActiveContext)
-    return <List {...props} scrollsToTop={active && props.scrollsToTop !== false} />
+    return <List showsVerticalScrollIndicator={false} {...props} scrollsToTop={active && props.scrollsToTop !== false} />
   }
   Wrapped.displayName = `ActivePage(${List.displayName ?? List.name ?? 'List'})`
   return Wrapped as ComponentType<P>

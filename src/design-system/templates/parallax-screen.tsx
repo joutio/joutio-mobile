@@ -1,8 +1,6 @@
 import { collapseScale, easeOutQuad, heroHold, heroImageTransform, heroScroll } from '../lib/hero-transform'
-import { BottomBarBackground } from '../atoms/glass'
+import { GlassBackground } from '../atoms/glass'
 import { TopBannerFrame, useScreenTopInset } from '../organisms/top-banner'
-import { ProgressiveBlur } from '../atoms/progressive-blur'
-import { BLUR_TAIL, heroEdgeCoverage } from '../lib/scroll-edge'
 import { PullIndicator, PullToRefresh, usePullRefresh, useRefreshHold, type PullScrollProps } from '../organisms/pull-to-refresh'
 import { useBottomInset } from '../lib/tab-bar-inset'
 import { FloatingSlot } from '../atoms/floating-slot'
@@ -280,7 +278,7 @@ function HeroTitleRow({ title, premium = false, official = false, centered = fal
   if (premium) return <PlayerName name={title} premium badgeSize={22} variant="title1" justify={centered ? 'center' : 'flex-start'} />
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.space[2] }}>
-      <Text variant="title1" align={centered ? 'center' : 'left'} numberOfLines={2} style={{ flexShrink: 1 }}>
+      <Text variant="title1" align={centered ? 'center' : 'left'} numberOfLines={1} style={{ flexShrink: 1 }}>
         {title}
       </Text>
       {official && <OfficialBadge size={22} />}
@@ -323,12 +321,18 @@ export function MorphingHeroTitle({
 }: HeroTitleProps & { scroll: SharedValue<number>; handoff: TitleHandoff; back: boolean; rightWidth: number }) {
   const screenTop = useScreenTopInset()
   const { collapsedX, limit } = useHeroTitleRoom(back, rightWidth)
-  const frame = useAnimatedStyle(() => ({
-    left: left.value,
-    top: blockTop.value + offset.value,
-    width: Math.ceil(width.value),
-    opacity: width.value > 0 ? 1 : 0,
-  }))
+  // Arrivé dans la barre, un titre tronqué prend toute la place entre le retour et les actions.
+  const dockedWidth = title.centered ? 0 : (limit - collapsedX) / HERO_TITLE_SCALE
+  const frame = useAnimatedStyle(() => {
+    const top = blockTop.value + offset.value
+    const docked = scroll.value >= top + length.value / 2 - screenTop - TOP_BAR_HEIGHT / 2
+    return {
+      left: left.value,
+      top,
+      width: Math.ceil(docked ? Math.max(width.value, dockedWidth) : width.value),
+      opacity: width.value > 0 ? 1 : 0,
+    }
+  }, [screenTop, dockedWidth])
   const motion = useAnimatedStyle(() => {
     const y = scroll.value
     // Défilement auquel le milieu du titre atteint le milieu de la barre.
@@ -459,8 +463,7 @@ export function ParallaxScreen({
   const imageStyle = useAnimatedStyle(() => ({ transform: heroImageTransform(shown.value, reduced, heroHeight) }))
   // Le rebond d'iOS n'est pas borné, et la lecture retient le contenu : il se place au défilement visible (`heroScroll`).
   const contentStyle = useAnimatedStyle(() => ({ transform: [{ translateY: scroll.value - shown.value }] }))
-  // Le flou remplace le fond opaque de la barre et s'installe sur la course de l'image.
-  const coverage = useDerivedValue(() => heroEdgeCoverage(shown.value, heroHeight - barHeight))
+  const barStyle = useAnimatedStyle(() => ({ opacity: progress.value }))
 
   const content = (pullProps: PullScrollProps) => (
     <Animated.ScrollView
@@ -545,9 +548,8 @@ export function ParallaxScreen({
 
           <StatusBarScrim progress={progress} style={{ zIndex: 15 }} />
 
-          <ProgressiveBlur height={barHeight + BLUR_TAIL} coverage={coverage} style={{ zIndex: 18 }} />
-
           <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: barHeight, zIndex: 20 }}>
+            <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.bg }, barStyle]} />
             <CompactBarRow back={back} onBack={onBack} actions={actionsContent} onRightWidth={setRightWidth} />
           </View>
 
@@ -563,7 +565,7 @@ export function ParallaxScreen({
                 paddingBottom: tokens.space[3] + safeBottom,
               }}
             >
-              <BottomBarBackground />
+              <GlassBackground />
               {bottomBar}
             </View>
           )}
