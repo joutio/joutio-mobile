@@ -5,12 +5,15 @@ import { VersusIntro } from '@/design-system'
 import { readServerNow, useServerClock } from '@/lib/realtime/server-clock'
 import { router } from '@/shared/navigation/router'
 import { useDuelFaces } from '../hooks/use-duel-faces'
+import { RoomTransition } from './room-transition'
 import { useVersusTransition } from '../lib/versus-transition'
 
 const DURATION_MS = VS_DURATION_MS + SWOOSH_DURATION_MS
 
 export function VersusTransitionHost() {
   const gameId = useVersusTransition((state) => state.gameId)
+  const launched = useVersusTransition((state) => state.launched)
+  if (launched) return <RoomTransition key={launched.roomId} {...launched} duration={DURATION_MS} />
   return gameId && <Transition key={gameId} gameId={gameId} />
 }
 

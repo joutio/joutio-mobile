@@ -1,5 +1,7 @@
 import { quotaProblemOf, useSettingsScreen, useUpdateAutoTrain } from '@joutio/client/account'
-import { BOT_DIFFICULTIES, useCreateRoom, useIssueChallenge, useStartMatchmaking as useStartMatchmakingAction, type BotDifficulty } from '@joutio/client/game'
+import { BOT_DIFFICULTIES, useCreateRoom, useIssueChallenge, useCreateMatchmaking, type BotDifficulty } from '@joutio/client/game'
+import { useVersusTransition } from '@/features/duel/lib/versus-transition'
+import { openRoom } from '../lib/open-room'
 import type { TopicItem } from '@joutio/client/topics'
 import { create } from 'zustand'
 import { toast } from '@/design-system'
@@ -63,14 +65,12 @@ export function useAutoTrain() {
 export const botRoomError = (error: unknown) =>
   quotaProblemOf(error) === 'rooms' ? toast.error(t('play.botQuotaError'), { description: t('play.botQuotaText') }) : toastError(error, t('play.trainingError'))
 
-/** Ouvre un salon ; l'écran lit son sujet et ses joueurs. */
-export const openRoom = (roomId: string, replace = false) => router[replace ? 'replace' : 'push']({ pathname: '/room/[roomId]', params: { roomId } })
-
-/** Entraînement contre le robot : le salon bot se prépare, puis le duel s'ouvre. */
 /** Remplacer l'écran courant (« Rejouer » depuis un résultat) au lieu d'empiler : le bouton charge jusque-là. */
 type LaunchOptions = { replace?: boolean }
 
+/** Entraînement contre le robot : le face-à-face se ferme, le salon bot se prépare, puis le duel s'ouvre. */
 export function useStartTraining({ replace = false }: LaunchOptions = {}) {
+  const startFromRoom = useVersusTransition((versus) => versus.startFromRoom)
   const create = useCreateRoom()
   useResetOnReturn(create.reset)
   return {
@@ -81,7 +81,7 @@ export function useStartTraining({ replace = false }: LaunchOptions = {}) {
         {
           onSuccess: ({ roomId }) => {
             then?.onSuccess?.()
-            openRoom(roomId, replace)
+            startFromRoom(roomId, { replace })
           },
           onError: botRoomError,
         },
@@ -90,11 +90,11 @@ export function useStartTraining({ replace = false }: LaunchOptions = {}) {
 }
 
 /**
- * « Défier le monde » : la recherche démarre, puis son écran s'ouvre. Depuis la fiche sujet (`intro`), `SearchIntro`
+ * « Défier le monde » : la recherche est créée, puis son écran s'ouvre et la démarre. Depuis la fiche sujet (`intro`), `SearchIntro`
  * couvre l'attente : la feuille se ferme tout de suite, et un échec rouvre les volets sur la fiche avec un toast.
  */
 export function useStartMatchmaking({ replace = false }: LaunchOptions = {}) {
-  const start = useStartMatchmakingAction()
+  const start = useCreateMatchmaking()
   const transition = useSearchTransition()
   useResetOnReturn(start.reset)
   return {

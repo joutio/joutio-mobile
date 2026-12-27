@@ -6,7 +6,6 @@ import { Text } from '../atoms/text'
 import { useTheme } from '../theme/theme-provider'
 import { tokens, type TierCode } from '../tokens.generated'
 import { useT } from '@/lib/i18n'
-import { SeatTarget } from './seat-flight'
 
 export interface RoomPlayer {
   name: string
@@ -26,16 +25,14 @@ export interface RoomPlayersProps {
   style?: StyleProp<ViewStyle>
 }
 
-function Seat({ player, side }: { player: RoomPlayer; side: 'me' | 'opponent' }) {
+function Seat({ player }: { player: RoomPlayer }) {
   const t = useT()
   const { colors, radius } = useTheme()
   const away = player.away ?? false
   return (
     <View style={{ flex: 1, minWidth: 0, alignItems: 'center', gap: tokens.space[3] }}>
       <View style={{ opacity: away ? 0.45 : 1 }}>
-        <SeatTarget side={side} face={player}>
-          <Avatar name={player.name} src={player.src} tier={player.tier} size="xxl" decorative />
-        </SeatTarget>
+        <Avatar name={player.name} src={player.src} tier={player.tier} size="xxl" decorative />
         {/* Présence (2026-11-07, comme joutio-web) : coche verte une fois arrivé, horloge tant qu'il manque. */}
         <View
           style={{
@@ -70,7 +67,7 @@ export function RoomPlayers({ me, opponent, style }: RoomPlayersProps) {
   const ready = Boolean(opponent) && !me.away && !opponent?.away
   return (
     <View accessibilityLabel={ready ? t('room.bothHere') : undefined} style={[{ flexDirection: 'row', alignItems: 'flex-start', gap: tokens.space[3] }, style]}>
-      <Seat player={me} side="me" />
+      <Seat player={me} />
       <View
         style={{
           marginTop: 30,
@@ -85,7 +82,7 @@ export function RoomPlayers({ me, opponent, style }: RoomPlayersProps) {
         <LightningIcon size={14} weight="fill" color={ready ? colors.bg : colors.muted} />
       </View>
       {opponent ? (
-        <Seat player={opponent} side="opponent" />
+        <Seat player={opponent} />
       ) : (
         <View style={{ flex: 1, minWidth: 0, alignItems: 'center', gap: tokens.space[3] }}>
           <View

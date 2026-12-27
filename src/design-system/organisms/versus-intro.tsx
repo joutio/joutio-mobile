@@ -13,7 +13,7 @@ import { Text } from '../atoms/text'
 import { TopicChip } from '../molecules/topic-chip'
 import { useTheme } from '../theme/theme-provider'
 import { IntroStage, useCovered } from './intro-stage'
-import { keyframe, useTimeline } from '../timeline'
+import { keyframe, useHeldTimeline, type useTimeline } from '../timeline'
 import { tokens, type CategoryCode, type TierCode } from '../tokens.generated'
 import { currentLanguage, tierKey, translate, useT } from '@/lib/i18n'
 
@@ -45,6 +45,8 @@ export interface VersusIntroProps {
   onCovered?: () => void
   /** Déjà écoulé (le serveur a ouvert la fenêtre plus tôt) : la séquence reprend à cet endroit. */
   elapsedMs?: number
+  /** La partie peut être dévoilée : tant que c'est faux, la scène attend au milieu de la tenue. */
+  ready?: boolean
   onComplete?: () => void
 }
 
@@ -127,14 +129,14 @@ function useGlow(player: VersusPlayer) {
  * Face-à-face plein écran avant la première manche, et transition vers elle : les volets se ferment sur la page en cours
  * (le salon), qui reste visible jusque-là, puis se rouvrent sur la partie.
  */
-export function VersusIntro({ me, opponent, topic, category, rounds, animated = false, duration = 4000, elapsedMs, onCovered, onComplete }: VersusIntroProps) {
+export function VersusIntro({ me, opponent, topic, category, rounds, animated = false, duration = 4000, elapsedMs, ready = true, onCovered, onComplete }: VersusIntroProps) {
   const { colors } = useTheme()
   const reduced = useReducedMotion()
   // La hauteur est la sienne, pas celle de la fenêtre : une bannière en tête la réduit, et les volets la suivent.
   const window = useWindowDimensions()
   const [height, setHeight] = useState(window.height)
   // État tenu : volets fermés, joueurs, VS et puce visibles (≈ 45 % de la séquence).
-  const t = useTimeline({ duration, elapsedMs, animated: animated && !reduced, held: 0.45, onComplete })
+  const { t, waiting } = useHeldTimeline({ duration, elapsedMs, animated: animated && !reduced, held: 0.45, ready, onComplete })
 
   const myGlow = useGlow(me)
   const opponentGlow = useGlow(opponent)
@@ -154,6 +156,7 @@ export function VersusIntro({ me, opponent, topic, category, rounds, animated = 
       <IntroStage
         t={t}
         height={height}
+        waiting={animated && waiting}
         topGlow={myGlow}
         bottomGlow={opponentGlow}
         top={<Player player={me} side="top" t={t} />}

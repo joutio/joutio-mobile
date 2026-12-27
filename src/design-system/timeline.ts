@@ -1,5 +1,5 @@
-import { useEffect } from 'react'
-import { Easing, ReduceMotion, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated'
+import { useEffect, useRef, useState } from 'react'
+import { Easing, ReduceMotion, useSharedValue, withDelay, withTiming, type SharedValue } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
 import { tokens } from './tokens.generated'
 
@@ -71,4 +71,71 @@ export function useTimeline({
   }, [])
 
   return progress
+}
+
+/** Milieu de la tenue des scènes d'intro (`IntroStage`), où rien ne bouge : la séquence peut y attendre. */
+const HOLD_AT = 0.5
+
+/**
+ * Comme `useTimeline`, avec une pause au milieu de la tenue tant que la suite n'est pas `ready` ; `waiting` le dit.
+ * Sans `animated`, elle reste sur `held` et finit quand le temps est passé et la suite prête.
+ */
+export function useHeldTimeline({
+  duration,
+  elapsedMs = 0,
+  animated,
+  held,
+  ready,
+  onComplete,
+}: {
+  duration: number
+  elapsedMs?: number
+  animated: boolean
+  held: number
+  ready: boolean
+  onComplete?: () => void
+}): { t: SharedValue<number>; waiting: boolean } {
+  const start = useRef(Math.min(1, Math.max(0, elapsedMs / duration))).current
+  const t = useSharedValue(animated ? start : held)
+  const [reached, setReached] = useState(false)
+  const complete = useRef(onComplete)
+  useEffect(() => {
+    complete.current = onComplete
+  })
+
+  useEffect(() => {
+    if (!animated) {
+      t.value = held
+      // Le temps de la séquence passe dans Reanimated, sans mouvement : la valeur reste sur `held`.
+      t.value = withDelay(
+        Math.max(0, duration - elapsedMs),
+        withTiming(held, { duration: 0, reduceMotion: ReduceMotion.Never }, (finished) => {
+          if (finished) scheduleOnRN(setReached, true)
+        }),
+        ReduceMotion.Never,
+      )
+      return undefined
+    }
+    t.value = start
+    t.value = withTiming(Math.max(start, HOLD_AT), { duration: duration * Math.max(0, HOLD_AT - start), easing: Easing.linear, reduceMotion: ReduceMotion.Never }, (finished) => {
+      if (finished) scheduleOnRN(setReached, true)
+    })
+    return undefined
+    // Une séquence par montage : l'écran remonte le composant pour en rejouer une.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => {
+    if (!reached || !ready) return
+    const done = () => complete.current?.()
+    if (!animated) return done()
+    const from = Math.max(start, HOLD_AT)
+    t.value = from
+    t.value = withTiming(1, { duration: duration * (1 - from), easing: Easing.linear, reduceMotion: ReduceMotion.Never }, (finished) => {
+      if (finished) scheduleOnRN(done)
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reached, ready])
+
+  return { t, waiting: reached && !ready }
 }

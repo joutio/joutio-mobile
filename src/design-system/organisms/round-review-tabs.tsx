@@ -34,7 +34,9 @@ const COMPACT_HEIGHT = 44
 export function RoundReviewTabs({ rounds, value, onChange, me, opponent, compact = false, style }: RoundReviewTabsProps) {
   const t = useT()
   const { colors, radius } = useTheme()
-  const dot = (answer: ReviewAnswer) => (answer === 'correct' ? colors.correct : answer === 'wrong' ? colors.wrong : colors.raised)
+  // Sans réponse, carré vide : une teinte de fond se confond avec l'onglet, et la forme distingue sans la couleur.
+  const dot = (answer: ReviewAnswer) =>
+    answer === 'none' ? { borderWidth: 1.5, borderColor: colors.muted } : { backgroundColor: answer === 'correct' ? colors.correct : colors.wrong }
   return (
     <View accessibilityLabel={t('ds.rounds')} style={[{ flexDirection: 'row', gap: tokens.space[2] }, style]}>
       {rounds.map((round, index) => {
@@ -72,8 +74,8 @@ export function RoundReviewTabs({ rounds, value, onChange, me, opponent, compact
               Q{index + 1}
             </Text>
             <View style={{ flexDirection: 'row', gap: tokens.space[2] }}>
-              <View style={{ width: 8, height: 8, borderRadius: 2, backgroundColor: dot(round.me) }} />
-              <View style={{ width: 8, height: 8, borderRadius: 2, backgroundColor: dot(round.opponent) }} />
+              <View style={[{ width: 8, height: 8, borderRadius: 2 }, dot(round.me)]} />
+              <View style={[{ width: 8, height: 8, borderRadius: 2 }, dot(round.opponent)]} />
             </View>
             {!compact && (
               <Text variant="caption" weight="600" mono>

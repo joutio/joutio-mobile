@@ -211,6 +211,10 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
   = `useDeclineChallenge`, `useCancelChallenge`, `useRemindChallenge` ; Tout refuser attend chaque refus. Revanche :
   `useRematchRequest` (`useIssueChallenge`, puis `useSentChallenge` et `useAcceptedChallenge`, échéance du serveur) ;
   reçue : `IncomingRematch` (`incomingRematch` de la coque).
+- **Recherche d'adversaire** : créée au geste (`useCreateMatchmaking`), démarrée par son écran une fois les volets de
+  `SearchIntro` rouverts (`useSearchStart`) ; sa durée se lit sur elle (`searchSecondsOf`). Apparié, `VersusIntro` se
+  ferme sur la recherche sans montrer le salon (`RoomTransition`, `useRoomDuel`) ; adversaire absent ou échec, il
+  s'ouvre sur le salon. Contre le robot (fiche, résultat, repli après une recherche), même chemin : `startFromRoom`.
 - **Salon** : `useRoomScreen(roomId)` (écran ordinaire) et `useRoomPresence(roomId)`
   (entre et sort ; `refusal`, « Réessayer » = `retry`) ; relance de l'absent sur
   `reminderState(room, …)` et `useRemindRoom` ; la route ne reçoit que `roomId` (et `fromPush`). La bande « Partie en

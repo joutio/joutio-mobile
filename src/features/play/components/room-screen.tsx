@@ -32,7 +32,6 @@ import {
   LargeTitleSpacer,
   PreparationSteps,
   RoomPlayers,
-  clearSeatFlight,
   Screen,
   ShareNetworkIcon,
   Spinner,
@@ -77,11 +76,6 @@ export function RoomScreen() {
   const t = useT()
   const { colors } = useTheme()
   const screen = useRoomScreen(roomId)
-  // Le vol des avatars s'arrête avec la page, ou si le salon ne peut pas s'afficher.
-  useEffect(() => clearSeatFlight, [])
-  useEffect(() => {
-    if (screen.isError) clearSeatFlight()
-  }, [screen.isError])
   const { refusal, retry } = useRoomPresence(roomId)
   // Portée par l'écran : le salon annulé se relit avant le départ, la commande doit survivre à cette relecture.
   const cancel = useCancelRoom()

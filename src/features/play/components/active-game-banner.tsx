@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { usePathname } from 'expo-router'
 import { useShellScreen } from '@joutio/client/home'
-import { Banner } from '@/design-system'
+import { Banner, TopicVisual } from '@/design-system'
 import { router } from '@/shared/navigation/router'
 import { useT } from '@/lib/i18n'
 
@@ -40,6 +40,7 @@ export function ActiveGameBanner({ safeTop }: { safeTop: number }) {
     <Banner
       safeTop={safeTop}
       tone="live"
+      visual={<TopicVisual category={game.topic.category} pictogram={game.topic.pictogramUrl ?? undefined} image={game.topic.bannerUrl ?? undefined} />}
       title={t('ongoing.title')}
       message={game.topic.name}
       action={{

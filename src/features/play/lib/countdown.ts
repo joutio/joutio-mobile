@@ -2,12 +2,12 @@ import { useEffect, useState } from 'react'
 import { readServerNow } from '@/lib/realtime/server-clock'
 
 /** Horloge serveur, relue chaque seconde (décompte d'expiration, cadence de la relance). */
-export function useServerNow() {
+export function useServerNow(intervalMs = 1000) {
   const [now, setNow] = useState(readServerNow)
   useEffect(() => {
-    const timer = setInterval(() => setNow(readServerNow()), 1000)
+    const timer = setInterval(() => setNow(readServerNow()), intervalMs)
     return () => clearInterval(timer)
-  }, [])
+  }, [intervalMs])
   return now
 }
 

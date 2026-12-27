@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { View, type StyleProp, type ViewStyle } from 'react-native'
 import { ArrowClockwiseIcon, CheckCircleIcon, InfoIcon, RobotIcon, SwordIcon, WarningIcon, WifiSlashIcon, type Icon } from '../icons'
 import { mix } from '../theme/color'
@@ -41,6 +42,7 @@ export type BannerProps = Common &
         title?: never
         message?: never
         icon?: never
+        visual?: never
         action?: never
       }
     | {
@@ -50,6 +52,8 @@ export type BannerProps = Common &
         title: string
         message?: string
         icon?: Icon
+        /** À la place de l'icône, par exemple le pictogramme du sujet (`TopicVisual`). */
+        visual?: ReactNode
         /** `loading` : nouvelle tentative en cours (roue, bouton inactif). */
         action?: BannerAction
       }
@@ -69,13 +73,14 @@ export function Banner(props: BannerProps) {
   let message: string | undefined
   let icon: Icon | undefined
   let action: BannerAction | undefined
+  let visual: ReactNode
   if (props.connection) {
     const restored = props.connection === 'restored'
     ;({ title, message, icon } = CONNECTION()[props.connection])
     tone = restored ? 'success' : 'error'
     action = restored ? undefined : { label: t('callback.retry'), onPress: props.onRetry, loading: props.connection === 'retrying' }
   } else {
-    ;({ title, message, icon, action } = props)
+    ;({ title, message, icon, visual, action } = props)
     tone = props.tone ?? 'error'
   }
   // Teinte posée sur `bg` : la bande reste opaque sous la barre d'état.
@@ -111,7 +116,7 @@ export function Banner(props: BannerProps) {
         props.style,
       ]}
     >
-      <IconComponent size={22} weight={tones.fill ? 'fill' : 'regular'} color={tones.iconColor} />
+      {visual ?? <IconComponent size={22} weight={tones.fill ? 'fill' : 'regular'} color={tones.iconColor} />}
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text variant="callout" weight="600" numberOfLines={1} color={tone === 'training' ? 'accentInk' : 'text'}>
           {title}

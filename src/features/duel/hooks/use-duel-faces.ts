@@ -1,5 +1,5 @@
 import { countryFlag, countryName } from '@joutio/client/core/geo'
-import { ROUNDS, type DuelPlayerCard, type DuelScreen } from '@joutio/client/game'
+import { ROUNDS, type DuelPlayerCard, type DuelScreen, type DuelSides } from '@joutio/client/game'
 import { titleLabel } from '@joutio/client/topics'
 import { useLanguage, useT } from '@/lib/i18n'
 import { playerAvatar } from '@/shared/utils/avatar'
@@ -13,7 +13,7 @@ const seatOf = (card: DuelPlayerCard | null | undefined) => ({
 })
 
 /** Ce que l'arène et `VersusIntro` montrent des deux joueurs et du sujet. */
-export function useDuelFaces(duel: DuelScreen | null) {
+export function useDuelFaces(duel: DuelSides | null) {
   const t = useT()
   const language = useLanguage()
   const bot = duel?.botDifficulty != null

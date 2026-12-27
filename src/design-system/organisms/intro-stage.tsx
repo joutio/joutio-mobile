@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
-import Animated, { useAnimatedReaction, useAnimatedStyle, type SharedValue } from 'react-native-reanimated'
+import Animated, { Easing, useAnimatedReaction, useAnimatedStyle, useSharedValue, withRepeat, withTiming, type SharedValue } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
 import { alpha } from '../theme/color'
 import { useTheme } from '../theme/theme-provider'
@@ -20,6 +20,26 @@ export interface IntroStageProps {
   mark: ReactNode
   /** Sous le disque. */
   chip: ReactNode
+  /** Les deux volets en `surface` : sans halo pour les distinguer, celui du bas se confondrait avec la page. */
+  plain?: boolean
+  /** La scène attend (page ou partie pas encore prête) : un anneau pulse autour du disque. */
+  waiting?: boolean
+}
+
+/** L'attente : un anneau qui s'élargit et s'efface, sans fin. Sous mouvement réduit, il reste invisible. */
+function Pulse({ height }: { height: number }) {
+  const { colors, radius } = useTheme()
+  const progress = useSharedValue(1)
+  useEffect(() => {
+    progress.value = 0
+    progress.value = withRepeat(withTiming(1, { duration: 1200, easing: Easing.out(Easing.ease) }), -1)
+  }, [progress])
+  const style = useAnimatedStyle(() => ({ opacity: 0.7 * (1 - progress.value), transform: [{ scale: 1 + 1.4 * progress.value }] }))
+  return (
+    <Animated.View
+      style={[{ position: 'absolute', top: height / 2 - 38, left: '50%', marginLeft: -38, width: 76, height: 76, borderRadius: radius.full, borderWidth: 2, borderColor: colors.accent }, style]}
+    />
+  )
 }
 
 /** Signale la jonction des volets, une fois. */
@@ -33,7 +53,7 @@ export function useCovered(t: SharedValue<number>, onCovered?: () => void) {
   )
 }
 
-function Panel({ side, t, height, glow, children }: { side: 'top' | 'bottom'; t: SharedValue<number>; height: number; glow?: string; children?: ReactNode }) {
+function Panel({ side, t, height, glow, plain, children }: { side: 'top' | 'bottom'; t: SharedValue<number>; height: number; glow?: string; plain?: boolean; children?: ReactNode }) {
   const { colors } = useTheme()
   const top = side === 'top'
   const panel = useAnimatedStyle(() => {
@@ -48,7 +68,7 @@ function Panel({ side, t, height, glow, children }: { side: 'top' | 'bottom'; t:
   return (
     <Animated.View
       style={[
-        { position: 'absolute', left: 0, right: 0, height, overflow: 'hidden', backgroundColor: top ? colors.surface : colors.bg },
+        { position: 'absolute', left: 0, right: 0, height, overflow: 'hidden', backgroundColor: top || plain ? colors.surface : colors.bg },
         top ? { top: 0 } : { bottom: 0 },
         panel,
       ]}
@@ -64,7 +84,7 @@ function Panel({ side, t, height, glow, children }: { side: 'top' | 'bottom'; t:
 }
 
 /** Scène commune de `VersusIntro` et `SearchIntro` : volets, couture, disque, anneau et pastille, sur le même minutage. */
-export function IntroStage({ t, height, topGlow, bottomGlow, top, bottom, mark, chip }: IntroStageProps) {
+export function IntroStage({ t, height, topGlow, bottomGlow, top, bottom, mark, chip, plain, waiting }: IntroStageProps) {
   const { colors, radius } = useTheme()
   const seam = useAnimatedStyle(() => ({
     opacity: keyframe(t.value, [
@@ -138,10 +158,10 @@ export function IntroStage({ t, height, topGlow, bottomGlow, top, bottom, mark, 
   })
   return (
     <>
-      <Panel side="top" t={t} height={height / 2} glow={topGlow}>
+      <Panel side="top" t={t} height={height / 2} glow={topGlow} plain={plain}>
         {top}
       </Panel>
-      <Panel side="bottom" t={t} height={height / 2} glow={bottomGlow}>
+      <Panel side="bottom" t={t} height={height / 2} glow={bottomGlow} plain={plain}>
         {bottom}
       </Panel>
       <Animated.View style={[{ position: 'absolute', left: 0, right: 0, top: height / 2 - 1, height: 2, backgroundColor: colors.accent }, seam]} />
@@ -156,6 +176,8 @@ export function IntroStage({ t, height, topGlow, bottomGlow, top, bottom, mark, 
           {mark}
         </Animated.View>
       </View>
+      {waiting && <Pulse height={height} />}
+      {/* Au-dessus de tout anneau. */}
       <Animated.View style={[{ position: 'absolute', left: 0, right: 0, top: height / 2 + 54, alignItems: 'center' }, below]}>{chip}</Animated.View>
     </>
   )

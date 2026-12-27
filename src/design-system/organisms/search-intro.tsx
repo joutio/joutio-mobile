@@ -1,17 +1,16 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { StyleSheet, useWindowDimensions, View } from 'react-native'
-import { Easing, ReduceMotion, useSharedValue, withTiming } from 'react-native-reanimated'
-import { scheduleOnRN } from 'react-native-worklets'
 import { MagnifyingGlassIcon } from '../icons'
 import { TopicChip } from '../molecules/topic-chip'
 import { useReducedMotion } from '../motion'
 import { useTheme } from '../theme/theme-provider'
 import type { CategoryCode } from '../tokens.generated'
 import { IntroStage, useCovered } from './intro-stage'
+import { useHeldTimeline } from '../timeline'
 
-/** Durée de la séquence, celle de `VersusIntro`, et milieu de la tenue, où elle attend la page. */
+/** Durée de la séquence, celle de `VersusIntro`, et position de sa scène tenue. */
 const DURATION_MS = 4000
-const HOLD = 0.5
+const HELD = 0.5
 
 export interface SearchIntroProps {
   topic: string
@@ -33,34 +32,9 @@ export function SearchIntro({ topic, category, ready = true, onCovered, onComple
   const reduced = useReducedMotion()
   const window = useWindowDimensions()
   const [height, setHeight] = useState(window.height)
-  const [held, setHeld] = useState(false)
-  // Mouvement réduit : l'état tenu, sans mouvement.
-  const t = useSharedValue(reduced ? HOLD : 0)
+  // Mouvement réduit : l'état tenu, sans mouvement, rendu dès que la suite est prête.
+  const { t, waiting } = useHeldTimeline({ duration: DURATION_MS, elapsedMs: reduced ? DURATION_MS : 0, animated: !reduced, held: HELD, ready, onComplete })
   useCovered(t, onCovered)
-
-  useEffect(() => {
-    if (reduced) {
-      setHeld(true)
-      return
-    }
-    t.value = withTiming(HOLD, { duration: DURATION_MS * HOLD, easing: Easing.linear, reduceMotion: ReduceMotion.Never }, (finished) => {
-      if (finished) scheduleOnRN(setHeld, true)
-    })
-    // Une transition par montage.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  useEffect(() => {
-    if (!held || !ready) return
-    if (reduced) {
-      onComplete?.()
-      return
-    }
-    t.value = withTiming(1, { duration: DURATION_MS * (1 - HOLD), easing: Easing.linear, reduceMotion: ReduceMotion.Never }, (finished) => {
-      if (finished && onComplete) scheduleOnRN(onComplete)
-    })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [held, ready])
 
   return (
     // Les volets prennent les touchers : rien ne se déclenche sous la transition.
@@ -68,6 +42,8 @@ export function SearchIntro({ topic, category, ready = true, onCovered, onComple
       <IntroStage
         t={t}
         height={height}
+        plain
+        waiting={waiting && !reduced}
         mark={<MagnifyingGlassIcon size={34} weight="bold" color={colors.onAccent} />}
         chip={<TopicChip topic={topic} category={category} />}
       />
