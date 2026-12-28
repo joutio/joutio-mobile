@@ -1,14 +1,19 @@
 import { useEffect, type ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
-import Animated, { Easing, useAnimatedReaction, useAnimatedStyle, useSharedValue, withRepeat, withTiming, type SharedValue } from 'react-native-reanimated'
+import Animated, { Easing, ReduceMotion, useAnimatedProps, useAnimatedReaction, useAnimatedStyle, useSharedValue, withRepeat, withTiming, type SharedValue } from 'react-native-reanimated'
+import Svg, { Circle } from 'react-native-svg'
 import { scheduleOnRN } from 'react-native-worklets'
 import { alpha } from '../theme/color'
+import { useReducedMotion } from '../motion'
 import { useTheme } from '../theme/theme-provider'
-import { keyframe } from '../timeline'
+import { EXIT, keyframe, SHUTTER } from '../timeline'
+import { tokens } from '../tokens.generated'
 
 export interface IntroStageProps {
   /** Position dans la séquence, de 0 à 1 (`@keyframes jo-versus-*` du lab). */
   t: SharedValue<number>
+  /** Part de la séquence que dure chaque mouvement des volets. */
+  shutter: number
   height: number
   /** Couleur du halo de chaque volet (palier du joueur, gris neutre en chargement) ; sans valeur, pas de halo. */
   topGlow?: string
@@ -22,8 +27,29 @@ export interface IntroStageProps {
   chip: ReactNode
   /** Les deux volets en `surface` : sans halo pour les distinguer, celui du bas se confondrait avec la page. */
   plain?: boolean
-  /** La scène attend (page ou partie pas encore prête) : un anneau pulse autour du disque. */
+  /** La scène a dû attendre (page ou partie pas encore prête) : un anneau se remplit autour du disque, de 0 à 1. */
+  progress?: number
+  /** La scène attend encore : un anneau pulse autour du disque. */
   waiting?: boolean
+}
+
+const AnimatedCircle = Animated.createAnimatedComponent(Circle)
+const RING = 2 * Math.PI * 42
+
+/** L'attente : l'anneau avance avec ce qui se charge, depuis zéro à son apparition. */
+function Progress({ value }: { value: number }) {
+  const { colors } = useTheme()
+  const reduced = useReducedMotion()
+  const shown = useSharedValue(0)
+  useEffect(() => {
+    shown.value = withTiming(value, { duration: reduced ? 0 : tokens.motion.exit.duration, easing: SHUTTER, reduceMotion: ReduceMotion.Never })
+  }, [shown, value, reduced])
+  const arc = useAnimatedProps(() => ({ strokeDashoffset: RING * (1 - shown.value) }))
+  return (
+    <Svg width={92} height={92} style={{ position: 'absolute', top: -8, left: -8, transform: [{ rotate: '-90deg' }] }}>
+      <AnimatedCircle cx={46} cy={46} r={42} fill="none" stroke={colors.accent} strokeWidth={4} strokeLinecap="round" strokeDasharray={RING} animatedProps={arc} />
+    </Svg>
+  )
 }
 
 /** L'attente : un anneau qui s'élargit et s'efface, sans fin. Sous mouvement réduit, il reste invisible. */
@@ -43,25 +69,25 @@ function Pulse({ height }: { height: number }) {
 }
 
 /** Signale la jonction des volets, une fois. */
-export function useCovered(t: SharedValue<number>, onCovered?: () => void) {
+export function useCovered(t: SharedValue<number>, shutter: number, onCovered?: () => void) {
   useAnimatedReaction(
-    () => t.value >= 0.11,
+    () => t.value >= shutter,
     (covered, before) => {
       if (covered && !before && onCovered) scheduleOnRN(onCovered)
     },
-    [onCovered],
+    [onCovered, shutter],
   )
 }
 
-function Panel({ side, t, height, glow, plain, children }: { side: 'top' | 'bottom'; t: SharedValue<number>; height: number; glow?: string; plain?: boolean; children?: ReactNode }) {
+function Panel({ side, t, shutter, height, glow, plain, children }: { side: 'top' | 'bottom'; t: SharedValue<number>; shutter: number; height: number; glow?: string; plain?: boolean; children?: ReactNode }) {
   const { colors } = useTheme()
   const top = side === 'top'
   const panel = useAnimatedStyle(() => {
     const y = keyframe(t.value, [
-      [0, 1],
-      [0.11, 0],
-      [0.74, 0],
-      [0.85, 1],
+      [0, 1, SHUTTER],
+      [shutter, 0],
+      [0.74, 0, EXIT],
+      [0.74 + shutter, 1],
     ])
     return { transform: [{ translateY: (top ? -1 : 1) * y * height }] }
   })
@@ -84,11 +110,11 @@ function Panel({ side, t, height, glow, plain, children }: { side: 'top' | 'bott
 }
 
 /** Scène commune de `VersusIntro` et `SearchIntro` : volets, couture, disque, anneau et pastille, sur le même minutage. */
-export function IntroStage({ t, height, topGlow, bottomGlow, top, bottom, mark, chip, plain, waiting }: IntroStageProps) {
+export function IntroStage({ t, shutter, height, topGlow, bottomGlow, top, bottom, mark, chip, plain, progress, waiting }: IntroStageProps) {
   const { colors, radius } = useTheme()
   const seam = useAnimatedStyle(() => ({
     opacity: keyframe(t.value, [
-      [0.14, 1],
+      [shutter + 0.02, 1],
       [0.24, 0],
       [0.64, 0],
       [0.7, 1],
@@ -96,8 +122,8 @@ export function IntroStage({ t, height, topGlow, bottomGlow, top, bottom, mark, 
     transform: [
       {
         scaleX: keyframe(t.value, [
-          [0.09, 0],
-          [0.14, 1],
+          [shutter - 0.02, 0],
+          [shutter + 0.02, 1],
           [0.7, 1],
           [0.75, 0],
         ]),
@@ -158,10 +184,10 @@ export function IntroStage({ t, height, topGlow, bottomGlow, top, bottom, mark, 
   })
   return (
     <>
-      <Panel side="top" t={t} height={height / 2} glow={topGlow} plain={plain}>
+      <Panel side="top" t={t} shutter={shutter} height={height / 2} glow={topGlow} plain={plain}>
         {top}
       </Panel>
-      <Panel side="bottom" t={t} height={height / 2} glow={bottomGlow} plain={plain}>
+      <Panel side="bottom" t={t} shutter={shutter} height={height / 2} glow={bottomGlow} plain={plain}>
         {bottom}
       </Panel>
       <Animated.View style={[{ position: 'absolute', left: 0, right: 0, top: height / 2 - 1, height: 2, backgroundColor: colors.accent }, seam]} />
@@ -174,6 +200,8 @@ export function IntroStage({ t, height, topGlow, bottomGlow, top, bottom, mark, 
           ]}
         >
           {mark}
+          {/* Dans le disque : il apparaît, se replie et disparaît avec lui. */}
+          {progress !== undefined && <Progress value={progress} />}
         </Animated.View>
       </View>
       {waiting && <Pulse height={height} />}

@@ -47,6 +47,10 @@ export interface VersusIntroProps {
   elapsedMs?: number
   /** La partie peut être dévoilée : tant que c'est faux, la scène attend au milieu de la tenue. */
   ready?: boolean
+  /** Avancée de la préparation, de 0 à 1, sur l'anneau autour du « VS » quand la scène attend. */
+  progress?: number
+  /** Durée de fermeture et d'ouverture des volets (ms), jeton `shutter` par défaut ; au-delà de 700, le disque paraît avant la jonction. */
+  shutterDuration?: number
   onComplete?: () => void
 }
 
@@ -129,7 +133,7 @@ function useGlow(player: VersusPlayer) {
  * Face-à-face plein écran avant la première manche, et transition vers elle : les volets se ferment sur la page en cours
  * (le salon), qui reste visible jusque-là, puis se rouvrent sur la partie.
  */
-export function VersusIntro({ me, opponent, topic, category, rounds, animated = false, duration = 4000, elapsedMs, ready = true, onCovered, onComplete }: VersusIntroProps) {
+export function VersusIntro({ me, opponent, topic, category, rounds, animated = false, duration = 4000, elapsedMs, ready = true, progress = 0, shutterDuration = tokens.motion.shutter.duration, onCovered, onComplete }: VersusIntroProps) {
   const { colors } = useTheme()
   const reduced = useReducedMotion()
   // La hauteur est la sienne, pas celle de la fenêtre : une bannière en tête la réduit, et les volets la suivent.
@@ -138,11 +142,16 @@ export function VersusIntro({ me, opponent, topic, category, rounds, animated = 
   // État tenu : volets fermés, joueurs, VS et puce visibles (≈ 45 % de la séquence).
   const { t, waiting } = useHeldTimeline({ duration, elapsedMs, animated: animated && !reduced, held: 0.45, ready, onComplete })
 
+  // L'anneau ne paraît que si la scène a dû attendre ; il reste alors jusqu'au repli, rempli.
+  const [waited, setWaited] = useState(false)
+  if (animated && waiting && !waited) setWaited(true)
+
+  const shutter = shutterDuration / duration
   const myGlow = useGlow(me)
   const opponentGlow = useGlow(opponent)
   // Le fond ne masque le dessous qu'une fois les volets joints, et jusqu'à ce qu'ils s'ouvrent.
-  const cover = useAnimatedStyle(() => ({ opacity: t.value >= 0.11 && t.value < 0.7401 ? 1 : 0 }))
-  useCovered(t, onCovered)
+  const cover = useAnimatedStyle(() => ({ opacity: t.value >= shutter && t.value < 0.7401 ? 1 : 0 }))
+  useCovered(t, shutter, onCovered)
 
   return (
     <View
@@ -155,8 +164,10 @@ export function VersusIntro({ me, opponent, topic, category, rounds, animated = 
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.bg }, cover]} />
       <IntroStage
         t={t}
+        shutter={shutter}
         height={height}
-        waiting={animated && waiting}
+        progress={waited ? progress : undefined}
+        waiting={waiting}
         topGlow={myGlow}
         bottomGlow={opponentGlow}
         top={<Player player={me} side="top" t={t} />}

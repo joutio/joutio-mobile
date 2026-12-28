@@ -32,6 +32,8 @@ const ICONS: Record<NotificationType, Icon> = {
   TOPIC_UNPUBLISHED: WarningIcon,
   TOPIC_MEMBER_ADDED: UsersThreeIcon,
   ACCOUNT_SUSPENDED: ShieldWarningIcon,
+  PLAYER_REPORTED: FlagIcon,
+  CONTENT_NOTICE_RECEIVED: FlagIcon,
 }
 
 /** Défi reçu encore à jouer : non lu et pas expiré. Il remonte en tête de sa section. */

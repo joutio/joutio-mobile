@@ -5,15 +5,18 @@ import type { CategoryCode } from '@/design-system'
 export type SearchedTopic = { name: string; category: CategoryCode }
 
 /**
- * Transition « Défier le monde » (`matchmaking.md` § 1) : elle vit au-dessus des pages et sert d'attente. Volets fermés,
- * `arrival` ouvre la recherche ; ils se rouvrent quand la page se dit prête (`reveal`), ou tout de suite après un échec.
+ * Transition « Défier le monde » (`matchmaking.md` § 1) : elle vit au-dessus des pages et sert d'attente. La loupe en
+ * place, `load` crée la recherche et ouvre sa page ; les volets se rouvrent quand elle se dit prête (`reveal`), ou tout de
+ * suite après un échec.
  */
 export const useSearchTransition = create<{
   topic: SearchedTopic | null
-  arrival: (() => void) | null
+  load: (() => void) | null
   ready: boolean
-  start: (topic: SearchedTopic) => void
-  arrive: (arrival: () => void) => void
+  /** Avancée du chargement, de 0 à 1 : la loupe en place, la recherche créée, sa page peinte. Un échec la laisse où elle est. */
+  progress: number
+  start: (topic: SearchedTopic, load: () => void) => void
+  created: () => void
   reveal: () => void
   /** Échec : les volets se rouvrent sur la page de départ, puis `report` signale l'erreur. */
   fail: (report: () => void) => void
@@ -21,16 +24,17 @@ export const useSearchTransition = create<{
   clear: () => void
 }>((set) => ({
   topic: null,
-  arrival: null,
+  load: null,
   ready: false,
+  progress: 0,
   report: null,
-  start: (topic) => set({ topic, arrival: null, ready: false, report: null }),
-  arrive: (arrival) => set({ arrival }),
-  reveal: () => set({ ready: true }),
+  start: (topic, load) => set({ topic, load, ready: false, progress: 0.5, report: null }),
+  created: () => set({ progress: 0.75 }),
+  reveal: () => set({ ready: true, progress: 1 }),
   fail: (report) => set({ ready: true, report }),
   clear: () => set((state) => {
     state.report?.()
-    return { topic: null, arrival: null, ready: false, report: null }
+    return { topic: null, load: null, ready: false, report: null }
   }),
 }))
 

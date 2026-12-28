@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
 import Animated, {
   Easing,
+  FadeIn,
+  Keyframe,
   ReduceMotion,
   useAnimatedReaction,
   useAnimatedStyle,
@@ -9,7 +11,6 @@ import Animated, {
   withDelay,
   withRepeat,
   withTiming,
-  ZoomIn,
 } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
 import WorldMap from '../../../assets/brand/world-map.svg'
@@ -34,8 +35,10 @@ export interface MatchmakingMapProps {
   state?: 'search' | 'found'
   /** Joueurs qui apparaissent pendant la recherche, chacun à un point de terre tiré à chaque apparition. 16 au plus. */
   pins?: readonly MapPlayer[]
-  /** Adversaire trouvé : la carte s'arrête sur lui. */
+  /** Adversaire trouvé : la carte file vers lui, sans revenir en arrière, et s'y arrête. */
   opponent?: MapPlayer & MapSpot & { label?: string }
+  /** La carte est arrivée sur l'adversaire : son épingle tombe, l'écran peut le présenter. */
+  onArrive?: () => void
   /** Vitesse : 1 fait le tour de la carte en 90 s. */
   speed?: number
   /** Hauteur de la zone (la carte fait deux fois sa hauteur en largeur). */
@@ -47,6 +50,37 @@ export interface MatchmakingMapProps {
 const LOOP_MS = 90_000
 /** Démarre sur l'Amérique plutôt que sur le Pacifique. */
 const START = 0.25
+
+/** Trajet minimal vers l'adversaire, en tours de carte : en deçà, on ne verrait pas la carte partir. */
+const MIN_TRAVEL = 0.25
+/** Copies de la carte : un tour de défilement, puis un trajet d'un tour et quart au plus. */
+const COPIES = [0, 1, 2]
+
+const TRAVEL = Easing.bezier(...tokens.motion.travel.easing.points)
+
+/* `jo-map-drop` du lab : la chute suit la courbe `drop`, chaque rebond monte en freinant et retombe en accélérant. */
+const FALL = Easing.bezier(...tokens.motion.drop.easing.points)
+const BOUNCE = Easing.bezier(0, 0.55, 0.45, 1)
+const dropFrom = (height: number) =>
+  new Keyframe({
+    0: { transform: [{ translateY: -0.4 * height }] },
+    55: { transform: [{ translateY: 0 }], easing: FALL },
+    72: { transform: [{ translateY: -18 }], easing: BOUNCE },
+    86: { transform: [{ translateY: 0 }], easing: FALL },
+    93: { transform: [{ translateY: -5 }], easing: BOUNCE },
+    100: { transform: [{ translateY: 0 }], easing: FALL },
+  }).duration(tokens.motion.drop.duration)
+/** Le nom paraît quand l'épingle a touché sa place. */
+const LABEL_IN = FadeIn.delay(tokens.motion.drop.duration * 0.55).duration(tokens.motion.micro.duration)
+
+/**
+ * Position à atteindre depuis `from` : l'adversaire au centre, sur la première copie située au moins à `MIN_TRAVEL` dans
+ * le sens du défilement. `lap` est la largeur d'un tour.
+ */
+function travelTarget(from: number, center: number, position: number, lap: number) {
+  const target = center - position * lap
+  return target - Math.ceil((target - (from - MIN_TRAVEL * lap)) / lap) * lap
+}
 
 const longitude = (lon: number) => (lon + 180) / 360
 const latitude = (lat: number) => (90 - lat) / 180
@@ -102,19 +136,11 @@ function Pin({ player, spot, mapWidth, height, index = 0, found, onCycle }: PinP
     return { opacity, transform: [{ scale }] }
   })
 
-  return (
+  const body = (
     <Animated.View
       renderToHardwareTextureAndroid
-      entering={found && !reduced ? ZoomIn.springify() : undefined}
       style={[
-        {
-          position: 'absolute',
-          left: longitude(spot.lon) * mapWidth - 24,
-          top: latitude(spot.lat) * height - 60,
-          width: 48,
-          height: 60,
-          transformOrigin: 'bottom',
-        },
+        { width: 48, height: 60, transformOrigin: 'bottom' },
         pop,
       ]}
     >
@@ -138,10 +164,20 @@ function Pin({ player, spot, mapWidth, height, index = 0, found, onCycle }: PinP
       </View>
     </Animated.View>
   )
+
+  // La chute porte sur une enveloppe : l'épingle garde sa propre transformation (`pop`).
+  return (
+    <Animated.View
+      entering={found && !reduced ? dropFrom(height) : undefined}
+      style={{ position: 'absolute', left: longitude(spot.lon) * mapWidth - 24, top: latitude(spot.lat) * height - 60 }}
+    >
+      {body}
+    </Animated.View>
+  )
 }
 
-/** Fond de la recherche d'adversaire : défile en recherche, s'arrête sur l'adversaire trouvé. */
-export function MatchmakingMap({ state = 'search', pins = [], opponent, speed = 3, height, width, style }: MatchmakingMapProps) {
+/** Fond de la recherche d'adversaire : défile en recherche, file vers l'adversaire trouvé. */
+export function MatchmakingMap({ state = 'search', pins = [], opponent, speed = 3, onArrive, height, width, style }: MatchmakingMapProps) {
   const t = useT()
   const { colors, radius } = useTheme()
   const reduced = useReducedMotion()
@@ -151,12 +187,29 @@ export function MatchmakingMap({ state = 'search', pins = [], opponent, speed = 
   const [spots, setSpots] = useState(() => pickSpots(PIN_SLOTS))
   const move = useCallback((index: number) => setSpots((current) => current.map((spot, at) => (at === index ? pickSpot(current) : spot))), [])
 
+  // La longitude seule relance le trajet : l'objet `opponent` change à chaque rendu.
+  const target = found ? opponent.lon : undefined
+  const [arrived, setArrived] = useState(false)
+  if (target === undefined && arrived) setArrived(false)
+  const notify = useRef(onArrive)
   useEffect(() => {
-    if (found) {
-      // Centre la carte sur l'adversaire, sur la copie qui laisse la carte déborder des deux côtés.
-      const position = longitude(opponent.lon)
-      const anchor = position < 0.5 ? position + 1 : position
-      offset.value = withTiming(width / 2 - anchor * mapWidth, { duration: reduced ? 0 : tokens.motion.base.duration, reduceMotion: ReduceMotion.Never })
+    notify.current = onArrive
+  })
+  const arrive = useCallback(() => {
+    setArrived(true)
+    notify.current?.()
+  }, [])
+
+  useEffect(() => {
+    if (target !== undefined) {
+      // Depuis l'endroit où le défilement en est, toujours dans son sens.
+      offset.value = withTiming(
+        travelTarget(offset.value, width / 2, longitude(target), mapWidth),
+        { duration: reduced ? 0 : tokens.motion.travel.duration, easing: TRAVEL, reduceMotion: ReduceMotion.Never },
+        (finished) => {
+          if (finished) scheduleOnRN(arrive)
+        },
+      )
       return
     }
     if (reduced) return
@@ -167,7 +220,7 @@ export function MatchmakingMap({ state = 'search', pins = [], opponent, speed = 
       -1,
       false,
     )
-  }, [found, opponent?.lon, mapWidth, width, speed, reduced, offset, opponent])
+  }, [target, mapWidth, width, speed, reduced, offset, arrive])
 
   const strip = useAnimatedStyle(() => ({ transform: [{ translateX: offset.value }] }))
 
@@ -178,11 +231,11 @@ export function MatchmakingMap({ state = 'search', pins = [], opponent, speed = 
       accessibilityLabel={found ? t('ds.opponentFound', { name: opponent.name }) : t('ds.playersMap')}
       style={[{ width, height, overflow: 'hidden', backgroundColor: colors.bg }, style]}
     >
-      <Animated.View style={[{ position: 'absolute', top: 0, bottom: 0, left: 0, width: mapWidth * 2, flexDirection: 'row' }, strip]}>
-        {[0, 1].map((copy) => (
+      <Animated.View style={[{ position: 'absolute', top: 0, bottom: 0, left: 0, width: mapWidth * COPIES.length, flexDirection: 'row' }, strip]}>
+        {COPIES.map((copy) => (
           <View key={copy} style={{ width: mapWidth, height }}>
             <WorldMap width={mapWidth} height={height} color={colors.mapLand} />
-            {found ? (
+            {found && arrived ? (
               <Pin player={opponent} spot={opponent} mapWidth={mapWidth} height={height} found />
             ) : (
               pins.slice(0, PIN_SLOTS).map((player, index) => (
@@ -211,8 +264,9 @@ export function MatchmakingMap({ state = 'search', pins = [], opponent, speed = 
           },
         ]}
       />
-      {found && opponent.label && (
-        <View
+      {found && arrived && opponent.label && (
+        <Animated.View
+          entering={reduced ? undefined : LABEL_IN}
           pointerEvents="none"
           style={{ position: 'absolute', left: 0, right: 0, top: latitude(opponent.lat) * height + tokens.space[3], alignItems: 'center' }}
         >
@@ -221,7 +275,7 @@ export function MatchmakingMap({ state = 'search', pins = [], opponent, speed = 
               {opponent.label}
             </Text>
           </View>
-        </View>
+        </Animated.View>
       )}
     </View>
   )

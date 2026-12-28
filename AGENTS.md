@@ -74,7 +74,8 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
     d'un écran poussé est un chevron ;
   - restent natifs, faute de composant Joutio : sélecteur de date (`@expo/ui`), pager (`@expo/ui/community/pager-view`),
     `KeyboardToolbar`. Restent au système : partage, photothèque, autorisations, connexion sociale, navigateur ;
-  - `TrueSheetOverlay`, couche sans rendu, pose les dialogues et les toasts Joutio au-dessus des feuilles ;
+  - `TrueSheetOverlay`, couche sans rendu, pose les dialogues, les toasts et les transitions plein écran
+    (`AboveSheets`) Joutio au-dessus des feuilles ;
   - tout changement du lab est porté ici et au web dans la même tâche.
 - **Mouvement** : `animateTo()` (jetons `micro`, `base`, `exit`, `sheet`). Sous mouvement réduit,
   la valeur saute à sa cible et `onComplete` est toujours appelé.
@@ -214,7 +215,7 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
 - **Recherche d'adversaire** : créée au geste (`useCreateMatchmaking`), démarrée par son écran une fois les volets de
   `SearchIntro` rouverts (`useSearchStart`) ; sa durée se lit sur elle (`searchSecondsOf`). Apparié, `VersusIntro` se
   ferme sur la recherche sans montrer le salon (`RoomTransition`, `useRoomDuel`) ; adversaire absent ou échec, il
-  s'ouvre sur le salon. Contre le robot (fiche, résultat, repli après une recherche), même chemin : `startFromRoom`.
+  s'ouvre sur « Duel abandonné » (`/matchmaking/aborted`), qui lit la raison sur le salon (`duelAbortOf`). Contre le robot (fiche, résultat, repli après une recherche), même chemin : `startFromRoom`.
 - **Salon** : `useRoomScreen(roomId)` (écran ordinaire) et `useRoomPresence(roomId)`
   (entre et sort ; `refusal`, « Réessayer » = `retry`) ; relance de l'absent sur
   `reminderState(room, …)` et `useRemindRoom` ; la route ne reçoit que `roomId` (et `fromPush`). La bande « Partie en

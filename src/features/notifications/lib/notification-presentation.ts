@@ -25,5 +25,9 @@ export function notificationTitle(notification: Pick<NotificationItem, 'type' | 
         : t('notifications.teamAddedSomeTopic', { name })
     case 'ACCOUNT_SUSPENDED':
       return t('notifications.suspended')
+    case 'PLAYER_REPORTED':
+      return t('notifications.playerReported')
+    case 'CONTENT_NOTICE_RECEIVED':
+      return t('notifications.contentReported')
   }
 }

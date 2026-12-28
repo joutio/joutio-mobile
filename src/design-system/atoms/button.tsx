@@ -29,6 +29,8 @@ export interface ButtonProps extends Omit<PressableScaleProps, 'children' | 'sty
   subtitle?: string
   meta?: string
   loading?: boolean
+  /** Calque peint sur le fond, sous le libellé, découpé aux coins du bouton. */
+  underlay?: ReactNode
   /** Libellé `font-normal` (barres : Annuler, Retour). */
   regular?: boolean
   style?: StyleProp<ViewStyle>
@@ -46,6 +48,7 @@ export function Button({
   subtitle,
   meta,
   loading = false,
+  underlay,
   regular = false,
   disabled,
   style,
@@ -86,6 +89,7 @@ export function Button({
             // Ne s'étire pas dans une colonne ; dans une rangée, passer `alignSelf: 'center'` en `style`.
             alignSelf: full ? 'stretch' : 'flex-start',
           },
+          underlay ? { overflow: 'hidden' } : undefined,
           style,
         ]
       }}
@@ -95,29 +99,32 @@ export function Button({
         const indicator = loading ? <Spinner size={iconSize} color={foreground} /> : IconComponent && <IconComponent size={iconSize} color={foreground} />
         const textVariant = size === 'L' ? 'headline' : 'callout'
         return (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: iconGap, opacity, flexShrink: 1, minWidth: 0 }}>
-            {iconPlacement === 'leading' && indicator}
-            {subtitle ? (
-              <View style={{ alignItems: 'center' }}>
-                <Text variant={textVariant} weight={regular ? '400' : '600'} color={foreground} numberOfLines={1}>
+          <>
+            {underlay}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: iconGap, opacity, flexShrink: 1, minWidth: 0 }}>
+              {iconPlacement === 'leading' && indicator}
+              {subtitle ? (
+                <View style={{ alignItems: 'center' }}>
+                  <Text variant={textVariant} weight={regular ? '400' : '600'} color={foreground} numberOfLines={1}>
+                    {children}
+                  </Text>
+                  <Text variant="caption" color={foreground} style={{ opacity: 0.8 }}>
+                    {subtitle}
+                  </Text>
+                </View>
+              ) : (
+                <Text variant={textVariant} weight={regular ? '400' : '600'} color={foreground} numberOfLines={1} style={{ flexShrink: 1 }}>
                   {children}
                 </Text>
-                <Text variant="caption" color={foreground} style={{ opacity: 0.8 }}>
-                  {subtitle}
+              )}
+              {meta && (
+                <Text variant={textVariant} mono weight="600" color={foreground} style={{ opacity: 0.65 }}>
+                  {meta}
                 </Text>
-              </View>
-            ) : (
-              <Text variant={textVariant} weight={regular ? '400' : '600'} color={foreground} numberOfLines={1} style={{ flexShrink: 1 }}>
-                {children}
-              </Text>
-            )}
-            {meta && (
-              <Text variant={textVariant} mono weight="600" color={foreground} style={{ opacity: 0.65 }}>
-                {meta}
-              </Text>
-            )}
-            {iconPlacement === 'trailing' && indicator}
-          </View>
+              )}
+              {iconPlacement === 'trailing' && indicator}
+            </View>
+          </>
         )
       }}
     </PressableScale>

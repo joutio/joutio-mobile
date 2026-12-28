@@ -1,7 +1,7 @@
 import { Arena, SWOOSH_DURATION_MS, useDuelScreen, VS_DURATION_MS } from '@joutio/client/game'
 import { useEffect, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { VersusIntro } from '@/design-system'
+import { AboveSheets, VersusIntro } from '@/design-system'
 import { readServerNow, useServerClock } from '@/lib/realtime/server-clock'
 import { router } from '@/shared/navigation/router'
 import { useDuelFaces } from '../hooks/use-duel-faces'
@@ -44,8 +44,10 @@ function Transition({ gameId }: { gameId: string }) {
 
   if (skip || start === null || start.elapsed === null) return null
   return (
-    <View style={StyleSheet.absoluteFill}>
-      <VersusIntro {...versus} animated duration={DURATION_MS} elapsedMs={start.elapsed} onCovered={open} onComplete={clear} />
-    </View>
+    <AboveSheets>
+      <View style={StyleSheet.absoluteFill}>
+        <VersusIntro {...versus} animated duration={DURATION_MS} elapsedMs={start.elapsed} onCovered={open} onComplete={clear} />
+      </View>
+    </AboveSheets>
   )
 }

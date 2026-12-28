@@ -100,26 +100,26 @@ export function useStartMatchmaking({ replace = false }: LaunchOptions = {}) {
   return {
     isPending: start.isPending || start.isSuccess,
     mutate: (topicId: string, { intro, ...then }: Then & { intro?: SearchedTopic } = {}) => {
-      if (intro) {
-        transition.start(intro)
-        then.onSuccess?.()
+      const launch = () => {
+        // Le temps de la réponse sert à dessiner les avatars de la carte, sans retarder la requête.
+        requestIdleCallback(() => searchPlayers())
+        // `mutateAsync` : la suite est jouée même si la fiche a été quittée entre-temps.
+        void start.mutateAsync({ body: { topicId } }).then(
+          ({ matchmakingId }) => {
+            if (intro) transition.created()
+            else then.onSuccess?.()
+            router[replace ? 'replace' : 'push']({ pathname: '/matchmaking/[matchmakingId]', params: { matchmakingId } })
+          },
+          (error) => {
+            const report = () => toastError(error, t('play.matchmakingError'))
+            if (intro) transition.fail(report)
+            else report()
+          },
+        )
       }
-      // Le temps de la réponse sert à dessiner les avatars de la carte, sans retarder la requête.
-      requestIdleCallback(() => searchPlayers())
-      // `mutateAsync` : la suite est jouée même si la fiche a été quittée entre-temps.
-      void start.mutateAsync({ body: { topicId } }).then(
-        ({ matchmakingId }) => {
-          const open = () => router[replace ? 'replace' : 'push']({ pathname: '/matchmaking/[matchmakingId]', params: { matchmakingId } })
-          if (intro) return transition.arrive(open)
-          then.onSuccess?.()
-          open()
-        },
-        (error) => {
-          const report = () => toastError(error, t('play.matchmakingError'))
-          if (intro) transition.fail(report)
-          else report()
-        },
-      )
+      if (!intro) return launch()
+      transition.start(intro, launch)
+      then.onSuccess?.()
     },
   }
 }

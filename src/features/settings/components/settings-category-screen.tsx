@@ -53,7 +53,7 @@ import { toastError } from '@/lib/errors'
 type NotificationCategory = SettingsScreen['disabledNotificationCategories'][number]
 
 const PAGES: readonly SettingsPage[] = ['account', 'privacy', 'notifications', 'game', 'display', 'help']
-const SUPPORT = 'mailto:contact@joutio.com'
+const SUPPORT = 'mailto:contacts@joutio.com'
 
 const openPage = (path: string) => () => void WebBrowser.openBrowserAsync(`${config.siteUrl}${path}`)
 

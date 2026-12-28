@@ -3,15 +3,25 @@ import { Easing, ReduceMotion, useSharedValue, withDelay, withTiming, type Share
 import { scheduleOnRN } from 'react-native-worklets'
 import { tokens } from './tokens.generated'
 
-/** Étape d'une keyframe : `[position de 0 à 1 dans la séquence, valeur]`. */
-export type Stop = readonly [number, number]
+/**
+ * Étape d'une keyframe : `[position de 0 à 1 dans la séquence, valeur]`, puis au besoin la courbe du segment qui en part
+ * (`animation-timing-function` d'une keyframe) ; `base` sans elle.
+ */
+export type Stop = readonly [number, number, ((progress: number) => number)?]
 
-const [x1, y1, x2, y2] = tokens.motion.base.easing.type === 'bezier' ? tokens.motion.base.easing.points : [0.32, 0.72, 0, 1]
-const BASE = Easing.bezierFn(x1, y1, x2, y2)
+const curveOf = ({ easing }: (typeof tokens.motion)['base' | 'shutter' | 'exit']) => {
+  const [x1, y1, x2, y2] = easing.points
+  return Easing.bezierFn(x1, y1, x2, y2)
+}
+const BASE = curveOf(tokens.motion.base)
+/** Volets qui se ferment : ils accélèrent puis freinent à la jonction. */
+export const SHUTTER = curveOf(tokens.motion.shutter)
+/** Ce qui quitte l'écran en accélérant. */
+export const EXIT = curveOf(tokens.motion.exit)
 
 /**
  * Valeur d'une keyframe CSS (`@keyframes` du lab) à la position `t` : interpolation entre les deux étapes qui
- * l'encadrent, avec l'easing `base` sur chaque segment, comme `animation-timing-function` en CSS.
+ * l'encadrent, avec la courbe de chaque segment, comme `animation-timing-function` en CSS.
  */
 export function keyframe(t: number, stops: readonly Stop[]): number {
   'worklet'
@@ -25,7 +35,7 @@ export function keyframe(t: number, stops: readonly Stop[]): number {
     if (t <= to[0]) {
       const span = to[0] - from[0]
       const local = span <= 0 ? 1 : (t - from[0]) / span
-      return from[1] + (to[1] - from[1]) * BASE(local)
+      return from[1] + (to[1] - from[1]) * (from[2] ?? BASE)(local)
     }
   }
   return stops[stops.length - 1]?.[1] ?? 0
@@ -77,7 +87,8 @@ export function useTimeline({
 const HOLD_AT = 0.5
 
 /**
- * Comme `useTimeline`, avec une pause au milieu de la tenue tant que la suite n'est pas `ready` ; `waiting` le dit.
+ * Comme `useTimeline`, avec une pause au milieu de la tenue tant que la suite n'est pas `ready` ; `held` dit que ce
+ * milieu est atteint, `waiting` qu'elle y attend.
  * Sans `animated`, elle reste sur `held` et finit quand le temps est passé et la suite prête.
  */
 export function useHeldTimeline({
@@ -94,7 +105,7 @@ export function useHeldTimeline({
   held: number
   ready: boolean
   onComplete?: () => void
-}): { t: SharedValue<number>; waiting: boolean } {
+}): { t: SharedValue<number>; held: boolean; waiting: boolean } {
   const start = useRef(Math.min(1, Math.max(0, elapsedMs / duration))).current
   const t = useSharedValue(animated ? start : held)
   const [reached, setReached] = useState(false)
@@ -137,5 +148,5 @@ export function useHeldTimeline({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reached, ready])
 
-  return { t, waiting: reached && !ready }
+  return { t, held: reached, waiting: reached && !ready }
 }

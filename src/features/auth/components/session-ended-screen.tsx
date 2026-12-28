@@ -6,7 +6,7 @@ import type { SessionEndReason, SuspensionInfo } from '@/shared/types/session'
 import type { Language } from '@joutio/client/core/types'
 import { formatDate, isMessageKey, translate, useLanguage, useT } from '@/lib/i18n'
 
-const SUPPORT = 'mailto:contact@joutio.com'
+const SUPPORT = 'mailto:contacts@joutio.com'
 
 /** Motif de suspension (`UserSuspensionReason` d'identity) en toutes lettres ; un code inconnu n'affiche aucun motif. */
 function reasonLabel(language: Language, reason: string | null | undefined): string | undefined {

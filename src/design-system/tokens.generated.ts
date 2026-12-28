@@ -444,6 +444,42 @@ export const tokens = {
         "dampingRatio": 0.86
       }
     },
+    "shutter": {
+      "duration": 520,
+      "easing": {
+        "type": "bezier",
+        "points": [
+          0.65,
+          0,
+          0.35,
+          1
+        ]
+      }
+    },
+    "travel": {
+      "duration": 1200,
+      "easing": {
+        "type": "bezier",
+        "points": [
+          0.65,
+          0,
+          0.35,
+          1
+        ]
+      }
+    },
+    "drop": {
+      "duration": 700,
+      "easing": {
+        "type": "bezier",
+        "points": [
+          0.55,
+          0,
+          1,
+          0.45
+        ]
+      }
+    },
     "celebration": {
       "duration": 700,
       "easing": {

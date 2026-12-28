@@ -46,6 +46,7 @@ export default function AppLayout() {
           {/* Salon : page classique avec retour. Matchmaking et duel gardent leur présentation immersive. */}
           <Stack.Screen name="room/[roomId]" options={{ presentation: 'card' }} />
           <Stack.Screen name="matchmaking/[matchmakingId]" options={{ animation: 'fade', gestureEnabled: false }} />
+          <Stack.Screen name="matchmaking/aborted" options={{ animation: 'fade' }} />
           <Stack.Screen name="duel/[gameId]" options={{ animation: 'fade', gestureEnabled: false }} />
           {/* Résultat d'une partie passée, ouvert depuis l'historique : le retour ramène à la liste. */}
           <Stack.Screen name="result/[gameId]/index" options={{ animation: 'fade' }} />
