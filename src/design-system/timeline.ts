@@ -97,6 +97,7 @@ export function useHeldTimeline({
   animated,
   held,
   ready,
+  stays = false,
   onComplete,
 }: {
   duration: number
@@ -104,9 +105,11 @@ export function useHeldTimeline({
   animated: boolean
   held: number
   ready: boolean
+  /** La séquence s'arrête à la tenue : c'est l'écran suivant qui la recouvre. */
+  stays?: boolean
   onComplete?: () => void
 }): { t: SharedValue<number>; held: boolean; waiting: boolean } {
-  const start = useRef(Math.min(1, Math.max(0, elapsedMs / duration))).current
+  const start = useRef(Math.min(stays ? HOLD_AT : 1, Math.max(0, elapsedMs / duration))).current
   const t = useSharedValue(animated ? start : held)
   const [reached, setReached] = useState(false)
   const complete = useRef(onComplete)
@@ -137,7 +140,7 @@ export function useHeldTimeline({
   }, [])
 
   useEffect(() => {
-    if (!reached || !ready) return
+    if (!reached || !ready || stays) return
     const done = () => complete.current?.()
     if (!animated) return done()
     const from = Math.max(start, HOLD_AT)
@@ -146,7 +149,7 @@ export function useHeldTimeline({
       if (finished) scheduleOnRN(done)
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reached, ready])
+  }, [reached, ready, stays])
 
   return { t, held: reached, waiting: reached && !ready }
 }

@@ -15,7 +15,7 @@ import {
 } from '@joutio/client/game'
 import { useLocalSearchParams, usePreventRemove } from 'expo-router'
 import { memo, useEffect, useRef, useState, type ReactNode } from 'react'
-import { AccessibilityInfo, View } from 'react-native'
+import { AccessibilityInfo, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
   Banner,
@@ -118,6 +118,13 @@ export function DuelScreen() {
   // Fin de partie : la scène décide (`sceneAt`). `GAME_ENDED` arrive avec la clôture de la dernière manche, dont la
   // révélation reste affichée `RESULT_DELAY_MS` pour que le joueur voie son verdict ; abandon ou annulation : tout de suite.
   const finished = scene.kind === 'result'
+
+  // Le face-à-face de la transition reste jusqu'à ce que la partie dépasse sa fenêtre : l'arène prend alors le relais.
+  const handOver = useVersusTransition((state) => state.handOver)
+  const pastVersus = scene.kind !== 'waiting' && scene.kind !== 'vs' && scene.kind !== 'swoosh'
+  useEffect(() => {
+    if (pastVersus) handOver(gameId)
+  }, [pastVersus, gameId, handOver])
   // Le résultat n'est plus immersif : toasts et proposition de revanche y sont de nouveau affichés.
   useToastSuppression(!finished)
 
@@ -196,8 +203,13 @@ export function DuelScreen() {
 
   const results = roundResults(game, arena.roundIndex)
 
-  const versus = !introduced && (scene.kind === 'vs' || scene.kind === 'swoosh')
+  const versusScene = scene.kind === 'vs' || scene.kind === 'swoosh'
   const versusElapsed = scene.kind === 'vs' ? scene.elapsedMs : scene.kind === 'swoosh' ? VS_DURATION_MS + scene.elapsedMs : 0
+  const announcing = scene.kind === 'roundIntro' && introDone !== scene.round
+  const introElapsed = scene.kind === 'roundIntro' && scene.elapsedMs > LATE_JOIN_MS ? scene.elapsedMs : 0
+  // Manche 1 : le face-à-face reste dessous jusqu'à ce que l'annonce le couvre, et l'arène n'est posée qu'alors.
+  const opening = announcing && scene.round === 0 && introCovered !== 0
+  const versus = versusScene || opening
 
   // L'arène reste montée pendant les intros de manche : l'intro la recouvre puis se retire, sans écran vide si la
   // manche suivante (`ROUND_STARTED`) arrive un peu après la fin de l'intro.
@@ -245,14 +257,29 @@ export function DuelScreen() {
         />
       )}
       <View style={{ flex: 1, backgroundColor: colors.bg, overflow: 'hidden' }}>
+        {versus && (
+          // Avant le contenu : l'annonce de manche passe par-dessus.
+          <RoundUnder playing={opening} duration={ROUND_INTRO_MS} elapsedMs={introElapsed} style={StyleSheet.absoluteFill}>
+            <VersusIntro
+              {...faces}
+              animated
+              stays
+              progress={1}
+              duration={VS_DURATION_MS + SWOOSH_DURATION_MS}
+              // Déjà joué par la transition, ou arrivé après sa fenêtre : la scène est en place.
+              elapsedMs={!introduced && versusScene ? versusElapsed : VS_DURATION_MS + SWOOSH_DURATION_MS}
+            />
+          </RoundUnder>
+        )}
         {playing && (
           // Sous l'annonce de manche, l'arène suit le volet en parallaxe.
           <RoundUnder
-            playing={scene.kind === 'roundIntro' && introDone !== scene.round}
+            playing={announcing}
             duration={ROUND_INTRO_MS}
-            elapsedMs={scene.kind === 'roundIntro' && scene.elapsedMs > LATE_JOIN_MS ? scene.elapsedMs : 0}
+            elapsedMs={introElapsed}
             style={{ flex: 1 }}
           >
+          {!opening && (
           <Held frozen={scene.kind === 'roundIntro' && introDone !== scene.round && introCovered !== scene.round}>
           <View style={{ flex: 1, paddingTop: forfeitIn === null ? screenTop : 0 }}>
             <TimerBar
@@ -310,6 +337,7 @@ export function DuelScreen() {
             </View>
           </View>
           </Held>
+          )}
           </RoundUnder>
         )}
         {scene.kind === 'roundIntro' && introDone !== scene.round && (
@@ -323,18 +351,9 @@ export function DuelScreen() {
             bonus={scene.bonus}
             animated
             duration={ROUND_INTRO_MS}
-            elapsedMs={scene.elapsedMs > LATE_JOIN_MS ? scene.elapsedMs : 0}
+            elapsedMs={introElapsed}
             onCovered={() => setIntroCovered(scene.round)}
             onComplete={() => setIntroDone(scene.round)}
-          />
-        )}
-        {versus && (
-          <VersusIntro
-            key="versus"
-            {...faces}
-            animated
-            duration={VS_DURATION_MS + SWOOSH_DURATION_MS}
-            elapsedMs={versusElapsed}
           />
         )}
         {scene.kind === 'waiting' && (

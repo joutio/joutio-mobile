@@ -17,7 +17,7 @@ export function VersusTransitionHost() {
   return gameId && <Transition key={gameId} gameId={gameId} />
 }
 
-/** Le salon reste visible tant que la partie se lit, puis jusqu'à la fermeture des volets ; l'arène s'ouvre derrière. */
+/** Le salon reste visible tant que la partie se lit, puis jusqu'à la fermeture des volets ; l'arène se pose derrière. */
 function Transition({ gameId }: { gameId: string }) {
   const clear = useVersusTransition((state) => state.clear)
   useServerClock()
@@ -46,7 +46,7 @@ function Transition({ gameId }: { gameId: string }) {
   return (
     <AboveSheets>
       <View style={StyleSheet.absoluteFill}>
-        <VersusIntro {...versus} animated duration={DURATION_MS} elapsedMs={start.elapsed} onCovered={open} onComplete={clear} />
+        <VersusIntro {...versus} animated stays progress={1} duration={DURATION_MS} elapsedMs={start.elapsed} onCovered={open} />
       </View>
     </AboveSheets>
   )

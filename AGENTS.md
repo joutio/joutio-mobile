@@ -214,7 +214,8 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
   reçue : `IncomingRematch` (`incomingRematch` de la coque).
 - **Recherche d'adversaire** : créée au geste (`useCreateMatchmaking`), démarrée par son écran une fois les volets de
   `SearchIntro` rouverts (`useSearchStart`) ; sa durée se lit sur elle (`searchSecondsOf`). Apparié, `VersusIntro` se
-  ferme sur la recherche sans montrer le salon (`RoomTransition`, `useRoomDuel`) ; adversaire absent ou échec, il
+  ferme sur la recherche sans montrer le salon (`RoomTransition`, `useRoomDuel`) et reste jusqu'à l'annonce de la
+  manche 1 (`stays`, `handOver` par l'arène) ; adversaire absent ou échec, il
   s'ouvre sur « Duel abandonné » (`/matchmaking/aborted`), qui lit la raison sur le salon (`duelAbortOf`). Contre le robot (fiche, résultat, repli après une recherche), même chemin : `startFromRoom`.
 - **Salon** : `useRoomScreen(roomId)` (écran ordinaire) et `useRoomPresence(roomId)`
   (entre et sort ; `refusal`, « Réessayer » = `retry`) ; relance de l'absent sur

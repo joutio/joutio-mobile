@@ -27,6 +27,8 @@ export interface IntroStageProps {
   plain?: boolean
   /** La scène a dû attendre (page ou partie pas encore prête) : un anneau se remplit autour du disque, de 0 à 1. */
   progress?: number
+  /** L'anneau est plein à l'écran (remplissage terminé). */
+  onFilled?: (filled: boolean) => void
   /** Durée de remplissage de l'anneau (ms). */
   fill?: number
   /** La scène attend encore : un anneau pulse autour du disque. */
@@ -37,13 +39,15 @@ const AnimatedCircle = Animated.createAnimatedComponent(Circle)
 const RING = 2 * Math.PI * 42
 
 /** L'attente : l'anneau avance avec ce qui se charge, depuis zéro à son apparition. */
-function Progress({ value, duration }: { value: number; duration: number }) {
+function Progress({ value, duration, onFilled }: { value: number; duration: number; onFilled?: (filled: boolean) => void }) {
   const { colors } = useTheme()
   const reduced = useReducedMotion()
   const shown = useSharedValue(0)
   useEffect(() => {
-    shown.value = withTiming(value, { duration: reduced ? 0 : duration, easing: SHUTTER, reduceMotion: ReduceMotion.Never })
-  }, [shown, value, duration, reduced])
+    shown.value = withTiming(value, { duration: reduced ? 0 : duration, easing: SHUTTER, reduceMotion: ReduceMotion.Never }, (finished) => {
+      if (finished && value === 1 && onFilled) scheduleOnRN(onFilled, true)
+    })
+  }, [shown, value, duration, reduced, onFilled])
   const arc = useAnimatedProps(() => ({ strokeDashoffset: RING * (1 - shown.value) }))
   return (
     <Svg width={92} height={92} style={{ position: 'absolute', top: -8, left: -8, transform: [{ rotate: '-90deg' }] }}>
@@ -110,7 +114,7 @@ function Panel({ side, t, shutter, height, glow, plain, children }: { side: 'top
 }
 
 /** Scène commune de `VersusIntro` et `SearchIntro` : volets, couture, disque et anneau, sur le même minutage. */
-export function IntroStage({ t, shutter, height, topGlow, bottomGlow, top, bottom, mark, plain, progress, fill = tokens.motion.exit.duration, waiting }: IntroStageProps) {
+export function IntroStage({ t, shutter, height, topGlow, bottomGlow, top, bottom, mark, plain, progress, onFilled, fill = tokens.motion.exit.duration, waiting }: IntroStageProps) {
   const { colors, radius } = useTheme()
   const seam = useAnimatedStyle(() => ({
     opacity: keyframe(t.value, [
@@ -192,7 +196,7 @@ export function IntroStage({ t, shutter, height, topGlow, bottomGlow, top, botto
         >
           {mark}
           {/* Dans le disque : il apparaît, se replie et disparaît avec lui. */}
-          {progress !== undefined && <Progress value={progress} duration={fill} />}
+          {progress !== undefined && <Progress value={progress} duration={fill} onFilled={onFilled} />}
         </Animated.View>
       </View>
       {waiting && <Pulse height={height} />}
