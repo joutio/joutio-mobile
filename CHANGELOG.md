@@ -1,3 +1,9 @@
+## [0.24.0](https://github.com/joutio/joutio-mobile/compare/v0.23.0...v0.24.0) (2026-12-28)
+
+### Features
+
+* **duel:** open the versus on the first round announcement and search from the result ([1f9a18a](https://github.com/joutio/joutio-mobile/commit/1f9a18af84005ef277ae27e2c58fc0cbd3ab0d6f))
+
 ## [0.23.0](https://github.com/joutio/joutio-mobile/compare/v0.22.1...v0.23.0) (2026-12-28)
 
 ### Features
