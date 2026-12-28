@@ -1,5 +1,6 @@
 import { View, type StyleProp, type ViewStyle } from 'react-native'
 import { CategoryIcon } from '../atoms/category-icon'
+import { mix, tint } from '../theme/color'
 import { useTheme } from '../theme/theme-provider'
 import { tokens, type CategoryCode } from '../tokens.generated'
 import { Text } from '../atoms/text'
@@ -12,7 +13,7 @@ export interface TopicChipProps {
   style?: StyleProp<ViewStyle>
 }
 
-/** Le sujet d'un duel, partout le même : icône d'univers en pastille ronde, puis son nom. */
+/** Le sujet d'un duel, partout le même : la pastille d'un univers sur `joutio.com`, son icône teintée puis le nom. */
 export function TopicChip({ topic, category, detail, style }: TopicChipProps) {
   const { colors, radius, categoryColor } = useTheme()
   return (
@@ -22,22 +23,25 @@ export function TopicChip({ topic, category, detail, style }: TopicChipProps) {
           flexDirection: 'row',
           alignItems: 'center',
           maxWidth: '100%',
+          minHeight: 44,
           gap: tokens.space[3],
-          paddingVertical: tokens.space[2],
-          paddingLeft: tokens.space[2],
-          paddingRight: tokens.space[4],
+          paddingVertical: 6,
+          paddingLeft: 6,
+          paddingRight: tokens.space[5],
           borderRadius: radius.full,
-          backgroundColor: colors.raised,
+          borderWidth: 1,
+          borderColor: colors.border,
+          backgroundColor: colors.surface,
         },
         style,
       ]}
     >
       <View
-        style={{ width: 24, height: 24, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: categoryColor(category) }}
+        style={{ width: 32, height: 32, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: tint(categoryColor(category)) }}
       >
-        <CategoryIcon category={category} size={12} weight="fill" color={colors.onAccent} />
+        <CategoryIcon category={category} size={18} weight="fill" color={mix(categoryColor(category), colors.text, 0.7)} />
       </View>
-      <Text variant="caption" weight="600" numberOfLines={1} style={{ flexShrink: 1 }}>
+      <Text variant="callout" weight="600" numberOfLines={1} style={{ flexShrink: 1 }}>
         {detail ? `${topic} · ${detail}` : topic}
       </Text>
     </View>

@@ -9,20 +9,23 @@ import { useTheme } from '../theme/theme-provider'
 export type CountdownButtonProps = Omit<ButtonProps, 'meta' | 'underlay'> & {
   /** Temps laissé pour appuyer, en ms : à la fin, l'action annoncée par l'écran part. Compté depuis le montage. */
   countdown: number
+  /** À faux, le temps ne court pas encore : les secondes entières et le fond plein, le bouton déjà utilisable. */
+  running?: boolean
 }
 
 /** Fond qui se vide vers la gauche, à vitesse constante (`jo-countdown` du lab). */
-function Drain({ duration, color }: { duration: number; color: string }) {
+function Drain({ duration, color, running }: { duration: number; color: string; running: boolean }) {
   const left = useSharedValue(1)
   useEffect(() => {
+    if (!running) return
     left.value = withTiming(0, { duration, easing: Easing.linear, reduceMotion: ReduceMotion.Never })
-  }, [left, duration])
+  }, [left, duration, running])
   const style = useAnimatedStyle(() => ({ transform: [{ scaleX: left.value }] }))
   return <Animated.View style={[StyleSheet.absoluteFill, { opacity: 0.15, backgroundColor: color, transformOrigin: 'left' }, style]} />
 }
 
 /** Bouton qui dit combien de temps il reste pour l'utiliser : les secondes, et un fond qui se vide. */
-export function CountdownButton({ countdown, loading, variant = 'filled', tone = 'accent', ...props }: CountdownButtonProps) {
+export function CountdownButton({ countdown, running = true, loading, variant = 'filled', tone = 'accent', ...props }: CountdownButtonProps) {
   const { colors } = useTheme()
   const reduced = useReducedMotion()
   const [seconds, setSeconds] = useState(() => Math.ceil(countdown / 1000))
@@ -31,10 +34,11 @@ export function CountdownButton({ countdown, loading, variant = 'filled', tone =
   useEffect(() => {
     if (loading) return
     setSeconds(Math.ceil(countdown / 1000))
+    if (!running) return
     const end = Date.now() + countdown
     const timer = setInterval(() => setSeconds(Math.max(0, Math.ceil((end - Date.now()) / 1000))), 100)
     return () => clearInterval(timer)
-  }, [countdown, loading])
+  }, [countdown, running, loading])
 
   return (
     <Button
@@ -43,7 +47,7 @@ export function CountdownButton({ countdown, loading, variant = 'filled', tone =
       tone={tone}
       loading={loading}
       meta={`${seconds} s`}
-      underlay={loading || reduced ? undefined : <Drain duration={countdown} color={buttonColors(colors, variant, tone, false, false).foreground} />}
+      underlay={loading || reduced ? undefined : <Drain duration={countdown} running={running} color={buttonColors(colors, variant, tone, false, false).foreground} />}
     />
   )
 }

@@ -1,25 +1,24 @@
-import { useCreateTopic } from '@joutio/client/workshop'
+import { draftRefusalOf, useNewTopic, type CreationQuotaItem } from '@joutio/client/workshop'
 import { FloatingButton, PlusIcon } from '@/design-system'
 import { useT } from '@/lib/i18n'
 import { router } from '@/shared/navigation/router'
-import { useWorkshopCommand } from '../hooks/use-authoring'
+import { announceRefusal } from '../hooks/use-authoring'
 
-/** Bouton flottant de l'onglet Création : crée un brouillon vide et l'ouvre sur Mon sujet. */
-export function CreateTopicButton() {
+/** Bouton flottant de l'onglet Création : ouvre un sujet vide, enregistré plus tard. */
+export function CreateTopicButton({ quota }: { quota: CreationQuotaItem }) {
   const t = useT()
-  const createTopic = useCreateTopic()
-  const create = useWorkshopCommand({ error: 'workshop.createError' })
-  const submit = () => {
-    let topicId = ''
-    create.run(
-      async () => {
-        topicId = (await createTopic.mutateAsync({})).topicId
-      },
-      () => router.push({ pathname: '/workshop/[id]', params: { id: topicId } }),
-    )
-  }
+  const reset = useNewTopic((state) => state.reset)
   return (
-    <FloatingButton icon={PlusIcon} loading={create.pending} onPress={submit}>
+    <FloatingButton
+      icon={PlusIcon}
+      onPress={() => {
+        // Le plafond de brouillons se juge ici, avant toute saisie.
+        const refusal = draftRefusalOf(quota)
+        if (refusal) return announceRefusal(refusal, t('workshop.createError'))
+        reset()
+        router.push('/workshop/new')
+      }}
+    >
       {t('workshop.create')}
     </FloatingButton>
   )

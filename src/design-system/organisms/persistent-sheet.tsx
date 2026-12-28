@@ -102,7 +102,8 @@ export function PersistentSheet({ label, detent, onDetentChange, header, footer,
           <View
             style={{
               paddingHorizontal: tokens.space[5],
-              paddingVertical: tokens.space[4],
+              paddingTop: tokens.space[4],
+              paddingBottom: tokens.space[6],
               borderTopWidth: HAIRLINE,
               borderColor: colors.border,
               backgroundColor: colors.surface,

@@ -17,25 +17,17 @@ import { useState } from 'react'
 import { View } from 'react-native'
 import {
   Button,
-  CrownSimpleIcon,
   FileDashedIcon,
   TrashIcon,
   Screen,
   showDialog,
-  ImageIcon,
-  ImagePicker,
   ListChecksIcon,
   ListGroup,
   ListRow,
-  MobileSheet,
   ParallaxScreen,
-  PencilSimpleIcon,
   Pill,
   SectionHeader,
   ShieldCheckIcon,
-  SquaresFourIcon,
-  StickerIcon,
-  TextAlignLeftIcon,
   Text,
   toCategoryCode,
   tokens,
@@ -43,21 +35,17 @@ import {
   type CategoryCode,
   ProgressBar,
   Notice,
-  toast,
 } from '@/design-system'
-import { pickImage, uploadImage } from '@/features/media/media-service'
 import { useCreationQuota, useWorkshopCommand } from '../hooks/use-authoring'
 import { FrozenNotice } from './frozen-notice'
 import { LeaveTopicButton } from './leave-topic-button'
+import { TopicImageSheets } from './topic-image-sheets'
+import { TopicRows } from './topic-rows'
 import { OwnQuestions, WriterTeam } from './writer-sections'
 import { UniverseSheet, universeLabel } from './topic-sheets'
 import { useRefreshActive } from '@/shared/hooks/use-refresh-active'
 import { useLanguage, useT } from '@/lib/i18n'
 import { errorText } from '@/lib/errors'
-import { toastError } from '@/lib/errors'
-
-/** Vignette d'un sujet : paysage, comme `TopicCard`. */
-const THUMBNAIL_ASPECT: [number, number] = [16, 9]
 
 type TopicSheet = 'universe' | 'image' | 'pictogram'
 
@@ -100,9 +88,6 @@ export function MyTopicScreen() {
   const unpublish = useWorkshopCommand({ error: 'workshop.draftError' })
   const remove = useWorkshopCommand({ success: 'workshop.deleted', error: 'workshop.deleteError' })
   const [sheet, setSheet] = useState<TopicSheet>()
-  // Avancement de l'envoi d'image (0 à 100) ; `undefined` hors envoi.
-  const [progress, setProgress] = useState<number | undefined>(undefined)
-  const uploading = progress !== undefined
   const close = () => setSheet(undefined)
   const path = { topicId }
   const name = data ? workshopTopicName(data.names, language, t) : (params.name ?? '')
@@ -122,43 +107,6 @@ export function MyTopicScreen() {
   const ready = data !== undefined && missing.length === 0
   // Nom et univers présents, seules les questions manquent : leur avancement le dit mieux qu'une phrase.
   const onlyQuestions = !data || (data.category !== null && Boolean(data.names.fr || data.names.en))
-
-  const uploadThen = async (asset: Parameters<typeof uploadImage>[0], onUploaded: (url: string) => void, failure: (error: unknown) => void) => {
-    setProgress(0)
-    try {
-      const media = await uploadImage(asset, setProgress)
-      onUploaded(media.url)
-    } catch (error) {
-      failure(error)
-    } finally {
-      setProgress(undefined)
-    }
-  }
-
-  const pickThumbnail = async () => {
-    const asset = await pickImage(THUMBNAIL_ASPECT)
-    if (!asset) return
-    await uploadThen(
-      asset,
-      (url) => banner.run(() => updateBanner.mutateAsync({ path, body: { url } }), close),
-      (error) => toastError(error, t('mobile.authoring.thumbnailUploadFailed')),
-    )
-  }
-
-  // Pictogramme : PNG carré seulement (transparence conservée) ; les SVG sont réservés au seed.
-  const pickPictogram = async () => {
-    const asset = await pickImage([1, 1], { crop: false })
-    if (!asset) return
-    if (asset.mimeType && asset.mimeType !== 'image/png') {
-      toast.error(t('mobile.authoring.pictogramPng'), { description: t('mobile.authoring.pictogramSquare') })
-      return
-    }
-    await uploadThen(
-      asset,
-      (url) => pictogram.run(() => updatePictogram.mutateAsync({ path, body: { url } }), close),
-      (error) => toastError(error, t('mobile.authoring.pictogramUploadFailed')),
-    )
-  }
 
   // Un sujet supprimé se relit avant le départ de l'écran : ce qui est déjà lu reste affiché.
   if (screen.isError && !screen.data)
@@ -274,51 +222,15 @@ export function MyTopicScreen() {
           {manager && (
             <View style={{ gap: tokens.space[3] }}>
               <SectionHeader title={t('pending.topic')} />
-              <ListGroup surface="surface">
-                <ListRow
-                  icon={PencilSimpleIcon}
-                  label={t('workshop.name')}
-                  control={editable ? 'chevron' : 'none'}
-                  disabled={!editable}
-                  onPress={editable ? () => router.push({ pathname: `${base}/name`, params: { id: topicId } }) : undefined}
-                />
-                <ListRow
-                  icon={TextAlignLeftIcon}
-                  label={t('workshop.description')}
-                  control={editable ? 'chevron' : 'none'}
-                  disabled={!editable}
-                  onPress={editable ? () => router.push({ pathname: `${base}/description`, params: { id: topicId } }) : undefined}
-                />
-                <ListRow
-                  icon={SquaresFourIcon}
-                  label={t('topics.universes')}
-                  control={editable ? 'chevron' : 'none'}
-                  disabled={!editable}
-                  onPress={editable ? () => setSheet('universe') : undefined}
-                />
-                <ListRow
-                  icon={ImageIcon}
-                  label={t('workshop.thumbnail')}
-                  control={editable ? 'chevron' : 'none'}
-                  disabled={!editable}
-                  onPress={editable ? () => setSheet('image') : undefined}
-                />
-                <ListRow
-                  icon={StickerIcon}
-                  label={t('workshop.pictogram')}
-                  control={editable ? 'chevron' : 'none'}
-                  disabled={!editable}
-                  onPress={editable ? () => setSheet('pictogram') : undefined}
-                />
-                <ListRow
-                  icon={CrownSimpleIcon}
-                  label={t('workshop.titles')}
-                  control={editable ? 'chevron' : 'none'}
-                  disabled={!editable}
-                  onPress={editable ? () => router.push({ pathname: `${base}/titles`, params: { id: topicId } }) : undefined}
-                  last
-                />
-              </ListGroup>
+              <TopicRows
+                editable={editable}
+                onName={() => router.push({ pathname: `${base}/name`, params: { id: topicId } })}
+                onDescription={() => router.push({ pathname: `${base}/description`, params: { id: topicId } })}
+                onUniverse={() => setSheet('universe')}
+                onImage={() => setSheet('image')}
+                onPictogram={() => setSheet('pictogram')}
+                onTitles={() => router.push({ pathname: `${base}/titles`, params: { id: topicId } })}
+              />
             </View>
           )}
           <View style={{ gap: tokens.space[3] }}>
@@ -365,26 +277,16 @@ export function MyTopicScreen() {
         busy={categorize.pending}
         onChange={(next) => (next !== code ? categorize.confirm(() => updateCategory.mutateAsync({ path, body: { category: next } })) : undefined)}
       />
-      <MobileSheet open={sheet === 'image'} onClose={close} title={t('workshop.thumbnail')} subtitle={t('workshop.optional')}>
-        <ImagePicker
-          image={imageUrl}
-          hint={uploading ? t('media.uploadingPercent', { percent: progress }) : t('settings.bannerHint')}
-          progress={progress}
-          busy={banner.pending}
-          onPick={() => void pickThumbnail()}
-          onRemove={() => banner.run(() => clearBanner.mutateAsync({ path }), close)}
-        />
-      </MobileSheet>
-      <MobileSheet open={sheet === 'pictogram'} onClose={close} title={t('workshop.pictogram')} subtitle={t('workshop.pictogramSub')}>
-        <ImagePicker
-          image={pictogramUrl}
-          hint={uploading ? t('media.uploadingPercent', { percent: progress }) : t('workshop.pictogramHint')}
-          progress={progress}
-          busy={pictogram.pending}
-          onPick={() => void pickPictogram()}
-          onRemove={() => pictogram.run(() => clearPictogram.mutateAsync({ path }), close)}
-        />
-      </MobileSheet>
+      <TopicImageSheets
+        open={sheet === 'universe' ? undefined : sheet}
+        onClose={close}
+        bannerUrl={imageUrl}
+        pictogramUrl={pictogramUrl}
+        bannerPending={banner.pending}
+        pictogramPending={pictogram.pending}
+        onBanner={(url) => banner.run(() => (url ? updateBanner.mutateAsync({ path, body: { url } }) : clearBanner.mutateAsync({ path })), close)}
+        onPictogram={(url) => pictogram.run(() => (url ? updatePictogram.mutateAsync({ path, body: { url } }) : clearPictogram.mutateAsync({ path })), close)}
+      />
     </View>
   )
 }

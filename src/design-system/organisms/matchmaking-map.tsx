@@ -39,6 +39,8 @@ export interface MatchmakingMapProps {
   opponent?: MapPlayer & MapSpot & { label?: string }
   /** La carte est arrivée sur l'adversaire : son épingle tombe, l'écran peut le présenter. */
   onArrive?: () => void
+  /** Son épingle a fini de rebondir : la scène est posée. */
+  onPinned?: () => void
   /** Vitesse : 1 fait le tour de la carte en 90 s. */
   speed?: number
   /** Hauteur de la zone (la carte fait deux fois sa hauteur en largeur). */
@@ -94,12 +96,20 @@ interface PinProps {
   found?: boolean
   /** Fin d'un cycle, épingle invisible : le moment de changer de place. */
   onCycle?: (index: number) => void
+  /** Épingle trouvée : la chute est finie. */
+  onDropped?: () => void
 }
 
-function Pin({ player, spot, mapWidth, height, index = 0, found, onCycle }: PinProps) {
+function Pin({ player, spot, mapWidth, height, index = 0, found, onCycle, onDropped }: PinProps) {
   const { colors } = useTheme()
   const reduced = useReducedMotion()
   const cycle = useSharedValue(found || reduced ? 0.5 : 0)
+
+  // Sous mouvement réduit, l'épingle est posée dès son apparition.
+  const still = found && reduced
+  useEffect(() => {
+    if (still) onDropped?.()
+  }, [still, onDropped])
 
   useEffect(() => {
     if (found || reduced) return
@@ -168,7 +178,14 @@ function Pin({ player, spot, mapWidth, height, index = 0, found, onCycle }: PinP
   // La chute porte sur une enveloppe : l'épingle garde sa propre transformation (`pop`).
   return (
     <Animated.View
-      entering={found && !reduced ? dropFrom(height) : undefined}
+      entering={
+        found && !reduced
+          ? dropFrom(height).withCallback((finished) => {
+              'worklet'
+              if (finished && onDropped) scheduleOnRN(onDropped)
+            })
+          : undefined
+      }
       style={{ position: 'absolute', left: longitude(spot.lon) * mapWidth - 24, top: latitude(spot.lat) * height - 60 }}
     >
       {body}
@@ -177,7 +194,7 @@ function Pin({ player, spot, mapWidth, height, index = 0, found, onCycle }: PinP
 }
 
 /** Fond de la recherche d'adversaire : défile en recherche, file vers l'adversaire trouvé. */
-export function MatchmakingMap({ state = 'search', pins = [], opponent, speed = 3, onArrive, height, width, style }: MatchmakingMapProps) {
+export function MatchmakingMap({ state = 'search', pins = [], opponent, speed = 3, onArrive, onPinned, height, width, style }: MatchmakingMapProps) {
   const t = useT()
   const { colors, radius } = useTheme()
   const reduced = useReducedMotion()
@@ -236,7 +253,7 @@ export function MatchmakingMap({ state = 'search', pins = [], opponent, speed = 
           <View key={copy} style={{ width: mapWidth, height }}>
             <WorldMap width={mapWidth} height={height} color={colors.mapLand} />
             {found && arrived ? (
-              <Pin player={opponent} spot={opponent} mapWidth={mapWidth} height={height} found />
+              <Pin player={opponent} spot={opponent} mapWidth={mapWidth} height={height} found onDropped={copy === 0 ? onPinned : undefined} />
             ) : (
               pins.slice(0, PIN_SLOTS).map((player, index) => (
                 // Les deux copies défilent ensemble : la première seule commande le changement de place.

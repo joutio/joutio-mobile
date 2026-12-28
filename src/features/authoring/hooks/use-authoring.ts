@@ -19,11 +19,11 @@ export interface CommandFeedback {
   error: MessageKey
 }
 
-/** Un refus de plafond que Premium lève : la feuille Premium, chiffrée par le refus. Vrai si elle s'ouvre. */
-function offerPremium(error: unknown): boolean {
+/** Un refus : la feuille Premium s'il s'agit d'un plafond qu'elle lève, sinon un toast qui dit sa raison. */
+export function announceRefusal(error: unknown, title: string) {
   const offer = premiumOfferOf(error)
-  if (offer) usePremiumSheet.getState().show(offer)
-  return offer !== null
+  if (offer) return usePremiumSheet.getState().show(offer)
+  toastError(error, title)
 }
 
 /**
@@ -44,10 +44,7 @@ export function useWorkshopCommand(feedback: CommandFeedback) {
           if (feedback.success) toast.success(t(feedback.success))
           then?.()
         },
-        (error: unknown) => {
-          if (offerPremium(error)) return
-          toastError(error, t(feedback.error))
-        },
+        (error: unknown) => announceRefusal(error, t(feedback.error)),
       )
       .finally(() => {
         if (!(leaving && accepted)) setPending(false)

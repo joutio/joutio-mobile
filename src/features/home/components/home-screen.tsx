@@ -357,7 +357,7 @@ export function HomeScreen() {
         tabsRef={tabsRef}
         label={t('home.tabs')}
         initialValue="for-you"
-        floating={(tab) => tab === 'creation' && workshop.data && <CreateTopicButton />}
+        floating={(tab) => tab === 'creation' && workshop.data?.pages[0] && <CreateTopicButton quota={workshop.data.pages[0].quota} />}
         // Tiré vers le bas : les écrans de l'Accueil se relisent (en-tête et rails, sujets suivis, mes sujets).
         onRefresh={() => Promise.all([home.refetch(), followedList.refetch(), workshop.refetch()])}
         intro={

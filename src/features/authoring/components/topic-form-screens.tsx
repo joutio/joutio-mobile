@@ -17,7 +17,9 @@ import {
   useRejectQuestion,
   useUpdateTopicDescription,
   useUpdateTopicName,
+  useNewTopic,
   useUpdateTopicTitles,
+  useWorkshopScreen,
   useWorkshopTopicScreen,
   workshopTopicName,
   type Localized,
@@ -41,6 +43,9 @@ import { LANGUAGES } from './topic-sheets'
  * un refus de plafond ouvre la feuille Premium, comme partout dans l'atelier.
  */
 const back = () => router.back()
+
+/** Rien d'enregistré encore : chaque champ peut se vider. */
+const UNSAVED: Localized = { fr: '', en: '' }
 
 /** Attend le sujet avant de monter le formulaire : le brouillon part des valeurs enregistrées. */
 function TopicForm({ title, children }: { title: string; children: (topicId: string, data: WorkshopTopicScreen) => ReactNode }) {
@@ -67,32 +72,54 @@ function TopicForm({ title, children }: { title: string; children: (topicId: str
 
 export function TopicNameScreen() {
   const t = useT()
-  return <TopicForm title={t('workshop.name')}>{(topicId, data) => <NameForm topicId={topicId} data={data} />}</TopicForm>
+  return <TopicForm title={t('workshop.name')}>{(topicId, data) => <SavedName topicId={topicId} data={data} />}</TopicForm>
 }
 
-/** Onglets Français / English : un des deux noms au moins ; en anglais, l'aide rappelle le texte français. */
-function NameForm({ topicId, data }: { topicId: string; data: WorkshopTopicScreen }) {
-  const t = useT()
+function SavedName({ topicId, data }: { topicId: string; data: WorkshopTopicScreen }) {
   const updateName = useUpdateTopicName()
   const rename = useWorkshopCommand({ error: 'workshop.nameError' })
   const [initial] = useState<Localized>(() => ({ fr: data.names.fr ?? '', en: data.names.en ?? '' }))
-  const [language, setLanguage] = useState<Language>('fr')
-  const form = useForm({ resolver: zodResolver(topicNamesSchema(initial)), mode: 'onChange', defaultValues: initial })
-  const [french, english] = useWatch({ control: form.control, name: ['fr', 'en'] })
-  const sameName = useSameNameTopic(language === 'fr' ? french : english, topicId)
-  const submit = form.handleSubmit((next) => {
+  const submit = (next: Localized) => {
     // Une action par langue modifiée (une langue vide reste telle quelle) ; le retour attend qu'elles soient acceptées.
     const changed = (['fr', 'en'] as const).filter((code) => next[code] !== '' && next[code] !== initial[code])
     if (changed.length === 0) return router.back()
     rename.leave(() => Promise.all(changed.map((code) => updateName.mutateAsync({ path: { topicId, language: code }, body: { name: next[code] } }))), back)
-  })
+  }
+  return <NameForm initial={initial} saved={initial} topicId={topicId} pending={rename.pending} onSubmit={submit} />
+}
+
+export function NewTopicNameScreen() {
+  const [initial] = useState(() => useNewTopic.getState().names)
+  const set = useNewTopic((state) => state.set)
+  return (
+    <NameForm
+      initial={initial}
+      saved={UNSAVED}
+      topicId=""
+      pending={false}
+      onSubmit={(names) => {
+        set({ names })
+        back()
+      }}
+    />
+  )
+}
+
+/** Onglets Français / English : un des deux noms au moins ; `saved` : ceux déjà enregistrés, qui se remplacent sans se retirer. */
+function NameForm({ initial, saved, topicId, pending, onSubmit }: { initial: Localized; saved: Localized; topicId: string; pending: boolean; onSubmit: (names: Localized) => void }) {
+  const t = useT()
+  const [language, setLanguage] = useState<Language>('fr')
+  const form = useForm({ resolver: zodResolver(topicNamesSchema(saved)), mode: 'onChange', defaultValues: initial })
+  const [french, english] = useWatch({ control: form.control, name: ['fr', 'en'] })
+  const sameName = useSameNameTopic(language === 'fr' ? french : english, topicId)
+  const submit = form.handleSubmit(onSubmit)
   return (
     <FormScreen
       title={t('workshop.name')}
       back={t('pending.topic')}
       onBack={back}
       footer={
-        <Button full size="L" loading={rename.pending} disabled={!form.formState.isValid} onPress={() => void submit()}>
+        <Button full size="L" loading={pending} disabled={!form.formState.isValid} onPress={() => void submit()}>
           {t('settings.save')}
         </Button>
       }
@@ -113,7 +140,7 @@ function NameForm({ topicId, data }: { topicId: string; data: WorkshopTopicScree
                     label={t(value === 'fr' ? 'workshop.nameFr' : 'workshop.nameEn')}
                     placeholder={t(value === 'fr' ? 'workshop.namePlaceholderFr' : 'workshop.namePlaceholderEn')}
                     hint={value === 'en' ? t('workshop.englishHint', { text: french.trim() || '—' }) : undefined}
-                    error={initial[value] !== '' && field.value.trim() === '' ? t('workshop.nameKept') : undefined}
+                    error={saved[value] !== '' && field.value.trim() === '' ? t('workshop.nameKept') : undefined}
                     value={field.value}
                     maxLength={MAX_NAME}
                     counter={t('mobile.authoring.counter', { count: field.value.length, max: MAX_NAME })}
@@ -143,26 +170,20 @@ function NameForm({ topicId, data }: { topicId: string; data: WorkshopTopicScree
   )
 }
 
-/** Description (2026-11-13) : une par langue comme le nom, facultative ; seules les langues modifiées partent. */
+/** Description (2026-11-13) : une par langue comme le nom, facultative. */
 export function TopicDescriptionScreen() {
   const t = useT()
-  return <TopicForm title={t('workshop.description')}>{(topicId, data) => <DescriptionForm topicId={topicId} data={data} />}</TopicForm>
+  return <TopicForm title={t('workshop.description')}>{(topicId, data) => <SavedDescription topicId={topicId} data={data} />}</TopicForm>
 }
 
-function DescriptionForm({ topicId, data }: { topicId: string; data: WorkshopTopicScreen }) {
-  const t = useT()
+function SavedDescription({ topicId, data }: { topicId: string; data: WorkshopTopicScreen }) {
   const updateDescription = useUpdateTopicDescription()
   const clearDescription = useClearTopicDescription()
   const describe = useWorkshopCommand({ success: 'mobile.authoring.toast.descriptionSaved', error: 'mobile.authoring.toast.descriptionFailed' })
   const [initial] = useState<Localized>(() => ({ fr: data.descriptions.fr ?? '', en: data.descriptions.en ?? '' }))
-  const [language, setLanguage] = useState<Language>('fr')
-  const form = useForm({ resolver: zodResolver(topicDescriptionsSchema), mode: 'onChange', defaultValues: initial })
-  const { isValid } = useFormState({ control: form.control })
-  const [french, english] = useWatch({ control: form.control, name: ['fr', 'en'] })
-  const changed = french.trim() !== initial.fr.trim() || english.trim() !== initial.en.trim()
-  const submit = form.handleSubmit((values) => {
+  const submit = (values: Localized) => {
+    // Seules les langues modifiées partent, une action chacune (vide : la description de la langue est effacée).
     const codes = (['fr', 'en'] as const).filter((code) => values[code].trim() !== initial[code].trim())
-    // Une action par langue modifiée (vide : la description de la langue est effacée).
     describe.leave(
       () =>
         Promise.all(
@@ -174,7 +195,33 @@ function DescriptionForm({ topicId, data }: { topicId: string; data: WorkshopTop
         ),
       back,
     )
-  })
+  }
+  return <DescriptionForm initial={initial} pending={describe.pending} onSubmit={submit} />
+}
+
+export function NewTopicDescriptionScreen() {
+  const [initial] = useState(() => useNewTopic.getState().descriptions)
+  const set = useNewTopic((state) => state.set)
+  return (
+    <DescriptionForm
+      initial={initial}
+      pending={false}
+      onSubmit={(descriptions) => {
+        set({ descriptions })
+        back()
+      }}
+    />
+  )
+}
+
+function DescriptionForm({ initial, pending, onSubmit }: { initial: Localized; pending: boolean; onSubmit: (descriptions: Localized) => void }) {
+  const t = useT()
+  const [language, setLanguage] = useState<Language>('fr')
+  const form = useForm({ resolver: zodResolver(topicDescriptionsSchema), mode: 'onChange', defaultValues: initial })
+  const { isValid } = useFormState({ control: form.control })
+  const [french, english] = useWatch({ control: form.control, name: ['fr', 'en'] })
+  const changed = french.trim() !== initial.fr.trim() || english.trim() !== initial.en.trim()
+  const submit = form.handleSubmit(onSubmit)
   return (
     <FormScreen
       title={t('workshop.description')}
@@ -182,7 +229,7 @@ function DescriptionForm({ topicId, data }: { topicId: string; data: WorkshopTop
       back={t('pending.topic')}
       onBack={back}
       footer={
-        <Button full size="L" loading={describe.pending} disabled={!changed || !isValid} onPress={() => void submit()}>
+        <Button full size="L" loading={pending} disabled={!changed || !isValid} onPress={() => void submit()}>
           {t('settings.save')}
         </Button>
       }
@@ -224,21 +271,17 @@ function DescriptionForm({ topicId, data }: { topicId: string; data: WorkshopTop
  */
 export function TopicTitlesScreen() {
   const t = useT()
-  return <TopicForm title={t('workshop.titles')}>{(topicId, data) => <TitlesForm topicId={topicId} data={data} />}</TopicForm>
+  return <TopicForm title={t('workshop.titles')}>{(topicId, data) => <SavedTitles topicId={topicId} data={data} />}</TopicForm>
 }
 
-function TitlesForm({ topicId, data }: { topicId: string; data: WorkshopTopicScreen }) {
+function SavedTitles({ topicId, data }: { topicId: string; data: WorkshopTopicScreen }) {
   const t = useT()
-  const appLanguage = useLanguage()
+  const language = useLanguage()
   const updateTitles = useUpdateTopicTitles()
   const command = useWorkshopCommand({ success: 'workshop.titlesSaved', error: 'workshop.titlesError' })
   const [titles] = useState(() => data.titles)
-  const [language, setLanguage] = useState<TitleLanguage>('fr')
-  const form = useForm<TitlesDraft>({ resolver: zodResolver(topicTitlesSchema), mode: 'onChange', defaultValues: titlesDraft(titles) })
-  const [french, english] = useWatch({ control: form.control, name: ['fr', 'en'] })
-  const topicName = workshopTopicName(data.names, appLanguage, t)
   // Une action par langue modifiée (vide : les titres de la langue sont retirés).
-  const submit = form.handleSubmit((next) =>
+  const submit = (next: TitlesDraft) =>
     command.leave(
       () =>
         Promise.all(
@@ -247,8 +290,49 @@ function TitlesForm({ topicId, data }: { topicId: string; data: WorkshopTopicScr
           ),
         ),
       back,
-    ),
+    )
+  return <TitlesForm titles={titles} tiers={data.tiers} topicName={workshopTopicName(data.names, language, t)} pending={command.pending} onSubmit={submit} />
+}
+
+export function NewTopicTitlesScreen() {
+  const t = useT()
+  const language = useLanguage()
+  const [titles] = useState(() => useNewTopic.getState().titles)
+  const names = useNewTopic((state) => state.names)
+  const set = useNewTopic((state) => state.set)
+  const tiers = useWorkshopScreen().data?.pages[0]?.tiers ?? []
+  return (
+    <TitlesForm
+      titles={titles}
+      tiers={tiers}
+      topicName={workshopTopicName(names, language, t)}
+      pending={false}
+      onSubmit={(next) => {
+        set({ titles: next })
+        back()
+      }}
+    />
   )
+}
+
+function TitlesForm({
+  titles,
+  tiers,
+  topicName,
+  pending,
+  onSubmit,
+}: {
+  titles: WorkshopTopicScreen['titles']
+  tiers: WorkshopTopicScreen['tiers']
+  topicName: string
+  pending: boolean
+  onSubmit: (titles: TitlesDraft) => void
+}) {
+  const t = useT()
+  const [language, setLanguage] = useState<TitleLanguage>('fr')
+  const form = useForm<TitlesDraft>({ resolver: zodResolver(topicTitlesSchema), mode: 'onChange', defaultValues: titlesDraft(titles) })
+  const [french, english] = useWatch({ control: form.control, name: ['fr', 'en'] })
+  const submit = form.handleSubmit(onSubmit)
   return (
     <FormScreen
       title={t('workshop.titles')}
@@ -259,7 +343,7 @@ function TitlesForm({ topicId, data }: { topicId: string; data: WorkshopTopicScr
         <Button
           full
           size="L"
-          loading={command.pending}
+          loading={pending}
           disabled={!form.formState.isValid || changedTitleLanguages(titles, { fr: french, en: english }).length === 0}
           onPress={() => void submit()}
         >
@@ -278,7 +362,7 @@ function TitlesForm({ topicId, data }: { topicId: string; data: WorkshopTopicScr
         pages: LANGUAGES.map(({ value, label }) => ({
           value,
           label,
-          content: data.tiers.map(({ tier, xpThreshold }) => (
+          content: tiers.map(({ tier, xpThreshold }) => (
             <View key={tier} style={{ gap: tokens.space[3] }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.space[3] }}>
                 <Badge variant="tier" tier={tier}>

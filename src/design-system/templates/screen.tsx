@@ -23,6 +23,7 @@ import Animated, { useAnimatedStyle, useDerivedValue, useSharedValue, type Share
 import { useTheme } from '../theme/theme-provider'
 import { HAIRLINE } from '../theme/hairline'
 import { FLOATING_CLEARANCE } from '../atoms/floating-button'
+import { tokens } from '../tokens.generated'
 import { assignRef } from '../lib/assign-ref'
 import { DragToLoadMore, LoadMoreScrollView, type LoadMoreOptions } from '../organisms/drag-to-load-more'
 import {
@@ -242,7 +243,8 @@ export function Screen({
   const bar = bottomBar && (
     <View
       // Filet haut permanent (2026-11-19), défilement ou non.
-      style={{ paddingBottom: safeBottom, borderTopWidth: HAIRLINE, borderTopColor: colors.border }}
+      // 16 pt de plus que la zone sûre : le dernier bouton reste à portée de pouce.
+      style={{ paddingBottom: safeBottom + tokens.space[5], borderTopWidth: HAIRLINE, borderTopColor: colors.border }}
       onLayout={stickyBottomBar ? (event) => setStickyHeight(event.nativeEvent.layout.height - safeBottom) : undefined}
     >
       <GlassBackground />

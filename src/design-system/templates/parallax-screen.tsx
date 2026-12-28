@@ -562,7 +562,7 @@ export function ParallaxScreen({
                 borderTopColor: colors.border,
                 paddingHorizontal: tokens.space[5],
                 paddingTop: tokens.space[3],
-                paddingBottom: tokens.space[3] + safeBottom,
+                paddingBottom: tokens.space[6] + safeBottom,
               }}
             >
               <GlassBackground />

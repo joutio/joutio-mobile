@@ -29,6 +29,8 @@ export interface IntroStageProps {
   plain?: boolean
   /** La scène a dû attendre (page ou partie pas encore prête) : un anneau se remplit autour du disque, de 0 à 1. */
   progress?: number
+  /** Durée de remplissage de l'anneau (ms). */
+  fill?: number
   /** La scène attend encore : un anneau pulse autour du disque. */
   waiting?: boolean
 }
@@ -37,13 +39,13 @@ const AnimatedCircle = Animated.createAnimatedComponent(Circle)
 const RING = 2 * Math.PI * 42
 
 /** L'attente : l'anneau avance avec ce qui se charge, depuis zéro à son apparition. */
-function Progress({ value }: { value: number }) {
+function Progress({ value, duration }: { value: number; duration: number }) {
   const { colors } = useTheme()
   const reduced = useReducedMotion()
   const shown = useSharedValue(0)
   useEffect(() => {
-    shown.value = withTiming(value, { duration: reduced ? 0 : tokens.motion.exit.duration, easing: SHUTTER, reduceMotion: ReduceMotion.Never })
-  }, [shown, value, reduced])
+    shown.value = withTiming(value, { duration: reduced ? 0 : duration, easing: SHUTTER, reduceMotion: ReduceMotion.Never })
+  }, [shown, value, duration, reduced])
   const arc = useAnimatedProps(() => ({ strokeDashoffset: RING * (1 - shown.value) }))
   return (
     <Svg width={92} height={92} style={{ position: 'absolute', top: -8, left: -8, transform: [{ rotate: '-90deg' }] }}>
@@ -110,7 +112,7 @@ function Panel({ side, t, shutter, height, glow, plain, children }: { side: 'top
 }
 
 /** Scène commune de `VersusIntro` et `SearchIntro` : volets, couture, disque, anneau et pastille, sur le même minutage. */
-export function IntroStage({ t, shutter, height, topGlow, bottomGlow, top, bottom, mark, chip, plain, progress, waiting }: IntroStageProps) {
+export function IntroStage({ t, shutter, height, topGlow, bottomGlow, top, bottom, mark, chip, plain, progress, fill = tokens.motion.exit.duration, waiting }: IntroStageProps) {
   const { colors, radius } = useTheme()
   const seam = useAnimatedStyle(() => ({
     opacity: keyframe(t.value, [
@@ -201,7 +203,7 @@ export function IntroStage({ t, shutter, height, topGlow, bottomGlow, top, botto
         >
           {mark}
           {/* Dans le disque : il apparaît, se replie et disparaît avec lui. */}
-          {progress !== undefined && <Progress value={progress} />}
+          {progress !== undefined && <Progress value={progress} duration={fill} />}
         </Animated.View>
       </View>
       {waiting && <Pulse height={height} />}

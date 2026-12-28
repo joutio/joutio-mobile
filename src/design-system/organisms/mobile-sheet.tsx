@@ -238,8 +238,8 @@ export function MobileSheet({
             style={{
               paddingHorizontal: tokens.space[5],
               paddingTop: tokens.space[3],
-              // Même marge que sur les côtés ; sur Android, TrueSheet ajoute la safe area basse en dessous.
-              paddingBottom: tokens.space[5],
+              // À portée de pouce ; sur Android, TrueSheet ajoute la safe area basse en dessous.
+              paddingBottom: tokens.space[6],
               backgroundColor: colors.surface,
             }}
           >

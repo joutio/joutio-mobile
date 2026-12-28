@@ -123,6 +123,9 @@ export function MatchmakingScreen() {
   // La carte file vers l'adversaire : il est présenté à l'arrivée. Pendant le trajet, le décompte reste où il en était.
   const [arrivedFor, setArrivedFor] = useState<string | null>(null)
   const presented = status === 'COMPLETED' && arrivedFor === matchmakingId
+  // Le temps pour annuler part une fois l'épingle posée.
+  const [pinnedFor, setPinnedFor] = useState<string | null>(null)
+  const settled = presented && pinnedFor === matchmakingId
   const [lastSeconds, setLastSeconds] = useState<number | null>(null)
   if (status !== 'COMPLETED' && seconds !== lastSeconds) setLastSeconds(seconds)
   const shownSeconds = status === 'COMPLETED' ? lastSeconds : seconds
@@ -135,10 +138,10 @@ export function MatchmakingScreen() {
     if (presented) haptic('light')
   }, [presented])
   useEffect(() => {
-    if (!presented || !roomId || cancelling) return
+    if (!settled || !roomId || cancelling) return
     const timer = setTimeout(() => startFromRoom(roomId, { replace: true }), FOUND_MS)
     return () => clearTimeout(timer)
-  }, [presented, roomId, cancelling, startFromRoom])
+  }, [settled, roomId, cancelling, startFromRoom])
   const cancelMatch = () => {
     if (roomId) cancelRoom.mutate({ path: { roomId } }, { onSuccess: () => router.back(), onError: (error) => toastError(error, t('mm.cancelMatchFailed')) })
   }
@@ -183,6 +186,7 @@ export function MatchmakingScreen() {
           pins={searching || found || (status === 'EXPIRED' && autoTrain.enabled) ? players : []}
           opponent={found ? { name: opponentName, src: playerAvatar(opponent?.player), ...FOUND_AT, label: opponent?.player.pseudonym } : undefined}
           onArrive={() => setArrivedFor(matchmakingId)}
+          onPinned={() => setPinnedFor(matchmakingId)}
         />
         {!presented && <Chrome />}
 
@@ -222,7 +226,7 @@ export function MatchmakingScreen() {
                   </View>
                   <CheckCircleIcon size={30} weight="fill" color={colors.correct} />
                 </Animated.View>
-                <CountdownButton countdown={FOUND_MS} full size="L" variant="tinted" tone="destructive" loading={cancelling} onPress={cancelMatch}>
+                <CountdownButton countdown={FOUND_MS} running={settled} full size="L" variant="tinted" tone="destructive" loading={cancelling} onPress={cancelMatch}>
                   {t('mm.cancelMatch')}
                 </CountdownButton>
               </>

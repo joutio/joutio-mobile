@@ -14,7 +14,7 @@ import {
   type DuelState,
 } from '@joutio/client/game'
 import { useLocalSearchParams, usePreventRemove } from 'expo-router'
-import { useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState, type ReactNode } from 'react'
 import { AccessibilityInfo, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
@@ -81,6 +81,14 @@ function roundResults(game: DuelState, current: number): RoundResult[] {
   })
 }
 
+/** `frozen` : le contenu reste tel qu'il a été rendu en dernier, le temps que l'annonce de manche le couvre. */
+const Held = memo(
+  function Held({ children }: { frozen: boolean; children: ReactNode }) {
+    return children
+  },
+  (_, next) => next.frozen,
+)
+
 /**
  * Duel (`duel.md`) : sans onglets ni toasts. Le fil est piloté par les seuls instants serveur
  * (`sceneAt`) : face-à-face → manche → question → révélation → … → résultat. Le retour système ouvre l'abandon.
@@ -136,6 +144,8 @@ export function DuelScreen() {
   const [abandoned, setAbandoned] = useState(false)
   const forfeit = useForfeitGame()
   const [introDone, setIntroDone] = useState<number | null>(null)
+  // Manche dont l'annonce couvre l'écran : jusque-là, la révélation précédente reste dessous.
+  const [introCovered, setIntroCovered] = useState<number | null>(null)
   const askAbandon = () =>
     showDialog({
       title: t('duel.abandonTitle'),
@@ -237,6 +247,7 @@ export function DuelScreen() {
       )}
       <View style={{ flex: 1, backgroundColor: colors.bg }}>
         {playing && (
+          <Held frozen={scene.kind === 'roundIntro' && introDone !== scene.round && introCovered !== scene.round}>
           <View style={{ flex: 1, paddingTop: forfeitIn === null ? screenTop : 0 }}>
             <TimerBar
               seconds={arena.timeLeftDisplay}
@@ -280,9 +291,10 @@ export function DuelScreen() {
                 <QuestionBlock
                   // Remonté à la fin de l'intro pour rejouer l'énoncé et les réponses à la première frame visible.
                   key={`question-${arena.roundIndex}-${questionReady ? 'ready' : 'intro'}`}
-                  text={arena.questionText}
+                  // Vide sous l'annonce : sa sortie découvre la place de la question, qui entre ensuite.
+                  text={introOpen ? '' : arena.questionText}
                   meta={t('duel.meta', { topic, round: roundNumber, total: ROUNDS })}
-                  image={arena.imageUrl ?? undefined}
+                  image={introOpen ? undefined : (arena.imageUrl ?? undefined)}
                   imageAlt={arena.imageAlt ?? undefined}
                   answers={answers}
                   answersShown={answersShown}
@@ -292,6 +304,7 @@ export function DuelScreen() {
               </View>
             </View>
           </View>
+          </Held>
         )}
         {scene.kind === 'roundIntro' && introDone !== scene.round && (
           <RoundIntro
@@ -305,6 +318,7 @@ export function DuelScreen() {
             animated
             duration={ROUND_INTRO_MS}
             elapsedMs={scene.elapsedMs > LATE_JOIN_MS ? scene.elapsedMs : 0}
+            onCovered={() => setIntroCovered(scene.round)}
             onComplete={() => setIntroDone(scene.round)}
           />
         )}
