@@ -144,7 +144,7 @@ export * from './organisms/round-review-tabs'
 export * from './organisms/streak-unlock'
 export * from './organisms/title-unlock'
 export * from './organisms/unlock-content'
-export * from './organisms/unlock-sequence'
+export * from './templates/unlock-sequence'
 export { SearchHeader, type SearchHeaderProps } from './organisms/search-header'
 export * from './organisms/morphing-header'
 

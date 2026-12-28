@@ -1,5 +1,5 @@
 import PagerView, { type PagerViewRef } from '@expo/ui/community/pager-view'
-import { Screen } from '../templates/screen'
+import { Screen } from './screen'
 import { useRef, type ReactNode } from 'react'
 import { View } from 'react-native'
 import { ShareNetworkIcon } from '../icons'
@@ -8,7 +8,7 @@ import { IconButton } from '../atoms/icon-button'
 import { PageDots, usePagerPosition } from '../atoms/page-dots'
 import { useTheme } from '../theme/theme-provider'
 import { tokens } from '../tokens.generated'
-import { UnlockActiveContext } from './unlock-content'
+import { UnlockActiveContext } from '../organisms/unlock-content'
 import { useT } from '@/lib/i18n'
 
 export interface UnlockSequenceProps {
