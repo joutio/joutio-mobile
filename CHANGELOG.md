@@ -1,3 +1,9 @@
+## [0.20.0](https://github.com/joutio/joutio-mobile/compare/v0.19.0...v0.20.0) (2026-12-28)
+
+### Features
+
+* cancel a found duel with a countdown, smoother duel transitions and contacts@joutio.com ([5701c14](https://github.com/joutio/joutio-mobile/commit/5701c14902f53e2535d884302dc47aab1e886332))
+
 ## [0.19.0](https://github.com/joutio/joutio-mobile/compare/v0.18.0...v0.19.0) (2026-12-27)
 
 ### Features
