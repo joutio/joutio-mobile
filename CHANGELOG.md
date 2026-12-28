@@ -1,3 +1,13 @@
+## [0.22.0](https://github.com/joutio/joutio-mobile/compare/v0.21.0...v0.22.0) (2026-12-28)
+
+### Features
+
+* rewards screen, round intro parallax and duel fixes ([709c69d](https://github.com/joutio/joutio-mobile/commit/709c69d0a0b2c78d404d9e2cc0940d8be8741780))
+
+### Bug Fixes
+
+* move the rewards screen to the templates layer ([6b57674](https://github.com/joutio/joutio-mobile/commit/6b576747e26ae6d4a9741fcafcedece498d86797))
+
 ## [0.21.0](https://github.com/joutio/joutio-mobile/compare/v0.20.0...v0.21.0) (2026-12-28)
 
 ### Features
