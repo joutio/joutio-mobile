@@ -45,7 +45,7 @@ export interface VersusIntroProps {
   elapsedMs?: number
   /** La partie peut être dévoilée : tant que c'est faux, la scène attend au milieu de la tenue. */
   ready?: boolean
-  /** Ne se rouvre pas : une fois jouée, la scène reste en place et c'est l'écran suivant qui la recouvre. */
+  /** Tient en place tant que c'est vrai ; à faux, elle reprend et rouvre ses volets sur ce qui est dessous. */
   stays?: boolean
   /** La scène est en place, son animation d'entrée finie. */
   onHeld?: () => void
@@ -53,6 +53,8 @@ export interface VersusIntroProps {
   progress?: number
   /** Durée de fermeture et d'ouverture des volets (ms), jeton `shutter` par défaut ; au-delà de 700, le disque paraît avant la jonction. */
   shutterDuration?: number
+  /** Les volets commencent à se rouvrir. */
+  onOpening?: () => void
   onComplete?: () => void
 }
 
@@ -127,7 +129,7 @@ function Player({ player, side, t }: { player: VersusPlayer; side: 'top' | 'bott
 
 /** Remplissage de l'anneau : assez lent pour se voir quand la préparation est instantanée, fini avant le repli du disque. */
 const FILL_MS = 1000
-/** Quand la scène reste (`stays`), l'annonce de la manche 1 suit de près : l'anneau finit avant elle. */
+/** Scène qui reste : l'anneau se remplit vite, son départ est à l'heure du serveur. */
 const STAYS_FILL_MS = 400
 
 /** Halo du palier ; sans palier (profil en chargement) : halo gris neutre, jamais l'accent doré. */
@@ -140,7 +142,7 @@ function useGlow(player: VersusPlayer) {
  * Face-à-face plein écran avant la première manche, et transition vers elle : les volets se ferment sur la page en cours
  * (le salon), qui reste visible jusque-là, puis se rouvrent sur la partie.
  */
-export function VersusIntro({ me, opponent, topic, rounds, animated = false, duration = 4000, elapsedMs, ready = true, stays = false, onHeld, progress, shutterDuration = tokens.motion.shutter.duration, onCovered, onComplete }: VersusIntroProps) {
+export function VersusIntro({ me, opponent, topic, rounds, animated = false, duration = 4000, elapsedMs, ready = true, stays = false, onHeld, progress, shutterDuration = tokens.motion.shutter.duration, onCovered, onOpening, onComplete }: VersusIntroProps) {
   const { colors } = useTheme()
   const reduced = useReducedMotion()
   // La hauteur est la sienne, pas celle de la fenêtre : une bannière en tête la réduit, et les volets la suivent.
@@ -149,7 +151,9 @@ export function VersusIntro({ me, opponent, topic, rounds, animated = false, dur
   // État tenu : volets fermés, joueurs, VS et puce visibles (≈ 45 % de la séquence).
   // Les volets ne s'ouvrent qu'une fois l'anneau allé au bout.
   const [filled, setFilled] = useState(false)
-  const full = progress === undefined || filled
+  // Une scène qui a tenu n'attend plus son anneau pour repartir : il finit pendant le repli, sans retarder l'ouverture.
+  const [stayed] = useState(stays)
+  const full = stayed || progress === undefined || filled
   const { t, held, waiting } = useHeldTimeline({ duration, elapsedMs, animated: animated && !reduced, held: 0.45, ready: ready && full, stays, onComplete })
 
   const join = useCallback(() => onCovered?.(), [onCovered])
@@ -169,6 +173,7 @@ export function VersusIntro({ me, opponent, topic, rounds, animated = false, dur
   // Le fond ne masque le dessous qu'une fois les volets joints, et jusqu'à ce qu'ils s'ouvrent.
   const cover = useAnimatedStyle(() => ({ opacity: t.value >= shutter && t.value < 0.7401 ? 1 : 0 }))
   useCovered(t, shutter, join)
+  useCovered(t, 0.74, onOpening)
 
   return (
     <View

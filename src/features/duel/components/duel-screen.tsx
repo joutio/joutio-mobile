@@ -24,7 +24,6 @@ import {
   haptic,
   QuestionBlock,
   RoundIntro,
-  RoundUnder,
   ScoreGauge,
   showDialog,
   SplashLogo,
@@ -67,6 +66,9 @@ const EMPTY_DUEL: DuelState = {
   rounds: [],
   version: 0,
 }
+
+/** Entre le départ donné au face-à-face tenu et l'ouverture de ses volets (de la moitié à 74 % de sa séquence). */
+const VERSUS_LEAD_MS = VS_DURATION_MS * 0.24
 
 /** Pastilles des manches, d'après les réponses du joueur. */
 function roundResults(game: DuelState, current: number): RoundResult[] {
@@ -121,7 +123,19 @@ export function DuelScreen() {
   // révélation reste affichée `RESULT_DELAY_MS` pour que le joueur voie son verdict ; abandon ou annulation : tout de suite.
   const finished = scene.kind === 'result'
 
-  // Le face-à-face de la transition reste jusqu'à ce que la partie dépasse sa fenêtre : l'arène prend alors le relais.
+  // Départ : le face-à-face joue sa fin assez tôt pour que ses volets s'ouvrent à l'instant de l'annonce (`introAt`).
+  const firstIntroAt = game ? new Arena(game).sortedRounds()[0]?.introAt : null
+  const released = scene.kind === 'vs' && firstIntroAt != null && now >= Date.parse(firstIntroAt) - VERSUS_LEAD_MS
+  const release = useVersusTransition((state) => state.release)
+  useEffect(() => {
+    if (released) release(gameId)
+  }, [released, gameId, release])
+  // Le face-à-face a été à l'écran : l'annonce de la manche 1 est découverte par ses volets, sans entrée.
+  const [sawVersus, setSawVersus] = useState(false)
+  if (scene.kind === 'vs' && !sawVersus) setSawVersus(true)
+  const [versusGone, setVersusGone] = useState(false)
+
+  // Écran ouvert après la fenêtre du face-à-face : la transition se retire sans jouer sa fin.
   const handOver = useVersusTransition((state) => state.handOver)
   const pastVersus = scene.kind !== 'waiting' && scene.kind !== 'vs'
   useEffect(() => {
@@ -210,12 +224,15 @@ export function DuelScreen() {
 
   const results = roundResults(game, arena.roundIndex)
 
-  const versusScene = scene.kind === 'vs'
-  const announcing = scene.kind === 'roundIntro' && introDone !== scene.round
+  // La manche 1 est posée sous le face-à-face dès qu'il joue sa fin.
+  const introRound = released ? 0 : scene.kind === 'roundIntro' ? scene.round : null
+  const introOpen = introRound !== null && introDone !== introRound
+  const opened = introRound === 0 && (introduced || sawVersus)
+  // Découverte par les volets, elle attend l'instant serveur pour jouer.
+  const introPlaying = !(opened && scene.kind === 'vs')
   const introElapsed = scene.kind === 'roundIntro' && scene.elapsedMs > LATE_JOIN_MS ? scene.elapsedMs : 0
-  // Manche 1 : le face-à-face reste dessous jusqu'à ce que l'annonce le couvre, et l'arène n'est posée qu'alors.
-  const opening = announcing && scene.round === 0 && introCovered !== 0
-  const versus = versusScene || opening
+  // Écran relu sans transition : l'arène joue le face-à-face, jusqu'à la fin de son ouverture.
+  const versus = !introduced && sawVersus && !versusGone
 
   // L'arène reste montée pendant les intros de manche : l'intro la recouvre puis se retire, sans écran vide si la
   // manche suivante (`ROUND_STARTED`) arrive un peu après la fin de l'intro.
@@ -223,7 +240,6 @@ export function DuelScreen() {
   const revealed = scene.kind === 'reveal'
   // L'arène reste montée sous l'intro de manche ; l'apparition de l'énoncé et le dépliage des réponses attendent
   // sa fin, sinon l'animation se joue derrière l'overlay et le joueur ne voit jamais le piano.
-  const introOpen = scene.kind === 'roundIntro' && introDone !== scene.round
   const questionReady = !introOpen
   // L'apparition des réponses n'est autorisée que dans la scène de question, une fois le temps de lecture écoulé
   // (ou à la révélation). Hors de la question, `answersShown` reste faux : un montage à la fin de l'intro ne doit
@@ -263,31 +279,8 @@ export function DuelScreen() {
         />
       )}
       <View style={{ flex: 1, backgroundColor: colors.bg, overflow: 'hidden' }}>
-        {versus && (
-          // Avant le contenu : l'annonce de manche passe par-dessus.
-          <RoundUnder playing={opening} duration={ROUND_INTRO_MS} elapsedMs={introElapsed} style={StyleSheet.absoluteFill}>
-            <VersusIntro
-              {...faces}
-              animated
-              stays
-              progress={introduced || game.rounds.some((round) => round.introAt != null) ? 1 : ready ? 0.75 : 0.5}
-              duration={VS_DURATION_MS}
-              // Déjà joué par la transition, ou arrivé après sa fenêtre : la scène est en place.
-              elapsedMs={!introduced && scene.kind === 'vs' ? scene.elapsedMs : VS_DURATION_MS}
-              onHeld={() => setVersusInPlace(true)}
-            />
-          </RoundUnder>
-        )}
         {playing && (
-          // Sous l'annonce de manche, l'arène suit le volet en parallaxe.
-          <RoundUnder
-            playing={announcing}
-            duration={ROUND_INTRO_MS}
-            elapsedMs={introElapsed}
-            style={{ flex: 1 }}
-          >
-          {!opening && (
-          <Held frozen={scene.kind === 'roundIntro' && introDone !== scene.round && introCovered !== scene.round}>
+          <Held frozen={introOpen && introCovered !== introRound}>
           <View style={{ flex: 1, paddingTop: forfeitIn === null ? screenTop : 0 }}>
             <TimerBar
               seconds={arena.timeLeftDisplay}
@@ -344,24 +337,38 @@ export function DuelScreen() {
             </View>
           </View>
           </Held>
-          )}
-          </RoundUnder>
         )}
-        {scene.kind === 'roundIntro' && introDone !== scene.round && (
+        {introOpen && introRound !== null && (
           <RoundIntro
-            key={`intro-${scene.round}`}
-            round={scene.round + 1}
+            key={`intro-${introRound}-${introPlaying}`}
+            round={introRound + 1}
             total={ROUNDS}
             topic={topic}
             category={category}
             results={results}
-            bonus={scene.bonus}
-            animated
+            bonus={isBonusRound(introRound)}
+            animated={introPlaying}
+            opened={opened}
             duration={ROUND_INTRO_MS}
             elapsedMs={introElapsed}
-            onCovered={() => setIntroCovered(scene.round)}
-            onComplete={() => setIntroDone(scene.round)}
+            onCovered={() => setIntroCovered(introRound)}
+            onComplete={() => setIntroDone(introRound)}
           />
+        )}
+        {versus && (
+          <View style={StyleSheet.absoluteFill}>
+            <VersusIntro
+              {...faces}
+              animated
+              stays={scene.kind === 'vs' && !released}
+              progress={game.rounds.some((round) => round.introAt != null) ? 1 : ready ? 0.75 : 0.5}
+              duration={VS_DURATION_MS}
+              // Arrivé après sa fermeture : la scène est déjà en place.
+              elapsedMs={scene.kind === 'vs' ? Math.min(scene.elapsedMs, VS_DURATION_MS / 2) : VS_DURATION_MS / 2}
+              onHeld={() => setVersusInPlace(true)}
+              onComplete={() => setVersusGone(true)}
+            />
+          </View>
         )}
         {scene.kind === 'waiting' && (
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>

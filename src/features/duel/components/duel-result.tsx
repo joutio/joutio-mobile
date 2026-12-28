@@ -302,7 +302,7 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
                           style={{ paddingHorizontal: tokens.space[3] }}
                           loading={matchmaking.isPending}
                           disabled={training.isPending || rematch.sending}
-                          onPress={() => matchmaking.mutate(topic.topicId)}
+                          onPress={() => matchmaking.mutate(topic.topicId, { intro: true })}
                         >
                           {t('result.newOpponent')}
                         </Button>

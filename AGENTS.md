@@ -213,9 +213,10 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
   `useRematchRequest` (`useIssueChallenge`, puis `useSentChallenge` et `useAcceptedChallenge`, échéance du serveur) ;
   reçue : `IncomingRematch` (`incomingRematch` de la coque).
 - **Recherche d'adversaire** : créée au geste (`useCreateMatchmaking`), démarrée par son écran une fois les volets de
-  `SearchIntro` rouverts (`useSearchStart`) ; sa durée se lit sur elle (`searchSecondsOf`). Apparié, `VersusIntro` se
-  ferme sur la recherche sans montrer le salon (`VersusTransitionHost`, `useRoomDuel`) et reste jusqu'à l'annonce de la
-  manche 1 (`stays`, `handOver` par l'arène) ; adversaire absent ou échec, il
+  `SearchIntro` rouverts (`useSearchStart`) ; sa durée se lit sur elle (`searchSecondsOf`). Depuis la fiche sujet et le résultat (« Nouvel
+  adversaire »), les volets se ferment dès le geste (`intro`). Apparié, `VersusIntro` se
+  ferme sur la recherche sans montrer le salon (`VersusTransitionHost`, `useRoomDuel`) et reste jusqu'au départ (`stays`), puis
+  s'ouvre sur l'annonce de la manche 1 (`release` ; `handOver` par l'arène seulement si elle arrive en retard) ; adversaire absent ou échec, il
   s'ouvre sur « Duel abandonné » (`/matchmaking/aborted`), qui lit la raison sur le salon (`duelAbortOf`, sur la partie s'il y en a une). Contre le robot (fiche, résultat, repli après une recherche), même chemin : `startFromRoom`.
 - **Départ d'un duel** : même chemin depuis un salon visible (défi, lien partagé). `useRoomDuel`, et l'arène après un
   rechargement (`useDuelReady`), disent le joueur prêt une fois le « VS » en place, le duel lu et la première image

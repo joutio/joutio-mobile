@@ -15,14 +15,15 @@ export function VersusTransitionHost() {
 }
 
 /**
- * Le face-à-face se ferme sur l'écran en cours, sans montrer le salon. Il reste jusqu'à l'annonce de la manche 1 ; partie
- * annulée, adversaire absent ou préparation en échec, il se rouvre sur l'écran qui le dit.
+ * Le face-à-face se ferme sur l'écran en cours, sans montrer le salon. Il reste jusqu'au départ, puis ses volets s'ouvrent
+ * sur l'annonce de la manche 1 ; partie annulée, adversaire absent ou préparation en échec, il se rouvre sur l'écran qui le dit.
  */
 function Transition({ roomId, replace }: { roomId: string; replace: boolean }) {
   const clear = useVersusTransition((state) => state.clear)
   const markPlayed = useVersusTransition((state) => state.markPlayed)
   const playerId = useSessionUserId() ?? ''
   useServerClock()
+  const released = useVersusTransition((state) => state.released)
   const [covered, setCovered] = useState(false)
   const [inPlace, setInPlace] = useState(false)
   // Rien ne se prépare pendant la fermeture des volets : le salon attend le joueur une fois le « VS » visible.
@@ -54,8 +55,8 @@ function Transition({ roomId, replace }: { roomId: string; replace: boolean }) {
         <VersusIntro
           {...versus}
           animated
-          // La partie aura lieu : l'annonce de la manche 1 recouvrira la scène. Sinon elle se rouvre sur ce qui l'explique.
-          stays={Boolean(destination?.gameId)}
+          // La partie aura lieu : la scène tient jusqu'au départ. Sinon elle se rouvre sur ce qui l'explique.
+          stays={Boolean(destination?.gameId) && released !== destination?.gameId}
           duration={VS_DURATION_MS}
           ready={destination !== null}
           progress={progress}
