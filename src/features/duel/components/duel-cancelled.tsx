@@ -1,3 +1,4 @@
+import type { DuelAbort } from '@joutio/client/game'
 import type { TopicItem } from '@joutio/client/topics'
 import { router } from '@/shared/navigation/router'
 import { View } from 'react-native'
@@ -7,10 +8,11 @@ import { useStartMatchmaking } from '@/features/play/hooks/use-play'
 import { useT } from '@/lib/i18n'
 
 /**
- * Partie expirée (`etats-systeme.md`) : « Adversaire absent » si elle n'a jamais démarré, « Partie expirée » sinon.
- * Elo inchangé. Refaire une recherche remplace le duel par l'appariement, sur le même sujet.
+ * Partie sans bilan (`etats-systeme.md`) : « Adversaire absent » si elle n'a pas démarré faute de l'autre, « Partie
+ * annulée » si c'est ce joueur qui a manqué, « Partie expirée » sinon. Elo inchangé. Refaire une recherche remplace le
+ * duel par l'appariement, sur le même sujet.
  */
-export function DuelCancelled({ started, topic }: { started: boolean; topic: TopicItem }) {
+export function DuelCancelled({ reason, topic }: { reason: DuelAbort | 'EXPIRED'; topic: TopicItem }) {
   const t = useT()
   const insets = useSafeAreaInsets()
   const screenTop = useScreenTopInset()
@@ -21,9 +23,9 @@ export function DuelCancelled({ started, topic }: { started: boolean; topic: Top
   return (
     <Content insetsTop={screenTop} insetsBottom={insets.bottom}>
       <EmptyState
-        icon={started ? HourglassLowIcon : UserCircleDashedIcon}
-        title={started ? t('duel.expired') : t('duel.absent')}
-        description={started ? t('duel.expiredText') : t('duel.absentText')}
+        icon={reason === 'ABSENT' ? UserCircleDashedIcon : HourglassLowIcon}
+        title={t(reason === 'ABSENT' ? 'duel.absent' : reason === 'EXPIRED' ? 'duel.expired' : 'mm.abortCancelled')}
+        description={t(reason === 'ABSENT' ? 'duel.absentText' : reason === 'EXPIRED' ? 'duel.expiredText' : 'mm.abortCancelledText')}
         action={
           <View style={{ alignSelf: 'stretch', gap: tokens.space[2] }}>
             <Button full loading={matchmaking.isPending} onPress={search}>

@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { StyleSheet, View, useWindowDimensions } from 'react-native'
 import { useScreenTopInset } from './top-banner'
 import Animated, { useAnimatedStyle } from 'react-native-reanimated'
@@ -47,7 +47,9 @@ export interface VersusIntroProps {
   ready?: boolean
   /** Ne se rouvre pas : une fois jouée, la scène reste en place et c'est l'écran suivant qui la recouvre. */
   stays?: boolean
-  /** Avancée de la préparation, de 0 à 1 : l'anneau autour du « VS » paraît volets fermés et s'y remplit. */
+  /** La scène est en place, son animation d'entrée finie. */
+  onHeld?: () => void
+  /** Avancée de la préparation, de 0 à 1 : l'anneau autour du « VS » paraît une fois la scène en place et s'y remplit. */
   progress?: number
   /** Durée de fermeture et d'ouverture des volets (ms), jeton `shutter` par défaut ; au-delà de 700, le disque paraît avant la jonction. */
   shutterDuration?: number
@@ -125,6 +127,8 @@ function Player({ player, side, t }: { player: VersusPlayer; side: 'top' | 'bott
 
 /** Remplissage de l'anneau : assez lent pour se voir quand la préparation est instantanée, fini avant le repli du disque. */
 const FILL_MS = 1000
+/** Quand la scène reste (`stays`), l'annonce de la manche 1 suit de près : l'anneau finit avant elle. */
+const STAYS_FILL_MS = 400
 
 /** Halo du palier ; sans palier (profil en chargement) : halo gris neutre, jamais l'accent doré. */
 function useGlow(player: VersusPlayer) {
@@ -136,7 +140,7 @@ function useGlow(player: VersusPlayer) {
  * Face-à-face plein écran avant la première manche, et transition vers elle : les volets se ferment sur la page en cours
  * (le salon), qui reste visible jusque-là, puis se rouvrent sur la partie.
  */
-export function VersusIntro({ me, opponent, topic, rounds, animated = false, duration = 4000, elapsedMs, ready = true, stays = false, progress, shutterDuration = tokens.motion.shutter.duration, onCovered, onComplete }: VersusIntroProps) {
+export function VersusIntro({ me, opponent, topic, rounds, animated = false, duration = 4000, elapsedMs, ready = true, stays = false, onHeld, progress, shutterDuration = tokens.motion.shutter.duration, onCovered, onComplete }: VersusIntroProps) {
   const { colors } = useTheme()
   const reduced = useReducedMotion()
   // La hauteur est la sienne, pas celle de la fenêtre : une bannière en tête la réduit, et les volets la suivent.
@@ -146,13 +150,18 @@ export function VersusIntro({ me, opponent, topic, rounds, animated = false, dur
   // Les volets ne s'ouvrent qu'une fois l'anneau allé au bout.
   const [filled, setFilled] = useState(false)
   const full = progress === undefined || filled
-  const { t, waiting } = useHeldTimeline({ duration, elapsedMs, animated: animated && !reduced, held: 0.45, ready: ready && full, stays, onComplete })
+  const { t, held, waiting } = useHeldTimeline({ duration, elapsedMs, animated: animated && !reduced, held: 0.45, ready: ready && full, stays, onComplete })
 
-  const [covered, setCovered] = useState(false)
-  const join = useCallback(() => {
-    setCovered(true)
-    onCovered?.()
-  }, [onCovered])
+  const join = useCallback(() => onCovered?.(), [onCovered])
+  // Animations réduites : la scène est en place d'emblée.
+  const inPlace = reduced || held
+  const announce = useRef(onHeld)
+  useEffect(() => {
+    announce.current = onHeld
+  })
+  useEffect(() => {
+    if (inPlace) announce.current?.()
+  }, [inPlace])
 
   const shutter = shutterDuration / duration
   const myGlow = useGlow(me)
@@ -174,9 +183,10 @@ export function VersusIntro({ me, opponent, topic, rounds, animated = false, dur
         t={t}
         shutter={shutter}
         height={height}
-        progress={covered ? progress : undefined}
+        // La jauge ne part qu'une fois les joueurs et le « VS » arrivés.
+        progress={inPlace ? progress : undefined}
         onFilled={setFilled}
-        fill={FILL_MS}
+        fill={stays ? STAYS_FILL_MS : FILL_MS}
         waiting={waiting && !ready}
         topGlow={myGlow}
         bottomGlow={opponentGlow}

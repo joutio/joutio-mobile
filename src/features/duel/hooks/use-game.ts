@@ -15,6 +15,12 @@ export function useServerNow(intervalMs = 100) {
   return now
 }
 
+/** Charge une image dans le cache de l'appareil ; un échec est retenté une fois et ne retient personne. */
+export const loadImage = async (src: string) => {
+  const load = () => Image.prefetch(src, 'memory-disk').catch(() => false)
+  if (!(await load())) await load()
+}
+
 /**
  * Précharge les images des questions dès la création de la partie (`GAME_CREATED` les donne dans l'ordre des
  * manches), pendant le face-à-face : une connexion faible ne coûte pas de temps de réponse. La première d'abord (elle

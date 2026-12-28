@@ -8,6 +8,7 @@ import {
   useCreateMatchmaking,
   useCreateRoom,
   useMatchmakingScreen,
+  useDuelScreen,
   useRoomScreen,
   useSearchStart,
 } from '@joutio/client/game'
@@ -419,7 +420,10 @@ export function AbortedDuelScreen() {
   const restart = useCreateMatchmaking()
   const training = useTrainingAfterSearch()
   const [levelOpen, setLevelOpen] = useState(false)
-  const reason = room || isError ? duelAbortOf(room?.state) : null
+  // Partie créée puis annulée : c'est elle qui dit pourquoi.
+  const gameId = room?.state.gameId ?? null
+  const duel = useDuelScreen(gameId)
+  const reason = (room && (!gameId || duel.data || duel.isError)) || isError ? duelAbortOf(room?.state, duel.data?.state) : null
   const topic = room?.topic
   const opponent = room ? duelSidesOf(room, playerId)?.opponent : null
   const content =

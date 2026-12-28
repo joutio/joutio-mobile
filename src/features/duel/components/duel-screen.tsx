@@ -4,8 +4,9 @@ import {
   MAX_SCORE,
   ROUND_INTRO_MS,
   ROUNDS,
-  SWOOSH_DURATION_MS,
   VS_DURATION_MS,
+  duelAbortOf,
+  useDuelReady,
   Arena,
   forfeitSecondsOf,
   isBonusRound,
@@ -46,7 +47,7 @@ import { router } from '@/shared/navigation/router'
 import { useDuelArena } from '../hooks/use-duel-arena'
 import { useDuelFaces } from '../hooks/use-duel-faces'
 import { useVersusTransition } from '../lib/versus-transition'
-import { usePrefetchQuestionImages, useServerNow } from '../hooks/use-game'
+import { loadImage, usePrefetchQuestionImages, useServerNow } from '../hooks/use-game'
 import { DuelCancelled } from './duel-cancelled'
 import { DuelResult } from './duel-result'
 
@@ -54,6 +55,7 @@ import { DuelResult } from './duel-result'
 const EMPTY_DUEL: DuelState = {
   gameId: '',
   status: 'IN_PROGRESS',
+  ready: false,
   startedAt: null,
   endedAt: null,
   winnerId: null,
@@ -121,7 +123,7 @@ export function DuelScreen() {
 
   // Le face-à-face de la transition reste jusqu'à ce que la partie dépasse sa fenêtre : l'arène prend alors le relais.
   const handOver = useVersusTransition((state) => state.handOver)
-  const pastVersus = scene.kind !== 'waiting' && scene.kind !== 'vs' && scene.kind !== 'swoosh'
+  const pastVersus = scene.kind !== 'waiting' && scene.kind !== 'vs'
   useEffect(() => {
     if (pastVersus) handOver(gameId)
   }, [pastVersus, gameId, handOver])
@@ -142,7 +144,6 @@ export function DuelScreen() {
     if (id === lastScene.current) return
     lastScene.current = id
     if (scene.kind === 'vs') haptic('medium')
-    if (scene.kind === 'swoosh') haptic('light')
     if (scene.kind === 'roundIntro' && scene.bonus) haptic('heavy')
     if (scene.kind === 'reveal') haptic(arena.yourPick && arena.yourPick === arena.correctAnswer ? 'success' : 'error')
   }, [scene, arena.yourPick, arena.correctAnswer])
@@ -180,6 +181,9 @@ export function DuelScreen() {
   const { topic, category, myName, opponentName, mySeat, opponentSeat, versus: faces } = useDuelFaces(duel)
   // Arrivé par le salon : le face-à-face est joué par la transition, au-dessus des écrans.
   const introduced = useVersusTransition((state) => state.played === gameId)
+  // Partie relue sans transition (rechargement) : c'est le face-à-face de l'arène qui dit quand le joueur est prêt.
+  const [versusInPlace, setVersusInPlace] = useState(false)
+  const ready = useDuelReady(screen.data, { inPlace: versusInPlace && !introduced, loadImage })
 
   // Adversaire sans connexion : compte à rebours jusqu'à son forfait, à l'horloge serveur, annoncé une seule fois.
   const forfeitIn = forfeitSecondsOf(game?.opponentForfeitAt, now)
@@ -196,15 +200,17 @@ export function DuelScreen() {
     )
   }
 
-  // Partie expirée côté serveur (`GAME_EXPIRED`) : écran dédié, Elo inchangé (`etats-systeme.md`).
-  if (game.status === 'CANCELED' && game.cancelReason === 'GAME_EXPIRED') return <DuelCancelled started={game.startedAt !== null} topic={duel.topic} />
+  // Partie expirée ou jamais lancée côté serveur : écran dédié, Elo inchangé (`etats-systeme.md`).
+  if (game.status === 'CANCELED' && (game.cancelReason === 'GAME_EXPIRED' || game.cancelReason === 'PLAYERS_NOT_READY')) {
+    const reason = game.cancelReason === 'PLAYERS_NOT_READY' ? duelAbortOf(undefined, game) : game.startedAt === null ? 'ABSENT' : 'EXPIRED'
+    return <DuelCancelled reason={reason} topic={duel.topic} />
+  }
 
   if (finished) return <DuelResult gameId={gameId} />
 
   const results = roundResults(game, arena.roundIndex)
 
-  const versusScene = scene.kind === 'vs' || scene.kind === 'swoosh'
-  const versusElapsed = scene.kind === 'vs' ? scene.elapsedMs : scene.kind === 'swoosh' ? VS_DURATION_MS + scene.elapsedMs : 0
+  const versusScene = scene.kind === 'vs'
   const announcing = scene.kind === 'roundIntro' && introDone !== scene.round
   const introElapsed = scene.kind === 'roundIntro' && scene.elapsedMs > LATE_JOIN_MS ? scene.elapsedMs : 0
   // Manche 1 : le face-à-face reste dessous jusqu'à ce que l'annonce le couvre, et l'arène n'est posée qu'alors.
@@ -264,10 +270,11 @@ export function DuelScreen() {
               {...faces}
               animated
               stays
-              progress={1}
-              duration={VS_DURATION_MS + SWOOSH_DURATION_MS}
+              progress={introduced || game.rounds.some((round) => round.introAt != null) ? 1 : ready ? 0.75 : 0.5}
+              duration={VS_DURATION_MS}
               // Déjà joué par la transition, ou arrivé après sa fenêtre : la scène est en place.
-              elapsedMs={!introduced && versusScene ? versusElapsed : VS_DURATION_MS + SWOOSH_DURATION_MS}
+              elapsedMs={!introduced && scene.kind === 'vs' ? scene.elapsedMs : VS_DURATION_MS}
+              onHeld={() => setVersusInPlace(true)}
             />
           </RoundUnder>
         )}
