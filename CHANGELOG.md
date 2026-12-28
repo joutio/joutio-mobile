@@ -1,3 +1,9 @@
+## [0.22.1](https://github.com/joutio/joutio-mobile/compare/v0.22.0...v0.22.1) (2026-12-28)
+
+### Bug Fixes
+
+* start both players together ([89e7d3d](https://github.com/joutio/joutio-mobile/commit/89e7d3dc7b66b2b01d0aa9b5d82d295822fda657))
+
 ## [0.22.0](https://github.com/joutio/joutio-mobile/compare/v0.21.0...v0.22.0) (2026-12-28)
 
 ### Features
