@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { StyleSheet, useWindowDimensions, View } from 'react-native'
 import { MagnifyingGlassIcon } from '../icons'
-import { TopicChip } from '../molecules/topic-chip'
 import { useReducedMotion } from '../motion'
 import { useTheme } from '../theme/theme-provider'
-import { tokens, type CategoryCode } from '../tokens.generated'
+import { tokens } from '../tokens.generated'
 import { IntroStage } from './intro-stage'
 import { useHeldTimeline } from '../timeline'
 
@@ -13,8 +12,6 @@ const DURATION_MS = 4000
 const HELD = 0.5
 
 export interface SearchIntroProps {
-  topic: string
-  category: CategoryCode
   /** La page suivante peut être dévoilée : les volets restent fermés tant que c'est faux (réponse du serveur). */
   ready?: boolean
   /** Avancée du chargement, de 0 à 1, sur l'anneau autour de la loupe. */
@@ -31,7 +28,7 @@ export interface SearchIntroProps {
  * Transition de la fiche sujet vers la recherche d'adversaire (`matchmaking.md` § 1) : la scène de `VersusIntro`, sans
  * les joueurs et avec une loupe. Tant que la page suivante n'est pas prête, la séquence attend au milieu de la tenue.
  */
-export function SearchIntro({ topic, category, ready = true, progress = 0, shutterDuration = tokens.motion.shutter.duration, onHeld, onComplete }: SearchIntroProps) {
+export function SearchIntro({ ready = true, progress = 0, shutterDuration = tokens.motion.shutter.duration, onHeld, onComplete }: SearchIntroProps) {
   const { colors } = useTheme()
   const reduced = useReducedMotion()
   const window = useWindowDimensions()
@@ -61,7 +58,6 @@ export function SearchIntro({ topic, category, ready = true, progress = 0, shutt
         progress={waited ? progress : undefined}
         waiting={waiting}
         mark={<MagnifyingGlassIcon size={34} weight="bold" color={colors.onAccent} />}
-        chip={<TopicChip topic={topic} category={category} />}
       />
     </View>
   )

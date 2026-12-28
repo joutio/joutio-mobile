@@ -1,12 +1,12 @@
 import { AboveSheets, SearchIntro } from '@/design-system'
-import { useSearchTransition, type SearchedTopic } from '../lib/search-transition'
+import { useSearchTransition } from '../lib/search-transition'
 
 export function SearchTransitionHost() {
-  const topic = useSearchTransition((state) => state.topic)
-  return topic && <Transition topic={topic} />
+  const running = useSearchTransition((state) => state.running)
+  return running && <Transition />
 }
 
-function Transition({ topic }: { topic: SearchedTopic }) {
+function Transition() {
   const load = useSearchTransition((state) => state.load)
   const ready = useSearchTransition((state) => state.ready)
   const progress = useSearchTransition((state) => state.progress)
@@ -15,7 +15,7 @@ function Transition({ topic }: { topic: SearchedTopic }) {
   // Au-dessus de la feuille, qui se ferme en même temps : les volets partent des bords de l'écran.
   return (
     <AboveSheets>
-      <SearchIntro topic={topic.name} category={topic.category} ready={ready} progress={progress} onHeld={load ?? undefined} onComplete={clear} />
+      <SearchIntro ready={ready} progress={progress} onHeld={load ?? undefined} onComplete={clear} />
     </AboveSheets>
   )
 }

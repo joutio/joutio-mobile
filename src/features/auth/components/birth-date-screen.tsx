@@ -1,9 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { birthDateSchema, BIRTH_DATE_PROBLEMS, isoDay } from '@joutio/client/account'
 import { Controller, useForm } from 'react-hook-form'
-import { ScrollView, View } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { Button, CakeIcon, Notice, ProhibitIcon, Text, tokens, useTheme } from '@/design-system'
+import { View } from 'react-native'
+import { Button, CakeIcon, Notice, ProhibitIcon, Screen, Text, tokens, useTheme } from '@/design-system'
 import { BirthDatePicker } from '@/shared/components/birth-date-picker'
 import { useT } from '@/lib/i18n'
 import { useCompleteBirthDate } from '../hooks/use-login'
@@ -18,7 +17,6 @@ import { toastError } from '@/lib/errors'
 export function BirthDateScreen({ signInId }: { signInId: string }) {
   const t = useT()
   const { colors } = useTheme()
-  const insets = useSafeAreaInsets()
   const save = useCompleteBirthDate(signInId)
   const expired = useSignInExpiry()
   const form = useForm({ resolver: zodResolver(birthDateSchema(isoDay(new Date()))), mode: 'onChange', defaultValues: { birthDate: '' } })
@@ -35,43 +33,42 @@ export function BirthDateScreen({ signInId }: { signInId: string }) {
   )
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
-      <ScrollView
-        style={{ flex: 1 }}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ gap: tokens.space[6], padding: tokens.space[5], paddingTop: tokens.space[7] }}
-      >
-        <View style={{ gap: tokens.space[3] }}>
-          <View
-            style={{
-              width: 56,
-              height: 56,
-              borderRadius: tokens.radius.lg,
-              backgroundColor: colors.accent,
-              alignItems: 'center',
-              justifyContent: 'center',
-              transform: [{ rotate: '-6deg' }],
-            }}
-          >
-            <CakeIcon size={28} weight="fill" color={colors.onAccent} />
-          </View>
-          <Text variant="title1" accessibilityRole="header">
-            {t('birth.title')}
-          </Text>
-          <Text color="muted">{t('birth.text')}</Text>
+    <Screen
+      contentStyle={{ gap: tokens.space[6], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[7], paddingBottom: tokens.space[5] }}
+      scrollProps={{ keyboardShouldPersistTaps: 'handled' }}
+      bottomBar={
+        <View style={{ paddingHorizontal: tokens.space[5], paddingTop: tokens.space[3] }}>
+          <Button full disabled={!form.formState.isValid} loading={save.isPending || Boolean(save.data)} onPress={() => void submit()}>
+            {t('common.continue')}
+          </Button>
         </View>
-        <Controller
-          control={form.control}
-          name="birthDate"
-          render={({ field }) => <BirthDatePicker value={field.value || null} onChange={(value) => field.onChange(value ?? '')} />}
-        />
-        {tooYoung && <Notice tone="error" icon={ProhibitIcon} title={t('tooYoung.title')} message={t('tooYoung.message')} />}
-      </ScrollView>
-      <View style={{ paddingHorizontal: tokens.space[5], paddingTop: tokens.space[3], paddingBottom: insets.bottom + tokens.space[5] }}>
-        <Button full disabled={!form.formState.isValid} loading={save.isPending || Boolean(save.data)} onPress={() => void submit()}>
-          {t('common.continue')}
-        </Button>
+      }
+    >
+      <View style={{ gap: tokens.space[3] }}>
+        <View
+          style={{
+            width: 56,
+            height: 56,
+            borderRadius: tokens.radius.lg,
+            backgroundColor: colors.accent,
+            alignItems: 'center',
+            justifyContent: 'center',
+            transform: [{ rotate: '-6deg' }],
+          }}
+        >
+          <CakeIcon size={28} weight="fill" color={colors.onAccent} />
+        </View>
+        <Text variant="title1" accessibilityRole="header">
+          {t('birth.title')}
+        </Text>
+        <Text color="muted">{t('birth.text')}</Text>
       </View>
-    </View>
+      <Controller
+        control={form.control}
+        name="birthDate"
+        render={({ field }) => <BirthDatePicker value={field.value || null} onChange={(value) => field.onChange(value ?? '')} />}
+      />
+      {tooYoung && <Notice tone="error" icon={ProhibitIcon} title={t('tooYoung.title')} message={t('tooYoung.message')} />}
+    </Screen>
   )
 }

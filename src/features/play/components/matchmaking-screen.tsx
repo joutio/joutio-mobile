@@ -1,5 +1,16 @@
 import { countryName } from '@joutio/client/core/geo'
-import { duelAbortOf, duelSidesOf, searchSecondsLeftOf, searchSecondsOf, useCancelRoom, useCreateMatchmaking, useCreateRoom, useMatchmakingScreen, useRoomScreen, useSearchStart } from '@joutio/client/game'
+import {
+  duelAbortOf,
+  duelSidesOf,
+  searchSecondsLeftOf,
+  searchSecondsOf,
+  useCancelRoom,
+  useCreateMatchmaking,
+  useCreateRoom,
+  useMatchmakingScreen,
+  useRoomScreen,
+  useSearchStart,
+} from '@joutio/client/game'
 import { useLocalSearchParams } from 'expo-router'
 import { useEffect, useRef, useState } from 'react'
 import { useWindowDimensions, View } from 'react-native'
@@ -95,7 +106,7 @@ export function MatchmakingScreen() {
   useRevealSearch(screen !== undefined || isError)
   const status = screen?.state.status ?? 'PREPARING'
   // Volets « Défier le monde » rouverts (ou jamais fermés) : la recherche peut démarrer.
-  const shown = useSearchTransition((state) => state.topic === null)
+  const shown = useSearchTransition((state) => !state.running)
   const start = useSearchStart(matchmakingId, search, { shown })
   const roomId = screen?.state.roomId ?? null
   const topic = screen?.topic
@@ -226,9 +237,20 @@ export function MatchmakingScreen() {
                   </View>
                   <CheckCircleIcon size={30} weight="fill" color={colors.correct} />
                 </Animated.View>
-                <CountdownButton countdown={FOUND_MS} running={settled} full size="L" variant="tinted" tone="destructive" loading={cancelling} onPress={cancelMatch}>
-                  {t('mm.cancelMatch')}
-                </CountdownButton>
+                <View style={{ zIndex: 1, alignSelf: 'stretch', borderRadius: radius.sm, backgroundColor: colors.bg }}>
+                  <CountdownButton
+                    countdown={FOUND_MS}
+                    running={settled}
+                    full
+                    size="L"
+                    variant="tinted"
+                    tone="destructive"
+                    loading={cancelling}
+                    onPress={cancelMatch}
+                  >
+                    {t('mm.cancelMatch')}
+                  </CountdownButton>
+                </View>
               </>
             ) : (
               <>
@@ -237,7 +259,7 @@ export function MatchmakingScreen() {
                   accessibilityRole="timer"
                   accessibilityLabel={shownSeconds === null ? t('mm.preparing') : t('mm.searchingA11y', { seconds: shownSeconds })}
                   style={{
-                    height: 40,
+                    height: 46,
                     flexDirection: 'row',
                     alignItems: 'center',
                     gap: tokens.space[4],
@@ -255,10 +277,13 @@ export function MatchmakingScreen() {
                     </Text>
                   )}
                 </View>
+                {/* Les deux boutons Annuler : au-dessus de la carte qui monte, et opaque : elle passe dessous sans gêner l'appui. */}
                 {/* Adversaire déjà apparié, carte encore en route : annuler, c'est annuler la partie. */}
-                <Button full size="L" variant="tinted" tone="destructive" loading={found && cancelling} onPress={found ? cancelMatch : () => router.back()}>
-                  {t('mm.cancel')}
-                </Button>
+                <View style={{ zIndex: 1, alignSelf: 'stretch', borderRadius: radius.sm, backgroundColor: colors.bg }}>
+                  <Button full size="L" variant="tinted" tone="destructive" loading={found && cancelling} onPress={found ? cancelMatch : () => router.back()}>
+                    {t('mm.cancel')}
+                  </Button>
+                </View>
               </>
             )}
           </View>
@@ -329,7 +354,13 @@ export function MatchmakingScreen() {
                   <Button full size="L" icon={RobotIcon} loading={training.isPending} disabled={!topic} onPress={() => setLevelOpen(true)}>
                     {t('mm.train')}
                   </Button>
-                  <Button full variant="tinted" loading={restart.isPending || restart.isSuccess} disabled={!topic} onPress={() => topic && retry(topic.topicId)}>
+                  <Button
+                    full
+                    variant="tinted"
+                    loading={restart.isPending || restart.isSuccess}
+                    disabled={!topic}
+                    onPress={() => topic && retry(topic.topicId)}
+                  >
                     {t('mm.retry')}
                   </Button>
                   <Button full variant="gray" tone="neutral" onPress={() => setPickerOpen(true)}>
@@ -391,12 +422,14 @@ export function AbortedDuelScreen() {
   const reason = room || isError ? duelAbortOf(room?.state) : null
   const topic = room?.topic
   const opponent = room ? duelSidesOf(room, playerId)?.opponent : null
-  const content = reason && {
-    ABSENT: { title: t('mm.abortAbsent', { name: opponent?.player.pseudonym ?? t('topic.opponent') }), description: t('mm.abortAbsentText') },
-    CANCELLED: { title: t('mm.abortCancelled'), description: t('mm.abortCancelledText') },
-    UNAVAILABLE: { title: t('mm.abortFailed'), description: t('mm.withdrawnText', { topic: topic?.name ?? '' }) },
-    FAILED: { title: t('mm.abortFailed'), description: t('mm.abortFailedText') },
-  }[reason]
+  const content =
+    reason &&
+    {
+      ABSENT: { title: t('mm.abortAbsent', { name: opponent?.player.pseudonym ?? t('topic.opponent') }), description: t('mm.abortAbsentText') },
+      CANCELLED: { title: t('mm.abortCancelled'), description: t('mm.abortCancelledText') },
+      UNAVAILABLE: { title: t('mm.abortFailed'), description: t('mm.withdrawnText', { topic: topic?.name ?? '' }) },
+      FAILED: { title: t('mm.abortFailed'), description: t('mm.abortFailedText') },
+    }[reason]
   // Sujet indisponible : rejouer dessus échouerait encore.
   const again = reason === 'UNAVAILABLE' ? undefined : topic
   const relaunch = (topicId: string) =>

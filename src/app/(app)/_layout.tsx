@@ -50,6 +50,8 @@ export default function AppLayout() {
           <Stack.Screen name="duel/[gameId]" options={{ animation: 'fade', gestureEnabled: false }} />
           {/* Résultat d'une partie passée, ouvert depuis l'historique : le retour ramène à la liste. */}
           <Stack.Screen name="result/[gameId]/index" options={{ animation: 'fade' }} />
+          {/* Récompenses : écran poussé, le retour retrouve le résultat. */}
+          <Stack.Screen name="result/[gameId]/rewards" options={{ animation: 'slide_from_right' }} />
           {/* Chat d'après-duel : écran poussé, le retour retrouve le résultat. */}
           <Stack.Screen name="result/[gameId]/chat" options={{ animation: 'slide_from_right' }} />
           {/* Écrans de formulaire (`FormScreen`), sans barre d'onglets : avatar, profil, éditeur de question. */}

@@ -23,6 +23,7 @@ import {
   haptic,
   QuestionBlock,
   RoundIntro,
+  RoundUnder,
   ScoreGauge,
   showDialog,
   SplashLogo,
@@ -54,7 +55,6 @@ const EMPTY_DUEL: DuelState = {
   gameId: '',
   status: 'IN_PROGRESS',
   startedAt: null,
-  firstRoundAt: null,
   endedAt: null,
   winnerId: null,
   forfeiterId: null,
@@ -190,11 +190,10 @@ export function DuelScreen() {
   }
 
   // Partie expirée côté serveur (`GAME_EXPIRED`) : écran dédié, Elo inchangé (`etats-systeme.md`).
-  if (game.status === 'CANCELED' && game.cancelReason === 'GAME_EXPIRED') return <DuelCancelled started={game.firstRoundAt !== null} topic={duel.topic} />
+  if (game.status === 'CANCELED' && game.cancelReason === 'GAME_EXPIRED') return <DuelCancelled started={game.startedAt !== null} topic={duel.topic} />
 
   if (finished) return <DuelResult gameId={gameId} />
 
-  const roundNumber = arena.roundIndex + 1
   const results = roundResults(game, arena.roundIndex)
 
   const versus = !introduced && (scene.kind === 'vs' || scene.kind === 'swoosh')
@@ -245,8 +244,15 @@ export function DuelScreen() {
           safeTop={screenTop}
         />
       )}
-      <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <View style={{ flex: 1, backgroundColor: colors.bg, overflow: 'hidden' }}>
         {playing && (
+          // Sous l'annonce de manche, l'arène suit le volet en parallaxe.
+          <RoundUnder
+            playing={scene.kind === 'roundIntro' && introDone !== scene.round}
+            duration={ROUND_INTRO_MS}
+            elapsedMs={scene.kind === 'roundIntro' && scene.elapsedMs > LATE_JOIN_MS ? scene.elapsedMs : 0}
+            style={{ flex: 1 }}
+          >
           <Held frozen={scene.kind === 'roundIntro' && introDone !== scene.round && introCovered !== scene.round}>
           <View style={{ flex: 1, paddingTop: forfeitIn === null ? screenTop : 0 }}>
             <TimerBar
@@ -293,7 +299,6 @@ export function DuelScreen() {
                   key={`question-${arena.roundIndex}-${questionReady ? 'ready' : 'intro'}`}
                   // Vide sous l'annonce : sa sortie découvre la place de la question, qui entre ensuite.
                   text={introOpen ? '' : arena.questionText}
-                  meta={t('duel.meta', { topic, round: roundNumber, total: ROUNDS })}
                   image={introOpen ? undefined : (arena.imageUrl ?? undefined)}
                   imageAlt={arena.imageAlt ?? undefined}
                   answers={answers}
@@ -305,6 +310,7 @@ export function DuelScreen() {
             </View>
           </View>
           </Held>
+          </RoundUnder>
         )}
         {scene.kind === 'roundIntro' && introDone !== scene.round && (
           <RoundIntro

@@ -1,8 +1,5 @@
 import { useEffect } from 'react'
 import { create } from 'zustand'
-import type { CategoryCode } from '@/design-system'
-
-export type SearchedTopic = { name: string; category: CategoryCode }
 
 /**
  * Transition « Défier le monde » (`matchmaking.md` § 1) : elle vit au-dessus des pages et sert d'attente. La loupe en
@@ -10,12 +7,13 @@ export type SearchedTopic = { name: string; category: CategoryCode }
  * suite après un échec.
  */
 export const useSearchTransition = create<{
-  topic: SearchedTopic | null
+  /** La transition est à l'écran. */
+  running: boolean
   load: (() => void) | null
   ready: boolean
   /** Avancée du chargement, de 0 à 1 : la loupe en place, la recherche créée, sa page peinte. Un échec la laisse où elle est. */
   progress: number
-  start: (topic: SearchedTopic, load: () => void) => void
+  start: (load: () => void) => void
   created: () => void
   reveal: () => void
   /** Échec : les volets se rouvrent sur la page de départ, puis `report` signale l'erreur. */
@@ -23,18 +21,18 @@ export const useSearchTransition = create<{
   report: (() => void) | null
   clear: () => void
 }>((set) => ({
-  topic: null,
+  running: false,
   load: null,
   ready: false,
   progress: 0,
   report: null,
-  start: (topic, load) => set({ topic, load, ready: false, progress: 0.5, report: null }),
+  start: (load) => set({ running: true, load, ready: false, progress: 0.5, report: null }),
   created: () => set({ progress: 0.75 }),
   reveal: () => set({ ready: true, progress: 1 }),
   fail: (report) => set({ ready: true, report }),
   clear: () => set((state) => {
     state.report?.()
-    return { topic: null, load: null, ready: false, report: null }
+    return { running: false, load: null, ready: false, report: null }
   }),
 }))
 

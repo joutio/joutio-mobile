@@ -1,11 +1,9 @@
 import PagerView, { type PagerViewRef } from '@expo/ui/community/pager-view'
-import { useScreenTopInset } from './top-banner'
+import { Screen } from '../templates/screen'
 import { useRef, type ReactNode } from 'react'
 import { View } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ShareNetworkIcon } from '../icons'
 import { Button } from '../atoms/button'
-import { TOP_BAR_HEIGHT } from '../lib/top-bar'
 import { IconButton } from '../atoms/icon-button'
 import { PageDots, usePagerPosition } from '../atoms/page-dots'
 import { useTheme } from '../theme/theme-provider'
@@ -20,18 +18,16 @@ export interface UnlockSequenceProps {
   step: number
   /** Page choisie au balayage ou par « Continuer ». */
   onStepChange: (step: number) => void
-  /** « Tout passer », ou « Voir le résultat » sur la dernière page. */
+  /** Retour au résultat, ou « Voir le résultat » sur la dernière page. */
   onDone: () => void
   /** Partage du déblocage affiché. */
   onShare?: () => void
 }
 
-/** Plein écran de la séquence de déblocages après un duel : une page par déblocage, balayables. */
+/** Page des récompenses d'un duel, poussée sur le résultat : une par déblocage, balayables. */
 export function UnlockSequence({ pages, step, onStepChange, onDone, onShare }: UnlockSequenceProps) {
   const t = useT()
-  const { colors, radius } = useTheme()
-  const insets = useSafeAreaInsets()
-  const screenTop = useScreenTopInset()
+  const { radius } = useTheme()
   const pager = useRef<PagerViewRef>(null)
   const { position, onPageScroll } = usePagerPosition(step)
   const steps = pages.length
@@ -42,19 +38,13 @@ export function UnlockSequence({ pages, step, onStepChange, onDone, onShare }: U
     onStepChange(step + 1)
   }
   return (
-    <View style={{ flex: 1, overflow: 'hidden', backgroundColor: colors.bg, paddingTop: screenTop }}>
-      <View style={{ height: TOP_BAR_HEIGHT, flexDirection: 'row', alignItems: 'center', paddingLeft: tokens.space[5], paddingRight: tokens.space[3] }}>
-        <View style={{ flex: 1 }} />
-        <PageDots count={steps} index={step} position={position} />
-        <View style={{ flex: 1, alignItems: 'flex-end' }}>
-          {!last && (
-            <Button variant="plain" tone="neutral" size="M" onPress={onDone}>
-              {t('ds.skipAll')}
-            </Button>
-          )}
+    <Screen title={t('result.rewards')} back={t('result.back')} onBack={onDone} compact scroll={false}>
+      {steps > 1 && (
+        <View style={{ alignItems: 'center', paddingVertical: tokens.space[3] }}>
+          <PageDots count={steps} index={step} position={position} />
         </View>
-      </View>
-      {/* Balayage horizontal entre les déblocages (pager natif) ; chacun tient entre les deux barres, sans défiler
+      )}
+      {/* Balayage horizontal entre les déblocages (pager natif) ; chacun tient dans la place libre, sans défiler
           (2026-11-16) : son héros se comprime sur un écran court. */}
       <PagerView
         ref={pager}
@@ -69,15 +59,8 @@ export function UnlockSequence({ pages, step, onStepChange, onDone, onShare }: U
           </View>
         ))}
       </PagerView>
-      <View
-        style={{
-          flexDirection: 'row',
-          gap: tokens.space[3],
-          paddingHorizontal: tokens.space[6],
-          paddingTop: tokens.space[4],
-          paddingBottom: insets.bottom + tokens.space[7],
-        }}
-      >
+      {/* Sans barre : les actions font partie de la composition, comme sur la première page du résultat. */}
+      <View style={{ flexDirection: 'row', gap: tokens.space[3], paddingHorizontal: tokens.space[6], paddingTop: tokens.space[4], paddingBottom: tokens.space[6] }}>
         <IconButton
           icon={ShareNetworkIcon}
           label={t('profile.share')}
@@ -92,6 +75,6 @@ export function UnlockSequence({ pages, step, onStepChange, onDone, onShare }: U
           </Button>
         </View>
       </View>
-    </View>
+    </Screen>
   )
 }

@@ -23,8 +23,6 @@ export interface IntroStageProps {
   bottom?: ReactNode
   /** Au centre du disque : « VS » ou la loupe. */
   mark: ReactNode
-  /** Sous le disque. */
-  chip: ReactNode
   /** Les deux volets en `surface` : sans halo pour les distinguer, celui du bas se confondrait avec la page. */
   plain?: boolean
   /** La scène a dû attendre (page ou partie pas encore prête) : un anneau se remplit autour du disque, de 0 à 1. */
@@ -111,8 +109,8 @@ function Panel({ side, t, shutter, height, glow, plain, children }: { side: 'top
   )
 }
 
-/** Scène commune de `VersusIntro` et `SearchIntro` : volets, couture, disque, anneau et pastille, sur le même minutage. */
-export function IntroStage({ t, shutter, height, topGlow, bottomGlow, top, bottom, mark, chip, plain, progress, fill = tokens.motion.exit.duration, waiting }: IntroStageProps) {
+/** Scène commune de `VersusIntro` et `SearchIntro` : volets, couture, disque et anneau, sur le même minutage. */
+export function IntroStage({ t, shutter, height, topGlow, bottomGlow, top, bottom, mark, plain, progress, fill = tokens.motion.exit.duration, waiting }: IntroStageProps) {
   const { colors, radius } = useTheme()
   const seam = useAnimatedStyle(() => ({
     opacity: keyframe(t.value, [
@@ -175,15 +173,6 @@ export function IntroStage({ t, shutter, height, topGlow, bottomGlow, top, botto
       },
     ],
   }))
-  const below = useAnimatedStyle(() => {
-    const shown = keyframe(t.value, [
-      [0.28, 0],
-      [0.36, 1],
-      [0.54, 1],
-      [0.6, 0],
-    ])
-    return { opacity: shown, transform: [{ translateY: (1 - shown) * 12 }] }
-  })
   return (
     <>
       <Panel side="top" t={t} shutter={shutter} height={height / 2} glow={topGlow} plain={plain}>
@@ -207,8 +196,6 @@ export function IntroStage({ t, shutter, height, topGlow, bottomGlow, top, botto
         </Animated.View>
       </View>
       {waiting && <Pulse height={height} />}
-      {/* Au-dessus de tout anneau. */}
-      <Animated.View style={[{ position: 'absolute', left: 0, right: 0, top: height / 2 + 54, alignItems: 'center' }, below]}>{chip}</Animated.View>
     </>
   )
 }

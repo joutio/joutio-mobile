@@ -11,7 +11,7 @@ import { getItem, setItem } from '@/lib/storage'
 import { useResetOnReturn } from '@/shared/hooks/use-reset-on-return'
 import { router } from '@/shared/navigation/router'
 import { toastError } from '@/lib/errors'
-import { useSearchTransition, type SearchedTopic } from '../lib/search-transition'
+import { useSearchTransition } from '../lib/search-transition'
 import { searchPlayers } from '../lib/search-players'
 
 /** Le sujet d'un lancement : son identifiant, et son nom pour les feuilles et les toasts. */
@@ -99,7 +99,7 @@ export function useStartMatchmaking({ replace = false }: LaunchOptions = {}) {
   useResetOnReturn(start.reset)
   return {
     isPending: start.isPending || start.isSuccess,
-    mutate: (topicId: string, { intro, ...then }: Then & { intro?: SearchedTopic } = {}) => {
+    mutate: (topicId: string, { intro, ...then }: Then & { intro?: boolean } = {}) => {
       const launch = () => {
         // Le temps de la réponse sert à dessiner les avatars de la carte, sans retarder la requête.
         requestIdleCallback(() => searchPlayers())
@@ -118,7 +118,7 @@ export function useStartMatchmaking({ replace = false }: LaunchOptions = {}) {
         )
       }
       if (!intro) return launch()
-      transition.start(intro, launch)
+      transition.start(launch)
       then.onSuccess?.()
     },
   }

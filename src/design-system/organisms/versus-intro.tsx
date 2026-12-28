@@ -10,11 +10,10 @@ import { Avatar } from '../atoms/avatar'
 import { Badge } from '../atoms/badge'
 import { Pill } from '../atoms/pill'
 import { Text } from '../atoms/text'
-import { TopicChip } from '../molecules/topic-chip'
 import { useTheme } from '../theme/theme-provider'
 import { IntroStage, useCovered } from './intro-stage'
 import { keyframe, useHeldTimeline, type useTimeline } from '../timeline'
-import { tokens, type CategoryCode, type TierCode } from '../tokens.generated'
+import { tokens, type TierCode } from '../tokens.generated'
 import { currentLanguage, tierKey, translate, useT } from '@/lib/i18n'
 
 export interface VersusPlayer {
@@ -36,7 +35,6 @@ export interface VersusIntroProps {
   me: VersusPlayer
   opponent: VersusPlayer
   topic: string
-  category: CategoryCode
   rounds: number
   animated?: boolean
   /** Durée de la séquence (`VS_DURATION_MS` ; le lab joue 4 s). */
@@ -89,8 +87,8 @@ function Player({ player, side, t }: { player: VersusPlayer; side: 'top' | 'bott
   return (
     <Animated.View
       style={[
-        // Pile verticale centrée dans la place libre : de la zone sûre au disque « VS » en haut, de la pastille du sujet à
-        // la zone sûre en bas.
+        // Pile verticale centrée dans la place libre : de la zone sûre au disque « VS » en haut, du disque à la zone sûre
+        // en bas.
         {
           position: 'absolute',
           left: tokens.space[6],
@@ -99,7 +97,7 @@ function Player({ player, side, t }: { player: VersusPlayer; side: 'top' | 'bott
           justifyContent: 'center',
           gap: tokens.space[3],
         },
-        top ? { top: screenTop + tokens.space[3], bottom: 54 } : { top: 94, bottom: insets.bottom + tokens.space[3] },
+        top ? { top: screenTop + tokens.space[3], bottom: 54 } : { top: 54, bottom: insets.bottom + tokens.space[3] },
         content,
       ]}
     >
@@ -136,7 +134,7 @@ function useGlow(player: VersusPlayer) {
  * Face-à-face plein écran avant la première manche, et transition vers elle : les volets se ferment sur la page en cours
  * (le salon), qui reste visible jusque-là, puis se rouvrent sur la partie.
  */
-export function VersusIntro({ me, opponent, topic, category, rounds, animated = false, duration = 4000, elapsedMs, ready = true, progress, shutterDuration = tokens.motion.shutter.duration, onCovered, onComplete }: VersusIntroProps) {
+export function VersusIntro({ me, opponent, topic, rounds, animated = false, duration = 4000, elapsedMs, ready = true, progress, shutterDuration = tokens.motion.shutter.duration, onCovered, onComplete }: VersusIntroProps) {
   const { colors } = useTheme()
   const reduced = useReducedMotion()
   // La hauteur est la sienne, pas celle de la fenêtre : une bannière en tête la réduit, et les volets la suivent.
@@ -183,7 +181,6 @@ export function VersusIntro({ me, opponent, topic, category, rounds, animated = 
             VS
           </Text>
         }
-        chip={<TopicChip topic={topic} category={category} detail={`${rounds} manches`} />}
       />
     </View>
   )

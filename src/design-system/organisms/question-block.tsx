@@ -64,8 +64,6 @@ function AnswerSlot({ index, shown, play, flex, children }: { index: number; sho
 
 export interface QuestionBlockProps {
   text: string
-  /** Sujet et avancement, par exemple « Rois de France · question 4 sur 7 ». */
-  meta?: string
   image?: string
   /** Description de l'image pour les lecteurs d'écran ; vide : image décorative, ignorée. */
   imageAlt?: string
@@ -88,14 +86,13 @@ export interface QuestionBlockProps {
 
 /**
  * Énoncé et réponses d'une manche (`QuestionBlock` du lab), à la taille de son parent qui doit avoir une hauteur.
- * Chaque composante a sa zone dédiée (2026-11-10) : méta (toujours en tête du bloc, 2026-12-25), énoncé (deux lignes réservées avec une image, qu'il en
+ * Chaque composante a sa zone dédiée (2026-11-10) : énoncé (deux lignes réservées avec une image, qu'il en
  * fasse une ou deux), image (tout l'espace restant, contenue à son ratio réel, 370 pt au plus) puis réponses (hauteur
  * propre). L'énoncé est toujours affiché en entier : c'est l'image qui rétrécit (jusqu'à disparaître) si la place manque, elle ne déborde jamais sur l'énoncé ni sous les réponses. Sans image,
  * l'énoncé est centré dans l'espace au-dessus des réponses.
  */
 export function QuestionBlock({
   text,
-  meta,
   image,
   imageAlt = '',
   answers,
@@ -134,16 +131,8 @@ export function QuestionBlock({
   return (
     <View onLayout={(event) => setHeight(event.nativeEvent.layout.height)} style={[{ flex: 1, gap: tokens.space[5] }, style]}>
       <View style={{ flex: 1, minHeight: 0, gap: tokens.space[4] }}>
-        {/* Repère fixe en tête du bloc, juste sous la barre du haut : seul ce qui suit occupe la place restante. */}
-        {meta && (
-          <Animated.View entering={play ? FADE : undefined} style={{ flexShrink: 0 }}>
-            <Text variant="caption" weight="600" color="muted" align="center" numberOfLines={1}>
-              {meta}
-            </Text>
-          </Animated.View>
-        )}
         <View style={{ flex: 1, minHeight: 0, gap: image ? tokens.space[4] : 0 }}>
-          {/* Centrage de l'énoncé sans image par deux cales : trop long, il déborde vers le bas, jamais sur le repère. */}
+          {/* Centrage de l'énoncé sans image par deux cales : trop long, il déborde vers le bas, jamais vers le haut. */}
           {!image && <View style={{ flex: 1 }} />}
           {/* Zone de l'énoncé : deux lignes réservées avec une image (une ligne ne remonte pas l'image), plus si besoin. */}
           <Animated.View

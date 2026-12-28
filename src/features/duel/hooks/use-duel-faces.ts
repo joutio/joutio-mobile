@@ -38,7 +38,6 @@ export function useDuelFaces(duel: DuelSides | null) {
       detail: bot ? t('room.training') : undefined,
     },
     topic,
-    category,
     rounds: ROUNDS,
   }
   return { bot, topic, category, myName, opponentName, mySeat, opponentSeat, versus }

@@ -229,7 +229,7 @@ export function DuelSheet({ open, onClose, topic }: { open: boolean; onClose: ()
   const choose = (mode: Mode) => {
     if (mode === 'training') return setStep('training')
     if (mode === 'player') return setStep('player')
-    if (mode === 'world') matchmaking.mutate(topic.topicId, { intro: { name: topic.name, category: topic.category }, onSuccess: close })
+    if (mode === 'world') matchmaking.mutate(topic.topicId, { intro: true, onSuccess: close })
     else room.mutate(topic.topicId, { onSuccess: close, onLeave: close })
   }
   const busy = matchmaking.isPending || room.isPending
