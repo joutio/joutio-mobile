@@ -1,3 +1,9 @@
+## [0.21.0](https://github.com/joutio/joutio-mobile/compare/v0.20.0...v0.21.0) (2026-12-28)
+
+### Features
+
+* local topic draft, smoother duel transitions and larger bottom actions ([dbb601a](https://github.com/joutio/joutio-mobile/commit/dbb601a06a130f8e4bb23010fd8302529663b3e1))
+
 ## [0.20.0](https://github.com/joutio/joutio-mobile/compare/v0.19.0...v0.20.0) (2026-12-28)
 
 ### Features
