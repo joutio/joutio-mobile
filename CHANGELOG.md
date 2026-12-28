@@ -1,3 +1,9 @@
+## [0.23.0](https://github.com/joutio/joutio-mobile/compare/v0.22.1...v0.23.0) (2026-12-28)
+
+### Features
+
+* **duel:** start the first round once both players are ready ([05e8516](https://github.com/joutio/joutio-mobile/commit/05e851665f8215d8c81758e89c5d393d609da559))
+
 ## [0.22.1](https://github.com/joutio/joutio-mobile/compare/v0.22.0...v0.22.1) (2026-12-28)
 
 ### Bug Fixes
