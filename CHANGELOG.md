@@ -1,3 +1,9 @@
+## [0.27.0](https://github.com/joutio/joutio-mobile/compare/v0.26.0...v0.27.0) (2026-12-29)
+
+### Features
+
+* **authoring:** close, reopen and mark a topic as official ([14f64ca](https://github.com/joutio/joutio-mobile/commit/14f64ca7074d8bc0e3bd535698beadc4fa29bc5e))
+
 ## [0.26.0](https://github.com/joutio/joutio-mobile/compare/v0.25.0...v0.26.0) (2026-12-29)
 
 ### Features
