@@ -1,3 +1,9 @@
+## [0.33.0](https://github.com/joutio/joutio-mobile/compare/v0.32.0...v0.33.0) (2026-12-29)
+
+### Features
+
+* **tabs:** show what waits as a badge, the total and the sort in the page ([ab43cde](https://github.com/joutio/joutio-mobile/commit/ab43cdedbdfe291294fd64db2b258982633656ad))
+
 ## [0.32.0](https://github.com/joutio/joutio-mobile/compare/v0.31.0...v0.32.0) (2026-12-29)
 
 ### Features
