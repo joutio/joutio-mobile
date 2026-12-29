@@ -1,3 +1,9 @@
+## [0.29.0](https://github.com/joutio/joutio-mobile/compare/v0.28.0...v0.29.0) (2026-12-29)
+
+### Features
+
+* **topics:** manage every topic from the Topics tab, suspend a question ([54adade](https://github.com/joutio/joutio-mobile/commit/54adade520fe37eb0248287f3168df2d456044a1))
+
 ## [0.28.0](https://github.com/joutio/joutio-mobile/compare/v0.27.0...v0.28.0) (2026-12-29)
 
 ### Features
