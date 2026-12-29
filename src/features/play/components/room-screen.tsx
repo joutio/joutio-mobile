@@ -62,7 +62,6 @@ const TERMINAL: readonly RoomStatus[] = ['CANCELLED', 'EXPIRED', 'FAILED']
 const FAILURE_TEXT = {
   language: 'room.failedLanguageText',
   topic: 'room.failedTopicText',
-  timeout: 'room.failedTimeoutText',
   unknown: 'room.failedText',
 } as const satisfies Record<RoomFailureKind, string>
 

@@ -2,8 +2,6 @@ import { useAcceptedChallenge } from '@joutio/client/game'
 import { usePathname } from 'expo-router'
 import { useEffect } from 'react'
 import { create } from 'zustand'
-import { toast } from '@/design-system'
-import { useT } from '@/lib/i18n'
 import { router } from '@/shared/navigation/router'
 
 interface AcceptedChallengeState {
@@ -21,10 +19,9 @@ export const useAcceptedChallengeStore = create<AcceptedChallengeState>((set) =>
 
 /**
  * Un défi accepté (écran Défis ou revanche) attend son salon (`defis.md` § Accepter) : il s'ouvre dès `ROOM_OPENED`,
- * à la place d'un duel ou d'un résultat (une revanche ne ramène pas à l'ancienne partie) ; `FAILED` le dit en toast.
+ * à la place d'un duel ou d'un résultat (une revanche ne ramène pas à l'ancienne partie).
  */
 export function AcceptedChallengeRuntime() {
-  const t = useT()
   const challengeId = useAcceptedChallengeStore((state) => state.challengeId)
   const clear = useAcceptedChallengeStore((state) => state.clear)
   const challenge = useAcceptedChallenge(challengeId)
@@ -37,10 +34,7 @@ export function AcceptedChallengeRuntime() {
       clear()
       const navigate = /^\/(duel|result)\//.test(pathname) ? router.replace : router.push
       navigate({ pathname: '/room/[roomId]', params: { roomId } })
-    } else if (status === 'FAILED') {
-      clear()
-      toast.error(t('challenges.roomFailed'))
     }
-  }, [status, roomId, pathname, clear, t])
+  }, [status, roomId, pathname, clear])
   return null
 }

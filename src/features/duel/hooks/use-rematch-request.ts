@@ -31,9 +31,6 @@ export function useRematchRequest({ opponentId, topicId, gameId }: { opponentId:
     if (accepted?.status === 'ROOM_OPENED' && accepted.roomId) {
       setChallengeId(null)
       router.replace({ pathname: '/room/[roomId]', params: { roomId: accepted.roomId } })
-    } else if (accepted?.status === 'FAILED') {
-      setChallengeId(null)
-      toast.error(t('mobile.rematch.unavailable'))
     } else if (!sent && !accepted && waiting.current) {
       const expired = Date.parse(waiting.current.expiresAt) <= now
       waiting.current = null
