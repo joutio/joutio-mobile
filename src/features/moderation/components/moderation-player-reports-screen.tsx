@@ -4,7 +4,7 @@ import type { PlayerReportReason } from '@joutio/client/player'
 import { useLocalSearchParams } from 'expo-router'
 import { useMemo, useRef, useState } from 'react'
 import { ScrollView, View, type ScrollViewInstance } from 'react-native'
-import { Button, CheckCircleIcon, Chip, EmptyState, FeedFooter, Screen, Segmented, Skeleton, tokens, WarningCircleIcon } from '@/design-system'
+import { Button, CheckCircleIcon, ChecksIcon, Chip, EmptyState, FeedFooter, ListGroup, ListRow, Screen, Segmented, Skeleton, tokens, WarningCircleIcon } from '@/design-system'
 import { errorText } from '@/lib/errors'
 import { useLanguage, useT } from '@/lib/i18n'
 import { router } from '@/shared/navigation/router'
@@ -65,6 +65,18 @@ export function ModerationPlayerReportsScreen() {
     if (reports.length === 0) return <EmptyState icon={CheckCircleIcon} title={t(tab === 'open' ? 'moderation.todoEmptyTitle' : 'moderation.noHandledReport')} />
     return (
       <>
+        {/* Tous ceux qui attendent, quel que soit le motif affiché. */}
+        {file && closable && tab === 'open' && (
+          <ListGroup surface="surface">
+            <ListRow
+              icon={ChecksIcon}
+              label={t(file.openReports > 1 ? 'moderation.closeReports' : 'moderation.closeReport', { count: file.openReports })}
+              control="chevron"
+              onPress={() => router.push({ pathname: '/moderation/players/[userId]/closure', params: { userId, from: 'reports' } })}
+              last
+            />
+          </ListGroup>
+        )}
         <PlayerReports reports={reports} pseudonym={pseudonym} closable={closable} from="reports" />
         <FeedFooter {...feedFooterProps(source)} endLabel={t('workshop.reportsEnd')} />
       </>
@@ -80,16 +92,6 @@ export function ModerationPlayerReportsScreen() {
       onRefresh={() => list.refetch()}
       loadMore={loadMoreOptions(source)}
       scrollRef={scroller}
-      bottomBar={
-        // Tous ceux qui attendent, quel que soit le motif affiché.
-        file && closable && tab === 'open' ? (
-          <View style={{ paddingHorizontal: tokens.space[5], paddingVertical: tokens.space[3] }}>
-            <Button full variant="gray" tone="neutral" onPress={() => router.push({ pathname: '/moderation/players/[userId]/closure', params: { userId, from: 'reports' } })}>
-              {t(file.openReports > 1 ? 'moderation.closeReports' : 'moderation.closeReport', { count: file.openReports })}
-            </Button>
-          </View>
-        ) : undefined
-      }
       sticky={
         <View style={{ gap: tokens.space[4], paddingVertical: tokens.space[3] }}>
           <Segmented

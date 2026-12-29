@@ -17,6 +17,7 @@ import {
   HeartIcon,
   PencilSimpleIcon,
   FeedFooter,
+  FlagIcon,
   ListGroup,
   ListRow,
   LoadMoreScrollView,
@@ -90,7 +91,7 @@ const countLabel = (count: number) => `${count} ${count > 1 ? 'sujets' : 'sujet'
 const toggle = (list: readonly TopicCategory[], category: TopicCategory) =>
   list.includes(category) ? list.filter((item) => item !== category) : [...list, category]
 
-type ListedTopic = TopicItem & Partial<Pick<StaffTopicItem, 'status' | 'todo'>>
+type ListedTopic = TopicItem & Partial<Pick<StaffTopicItem, 'status' | 'todo' | 'notices'>>
 
 /** Un brouillon ou un sujet fermé n'a pas de fiche publique : le staff l'ouvre dans Mon sujet. */
 const open = (topic: ListedTopic) =>
@@ -104,6 +105,7 @@ function StaffFilters({ filter, onChange }: { filter: StaffTopicFilter; onChange
       <SectionHeader title={t('topics.staff')} />
       <ListGroup>
         <ListRow icon={ShieldCheckIcon} label={t('workshop.todo')} control="toggle" on={filter.todo} onToggle={() => onChange({ ...filter, todo: !filter.todo })} />
+        <ListRow icon={FlagIcon} label={t('topics.reported')} control="toggle" on={filter.reported} onToggle={() => onChange({ ...filter, reported: !filter.reported })} />
         <ListRow icon={SealCheckIcon} label={t('topics.official')} control="toggle" on={filter.official} onToggle={() => onChange({ ...filter, official: !filter.official })} last />
       </ListGroup>
       <ListGroup>
@@ -197,7 +199,7 @@ export function TopicsScreen() {
   const items = useMemo(() => {
     if (failed) return []
     const found: ListedTopic[] = staff
-      ? contentOfPages(every.data?.pages, (page) => page.topics).map(({ topic, status, todo }) => ({ ...topic, status, todo }))
+      ? contentOfPages(every.data?.pages, (page) => page.topics).map(({ topic, status, todo, notices }) => ({ ...topic, status, todo, notices }))
       : contentOfPages(catalog.data?.pages, (page) => page.topics)
     return [...new Map(found.map((topic) => [topic.topicId, topic])).values()]
   }, [staff, every.data, catalog.data, failed])
@@ -213,7 +215,7 @@ export function TopicsScreen() {
     setStaffFilter(NO_STAFF_TOPIC_FILTER)
   }
   // Rien n'attend : ni un autre mot ni d'autres filtres n'y changeraient rien.
-  const nothingToDo = staff && staffFilter.todo && !search && categories.length === 0 && scope === 'ALL'
+  const nothingToDo = staff && (staffFilter.todo || staffFilter.reported) && !search && categories.length === 0 && scope === 'ALL'
 
   const remaining = first ? count - items.length : 0
   const remainingLabel = remaining > 0 ? `${remaining} ${remaining > 1 ? 'autres sujets' : 'autre sujet'}` : undefined
@@ -231,6 +233,11 @@ export function TopicsScreen() {
         {staff && (
           <Chip icon={ShieldCheckIcon} selected={staffFilter.todo} onPress={() => setStaffFilter({ ...staffFilter, todo: !staffFilter.todo })}>
             {t('workshop.todo')}
+          </Chip>
+        )}
+        {staff && (
+          <Chip icon={FlagIcon} selected={staffFilter.reported} onPress={() => setStaffFilter({ ...staffFilter, reported: !staffFilter.reported })}>
+            {t('topics.reported')}
           </Chip>
         )}
         <Chip selected={categories.length === 0} onPress={() => setCategories([])}>
@@ -272,7 +279,7 @@ export function TopicsScreen() {
       <EmptyState
         icon={nothingToDo ? ShieldCheckIcon : MagnifyingGlassIcon}
         title={t(nothingToDo ? 'moderation.todoEmptyTitle' : 'topics.emptyTitle')}
-        description={t(nothingToDo ? 'topics.todoText' : 'topics.emptyText')}
+        description={t(nothingToDo ? (staffFilter.reported ? 'topics.reportedText' : 'topics.todoText') : 'topics.emptyText')}
         action={
           <Button
             style={{ alignSelf: 'center' }}
@@ -417,6 +424,7 @@ export function TopicsScreen() {
                         pictogram={item.pictogramUrl ?? undefined}
                         image={item.bannerUrl ?? undefined}
                         badge={item.todo}
+                        reports={item.notices}
                         onPress={() => open(item)}
                       />
                     </View>

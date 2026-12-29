@@ -10,10 +10,12 @@ import {
 import { useLocalSearchParams } from 'expo-router'
 import { View } from 'react-native'
 import {
+  ArrowCounterClockwiseIcon,
   Avatar,
   Button,
   CalendarBlankIcon,
   CheckCircleIcon,
+  ChecksIcon,
   CrownSimpleIcon,
   EmptyState,
   ListGroup,
@@ -87,6 +89,7 @@ function PlayerFile({ file }: { file: StaffPlayerScreen }) {
           <ListRow icon={CalendarBlankIcon} label={t('moderation.registered')} value={staffDate(account.createdAt, language)} control="value" last />
         </ListGroup>
       </View>
+      <PlayerDecisions file={file} />
       {openReports > 0 && (
         <View style={{ gap: tokens.space[4] }}>
           <SectionHeader title={t(openReports > 1 ? 'moderation.fileTodoMany' : 'moderation.fileTodoOne', { count: openReports })} />
@@ -111,28 +114,48 @@ function PlayerFile({ file }: { file: StaffPlayerScreen }) {
   )
 }
 
-/** Ce que le serveur permet sur ce compte : clore ses signalements, le suspendre ou le réactiver. */
-function PlayerActions({ file }: { file: StaffPlayerScreen }) {
+/** Ce que le serveur permet sur ce compte, une ligne par décision : clore ses signalements, le suspendre ou le réactiver. */
+function PlayerDecisions({ file }: { file: StaffPlayerScreen }) {
   const t = useT()
   const { actions, openReports } = file
   const params = { userId: file.account.userId }
+  const suspendable = actions.includes('SUSPEND')
+  const suspended = actions.includes('REINSTATE')
+  const closable = actions.includes('CLOSE_REPORTS')
+  if (!closable && !suspendable && !suspended) return null
   return (
-    <View style={{ flexDirection: 'row', gap: tokens.space[3], paddingHorizontal: tokens.space[5], paddingVertical: tokens.space[3] }}>
-      {actions.includes('CLOSE_REPORTS') && (
-        <Button variant="gray" tone="neutral" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/moderation/players/[userId]/closure', params })}>
-          {t(openReports > 1 ? 'moderation.closeAll' : 'moderation.close')}
-        </Button>
-      )}
-      {actions.includes('REINSTATE') && (
-        <Button style={{ flex: 1 }} onPress={() => router.push({ pathname: '/moderation/players/[userId]/reinstatement', params })}>
-          {t('moderation.reactivate')}
-        </Button>
-      )}
-      {actions.includes('SUSPEND') && (
-        <Button variant="tinted" tone="destructive" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/moderation/players/[userId]/suspension', params })}>
-          {t('moderation.suspend')}
-        </Button>
-      )}
+    <View style={{ gap: tokens.space[4] }}>
+      <SectionHeader title={t('moderation.decisions')} />
+      <ListGroup surface="surface">
+        {closable && (
+          <ListRow
+            icon={ChecksIcon}
+            label={t(openReports > 1 ? 'moderation.closeReports' : 'moderation.closeReport', { count: openReports })}
+            control="chevron"
+            onPress={() => router.push({ pathname: '/moderation/players/[userId]/closure', params })}
+            last={!suspendable && !suspended}
+          />
+        )}
+        {suspended && (
+          <ListRow
+            icon={ArrowCounterClockwiseIcon}
+            label={t('moderation.reactivatePlayer')}
+            control="chevron"
+            onPress={() => router.push({ pathname: '/moderation/players/[userId]/reinstatement', params })}
+            last
+          />
+        )}
+        {suspendable && (
+          <ListRow
+            icon={ProhibitIcon}
+            label={t('moderation.suspendPlayer')}
+            control="chevron"
+            destructive
+            onPress={() => router.push({ pathname: '/moderation/players/[userId]/suspension', params })}
+            last
+          />
+        )}
+      </ListGroup>
     </View>
   )
 }
@@ -185,7 +208,6 @@ export function ModerationPlayerScreen() {
       back={t(from === 'player' ? 'player.title' : 'search.players')}
       onBack={() => router.back()}
       onRefresh={() => refetch()}
-      bottomBar={known && known.actions.length > 0 ? <PlayerActions file={known} /> : undefined}
       contentStyle={{ flexGrow: 1, gap: tokens.space[7], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[3], paddingBottom: tokens.space[7] }}
     >
       {content()}

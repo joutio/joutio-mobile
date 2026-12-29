@@ -2,7 +2,7 @@ import { Image } from 'expo-image'
 import { useState } from 'react'
 import { View, type StyleProp, type ViewStyle } from 'react-native'
 import { CategoryIcon } from '../atoms/category-icon'
-import { CountBadge } from '../atoms/icon-button'
+import { CountBadge } from '../atoms/count-badge'
 import { useTheme } from '../theme/theme-provider'
 import { tokens, type CategoryCode } from '../tokens.generated'
 import { PressableScale } from '../atoms/pressable-scale'
@@ -26,6 +26,8 @@ export interface TopicTileProps {
   onPress?: () => void
   /** Questions à traiter, sur le coin du visuel : staff seulement. Absente à 0, « 9+ » au-delà de 9. */
   badge?: number
+  /** Signalements du sujet à traiter, sur l'autre coin, en rouge : staff seulement. Même règle de compte. */
+  reports?: number
   style?: StyleProp<ViewStyle>
 }
 
@@ -38,7 +40,7 @@ export interface TopicTileProps {
  * point**, rayon réduit d'autant, puis l'image, seule à toucher le bord. La couleur se voit à travers un pictogramme
  * détouré, jamais dans l'anticrénelage de l'arrondi (liseré aux coins en thème sombre). Sans image, elle remplit le cadre.
  */
-export function TopicTile({ title, official, category, pictogram, image, badge = 0, onPress, style }: TopicTileProps) {
+export function TopicTile({ title, official, category, pictogram, image, badge = 0, reports = 0, onPress, style }: TopicTileProps) {
   const t = useT()
   const { colors, radius, categoryColor } = useTheme()
   const [failed, setFailed] = useState<readonly (string | number)[]>([])
@@ -47,7 +49,7 @@ export function TopicTile({ title, official, category, pictogram, image, badge =
   return (
     <PressableScale
       accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityLabel={`${title}${badge > 0 ? t('ds.toHandleSuffix', { count: badge }) : ''}`}
+      accessibilityLabel={[title, badge > 0 && t('ds.toHandle', { count: badge }), reports > 0 && t(reports > 1 ? 'ds.topicReportsMany' : 'ds.topicReportsOne', { count: reports })].filter(Boolean).join(', ')}
       disabled={!onPress}
       pressedScale={0.98}
       onPress={onPress}
@@ -74,7 +76,8 @@ export function TopicTile({ title, official, category, pictogram, image, badge =
         ) : (
           <CategoryIcon category={category} size={28} weight="fill" color={colors.onAccent} />
         )}
-        {badge > 0 && <CountBadge count={badge} style={{ position: 'absolute', top: -tokens.space[2], right: -tokens.space[2] }} />}
+        <CountBadge count={reports} tone="wrong" outlined style={{ position: 'absolute', top: -tokens.space[3], left: -tokens.space[3] }} />
+        <CountBadge count={badge} outlined style={{ position: 'absolute', top: -tokens.space[3], right: -tokens.space[3] }} />
       </View>
       <View style={{ alignSelf: 'stretch', minHeight: TOPIC_TILE_TITLE_HEIGHT }}>
         <TopicName title={title} official={official} />

@@ -267,7 +267,7 @@ export function MyTopicScreen() {
               )}
             </ListGroup>
           </View>
-          {data && <StaffSection topicId={topicId} actions={data.actions} />}
+          {data && <StaffSection topicId={topicId} actions={data.actions} notices={data.openNotices} />}
           {writer && data.ownQuestions && <OwnQuestions topicId={topicId} name={name} own={data.ownQuestions} />}
           {writer && <WriterTeam members={data.members} />}
           {!writer && can('LEAVE') && <LeaveTopicButton topicId={topicId} name={name} />}

@@ -22,7 +22,7 @@ import { alpha } from '../theme/color'
 import { useTheme } from '../theme/theme-provider'
 import { tokens } from '../tokens.generated'
 import { PressableScale, slopFor } from './pressable-scale'
-import { CountBadge } from './icon-button'
+import { CountBadge } from './count-badge'
 import { Text } from './text'
 import { useT } from '@/lib/i18n'
 

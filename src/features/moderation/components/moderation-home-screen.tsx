@@ -1,4 +1,4 @@
-import { ListGroup, ListRow, Screen, tokens, UsersIcon } from '@/design-system'
+import { FlagIcon, ListGroup, ListRow, Screen, tokens, UsersIcon } from '@/design-system'
 import { useT } from '@/lib/i18n'
 import { router } from '@/shared/navigation/router'
 
@@ -13,7 +13,8 @@ export function ModerationHomeScreen() {
       contentStyle={{ paddingHorizontal: tokens.space[5], paddingTop: tokens.space[3], paddingBottom: tokens.space[7] }}
     >
       <ListGroup surface="surface">
-        <ListRow icon={UsersIcon} label={t('search.players')} control="chevron" onPress={() => router.push('/moderation/players')} last />
+        <ListRow icon={UsersIcon} label={t('search.players')} control="chevron" onPress={() => router.push('/moderation/players')} />
+        <ListRow icon={FlagIcon} label={t('moderation.notices')} control="chevron" onPress={() => router.push('/moderation/notices')} last />
       </ListGroup>
     </Screen>
   )

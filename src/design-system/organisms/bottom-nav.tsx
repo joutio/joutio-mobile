@@ -2,7 +2,7 @@ import type { BottomTabBarProps } from 'expo-router/js-tabs'
 import { View, type StyleProp, type ViewStyle } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { Icon } from '../icons'
-import { CountBadge } from '../atoms/icon-button'
+import { CountBadge } from '../atoms/count-badge'
 import { PressableScale } from '../atoms/pressable-scale'
 import { Text } from '../atoms/text'
 import { useTheme } from '../theme/theme-provider'
@@ -63,7 +63,7 @@ export function BottomNav<K extends string>({ items, active, onChange, style }: 
             <Text variant="caption" weight={isActive ? '600' : undefined} color={color} numberOfLines={1}>
               {label}
             </Text>
-            {count && <CountBadge count={count} style={{ position: 'absolute', top: BADGE_TOP, left: '50%', marginLeft: 2 }} />}
+            {count && <CountBadge count={count} outlined style={{ position: 'absolute', top: BADGE_TOP, left: '50%', marginLeft: 2 }} />}
           </PressableScale>
         )
       })}

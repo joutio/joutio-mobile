@@ -3,9 +3,9 @@ import type { Icon } from '../icons'
 import { useTheme } from '../theme/theme-provider'
 import { tokens } from '../tokens.generated'
 import { buttonColors, type ButtonTone, type ButtonVariant } from './button-styles'
+import { CountBadge } from './count-badge'
 import { PressableScale, slopFor, type PressableScaleProps } from './pressable-scale'
 import { Spinner } from './spinner'
-import { Text } from './text'
 
 export type IconButtonSize = 'L' | 'M' | 'S'
 
@@ -99,39 +99,10 @@ export function IconButton({
                 }}
               />
             )}
-            {typeof badge === 'number' && badge > 0 && <CountBadge count={badge} style={{ position: 'absolute', top: -2, right: -2 }} />}
+            {typeof badge === 'number' && <CountBadge count={badge} outlined style={{ position: 'absolute', top: -tokens.space[2], right: -tokens.space[2] }} />}
           </>
         )
       }}
     </PressableScale>
-  )
-}
-
-/** Pastille de compteur ambre, partagée avec BottomNav. */
-export function CountBadge({ count, style }: { count: number; style?: StyleProp<ViewStyle> }) {
-  const { colors, radius } = useTheme()
-  return (
-    <View
-      style={[
-        {
-          minWidth: 22,
-          height: 22,
-          paddingHorizontal: tokens.space[2],
-          borderRadius: radius.full,
-          backgroundColor: colors.accent,
-          borderWidth: 2,
-          borderColor: colors.bg,
-          alignItems: 'center',
-          justifyContent: 'center',
-        },
-        style,
-      ]}
-      importantForAccessibility="no-hide-descendants"
-      accessibilityElementsHidden
-    >
-      <Text variant="caption" weight="600" color="onAccent" style={{ lineHeight: 18 }}>
-        {count > 9 ? '9+' : count}
-      </Text>
-    </View>
   )
 }

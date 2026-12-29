@@ -114,7 +114,8 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
   - Course ajoutée seulement à un contenu qui déborde de moins que le titre (`useTitleRoom`, patch des onglets) : un
     contenu qui tient, un état vide ou en échec ne défile pas et reste centré (`flexGrow: 1`, `EmptyState`). Le
     repli d'un titre est une seule courbe (`collapseScale`).
-- **Actions en bas d'écran** : toujours dans la barre basse (`Screen` `bottomBar`, `FormScreen` `footer`). Trois
+- **Actions en bas d'écran** : toujours dans la barre basse (`Screen` `bottomBar`, `FormScreen` `footer`). Elle agit : ce qui ouvre un
+  écran est une ligne de liste à chevron. Trois
   exceptions, celles du lab : Connexion, carte « Aucun adversaire trouvé », page 1 du Résultat.
 - **Onglets** (barre principale et onglets internes) : les écrans restent montés, une bascule ne rend que ce qui change.
   - Un onglet interne porte son nom seul, jamais un total ; `badge` dit qu'une action y attend le joueur. Le total se lit en
@@ -247,7 +248,8 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
   signalées se gèrent dans l'onglet Sujets, avec des filtres en plus. Joueurs : tous les comptes, recherche et filtres
   cumulés ; dossier (`players/[userId]`), ses signalements (`players/[userId]/reports`) et pages de son passé
   (`players/[userId]/[past]`). Une décision a son écran (`players/[userId]/{suspension,reinstatement,closure}`, la dernière pour
-  un signalement ou pour tous), ouvert selon les `actions` du dossier.
+  un signalement ou pour tous), ouvert selon les `actions` du dossier. Contenus signalés comme illicites : `notices[/[id][/decision]]`, avec `topicId`
+  quand ils s'ouvrent depuis Mon sujet.
   Premium s'y lit sans aucun bouton : le staff le donne et le retire sur le web seulement (`tests/staff-premium.test.cjs`).
 
 ## Configuration

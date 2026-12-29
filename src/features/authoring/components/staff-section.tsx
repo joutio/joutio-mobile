@@ -1,12 +1,12 @@
 import { useMarkTopicOfficial, useReopenTopic, useUnmarkTopicOfficial, type TopicAction } from '@joutio/client/workshop'
 import { View } from 'react-native'
-import { ListGroup, ListRow, LockSimpleIcon, LockSimpleOpenIcon, SealCheckIcon, SectionHeader, showDialog, tokens } from '@/design-system'
+import { FlagIcon, ListGroup, ListRow, LockSimpleIcon, LockSimpleOpenIcon, SealCheckIcon, SectionHeader, showDialog, tokens } from '@/design-system'
 import { useT } from '@/lib/i18n'
 import { router } from '@/shared/navigation/router'
 import { useWorkshopCommand } from '../hooks/use-authoring'
 
-/** Mon sujet, section Staff (`creation.md`) : badge Officiel, fermer ou rouvrir. Une ligne par action servie, rien sans elles. */
-export function StaffSection({ topicId, actions }: { topicId: string; actions: readonly TopicAction[] }) {
+/** Mon sujet, section Staff (`creation.md`) : signalements du sujet, badge Officiel, fermer ou rouvrir. Une ligne par action servie, rien sans elles. */
+export function StaffSection({ topicId, actions, notices }: { topicId: string; actions: readonly TopicAction[]; /** Signalements du sujet qui attendent une décision. */ notices: number | null }) {
   const t = useT()
   const markOfficial = useMarkTopicOfficial()
   const unmarkOfficial = useUnmarkTopicOfficial()
@@ -47,6 +47,15 @@ export function StaffSection({ topicId, actions }: { topicId: string; actions: r
     <View style={{ gap: tokens.space[3] }}>
       <SectionHeader title={t('workshop.staff')} />
       <ListGroup surface="surface">
+        {notices !== null && (
+          <ListRow
+            icon={FlagIcon}
+            label={t('workshop.topicReports')}
+            control="chevron"
+            reports={notices}
+            onPress={() => router.push({ pathname: '/moderation/notices', params: { topicId } })}
+          />
+        )}
         <ListRow
           icon={SealCheckIcon}
           label={t(official ? 'workshop.unmarkOfficial' : 'workshop.markOfficial')}

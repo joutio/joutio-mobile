@@ -4,7 +4,7 @@ import { CaretRightIcon, CheckCircleIcon, CircleIcon, RadioButtonIcon, type Icon
 import { HAIRLINE } from '../theme/hairline'
 import { useTheme } from '../theme/theme-provider'
 import { tokens } from '../tokens.generated'
-import { CountBadge } from '../atoms/icon-button'
+import { CountBadge } from '../atoms/count-badge'
 import { PressableScale } from '../atoms/pressable-scale'
 import { Spinner } from '../atoms/spinner'
 import { Switch } from '../atoms/switch'
@@ -23,6 +23,8 @@ export interface ListRowProps {
   value?: string
   /** Traitements en attente, avec `chevron` : pastille `accent` (`9+` au-delà de 9), comme `TopicRow`. Absente à 0. */
   badge?: number
+  /** Signalements à traiter, avec `chevron` : la même pastille en rouge, comme `PlayerRow` et `TopicTile`. Staff seulement. */
+  reports?: number
   on?: boolean
   destructive?: boolean
   strong?: boolean
@@ -54,6 +56,7 @@ export function ListRow({
   control = 'chevron',
   value,
   badge,
+  reports,
   on = false,
   destructive = false,
   strong = false,
@@ -78,7 +81,7 @@ export function ListRow({
   return (
     <PressableScale
       accessibilityRole={interactive ? (stateRole ?? (control === 'chevron' ? 'link' : 'button')) : 'text'}
-      accessibilityLabel={[label, sub, value, badge ? t('ds.toHandle', { count: badge }) : undefined].filter(Boolean).join(', ')}
+      accessibilityLabel={[label, sub, value, badge ? t('ds.toHandle', { count: badge }) : undefined, reports ? t(reports > 1 ? 'moderation.fileTodoMany' : 'moderation.fileTodoOne', { count: reports }) : undefined].filter(Boolean).join(', ')}
       accessibilityState={{ ...(stateRole && { checked: on }), disabled: disabled || loading, busy: loading }}
       disabled={disabled || loading || !interactive}
       pressedScale={1}
@@ -126,7 +129,8 @@ export function ListRow({
               {value}
             </Text>
           )}
-          {badge !== undefined && badge > 0 && <CountBadge count={badge} />}
+          {badge !== undefined && <CountBadge count={badge} />}
+          {reports !== undefined && <CountBadge count={reports} tone="wrong" />}
           <CaretRightIcon size={14} color={colors.muted} />
         </View>
       )}

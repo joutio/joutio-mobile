@@ -1,6 +1,6 @@
 import { View, type StyleProp, type ViewStyle } from 'react-native'
 import { CaretRightIcon, CircleIcon, RadioButtonIcon } from '../icons'
-import { CountBadge } from '../atoms/icon-button'
+import { CountBadge } from '../atoms/count-badge'
 import { HAIRLINE } from '../theme/hairline'
 import { useTheme } from '../theme/theme-provider'
 import { tokens, type CategoryCode } from '../tokens.generated'
@@ -92,7 +92,7 @@ export function TopicRow({
           {sub}
         </Text>
       </View>
-      {badge !== undefined && badge > 0 && <CountBadge count={badge} />}
+      {badge !== undefined && <CountBadge count={badge} />}
       {loading ? (
         <Spinner size={20} color={colors.muted} />
       ) : radio ? (

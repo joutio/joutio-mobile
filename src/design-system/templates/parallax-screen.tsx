@@ -21,7 +21,7 @@ import Animated, {
 import { scheduleOnRN } from 'react-native-worklets'
 import { CaretLeftIcon, type Icon } from '../icons'
 import { useReducedMotion } from '../motion'
-import { CountBadge } from '../atoms/icon-button'
+import { CountBadge } from '../atoms/count-badge'
 import { PressableScale } from '../atoms/pressable-scale'
 import { Text } from '../atoms/text'
 import { PlayerName } from '../molecules/player-name'
@@ -210,7 +210,7 @@ export function ParallaxIconButton({ icon: IconComponent, label, onPress, filled
         <Animated.View style={onBar}>
           <IconComponent size={22} weight={filled ? 'fill' : 'regular'} color={disabled ? colors.muted : colors.text} />
         </Animated.View>
-        {badge !== undefined && badge > 0 && <CountBadge count={badge} style={{ position: 'absolute', top: -2, right: -2 }} />}
+        {badge !== undefined && <CountBadge count={badge} outlined style={{ position: 'absolute', top: -tokens.space[2], right: -tokens.space[2] }} />}
       </Animated.View>
     </PressableScale>
   )

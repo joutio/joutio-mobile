@@ -7,6 +7,7 @@ import { useTheme } from '../theme/theme-provider'
 import { tokens, type TierCode } from '../tokens.generated'
 import { Avatar, type Presence } from '../atoms/avatar'
 import { Button, type ButtonProps } from '../atoms/button'
+import { CountBadge } from '../atoms/count-badge'
 import { IconButton } from '../atoms/icon-button'
 import { PlayerName } from './player-name'
 import { PressableScale } from '../atoms/pressable-scale'
@@ -70,7 +71,7 @@ export function PlayerRow({
   style,
 }: PlayerRowProps) {
   const t = useT()
-  const { colors, radius } = useTheme()
+  const { colors } = useTheme()
   const podium = rank === undefined ? undefined : PODIUM[rank]
   // iOS : la ligne pressée s'estompe ; Android : ripple natif sur toute la ligne, sans estompage.
   const [pressed, setPressed] = useState(false)
@@ -135,15 +136,7 @@ export function PlayerRow({
               {trail}
             </Text>
           )}
-          {reports > 0 && (
-            <View
-              style={{ height: 20, minWidth: 20, paddingHorizontal: tokens.space[2], alignItems: 'center', justifyContent: 'center', borderRadius: radius.full, backgroundColor: colors.wrong }}
-            >
-              <Text variant="caption" weight="600" color={colors.onWrong} maxFontSizeMultiplier={1.2}>
-                {reports > 99 ? '99+' : reports}
-              </Text>
-            </View>
-          )}
+          <CountBadge count={reports} tone="wrong" max={99} />
           {loading ? <Spinner size={20} color={colors.muted} /> : chevron && <CaretRightIcon size={20} color={colors.muted} />}
         </View>
         {cta && (

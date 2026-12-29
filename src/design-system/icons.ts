@@ -155,3 +155,5 @@ export { ClockCountdownIcon } from 'phosphor-react-native/src/icons/ClockCountdo
 export { TimerIcon } from 'phosphor-react-native/src/icons/Timer'
 export { NumberCircleTwoIcon } from 'phosphor-react-native/src/icons/NumberCircleTwo'
 export { QuestionIcon } from 'phosphor-react-native/src/icons/Question'
+export { LinkSimpleIcon } from 'phosphor-react-native/src/icons/LinkSimple'
+export { ArrowSquareOutIcon } from 'phosphor-react-native/src/icons/ArrowSquareOut'
