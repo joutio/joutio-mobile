@@ -175,10 +175,10 @@ export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
         onBack={() => router.back()}
         actions={
           <>
-            {data?.role && (
+            {data && data.actions.length > 0 && (
               <ParallaxIconButton
                 icon={PencilSimpleIcon}
-                label={t('mobile.topic.edit')}
+                label={t('topic.edit')}
                 onPress={() => router.push({ pathname: '/workshop/[id]', params: { id: topicId } })}
               />
             )}

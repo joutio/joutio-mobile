@@ -98,7 +98,7 @@ export function MyTopicScreen() {
   const pictogramUrl = data?.pictogramUrl ?? undefined
   const draft = (data?.status ?? 'DRAFT') === 'DRAFT'
   const can = (action: NonNullable<typeof data>['actions'][number]) => data?.actions.includes(action) === true
-  const manager = data?.role === 'CREATOR' || data?.role === 'ADMIN'
+  const manager = can('MODERATE')
   const writer = data?.role === 'WRITER'
   // Gel (`creation.md` § 3) : les lignes du sujet restent visibles mais ne s'ouvrent plus.
   const editable = can('EDIT')

@@ -33,6 +33,7 @@ import {
   ScrollToTopPill,
   SearchHeader,
   SectionHeader,
+  ShieldCheckIcon,
   Skeleton,
   Text,
   tokens,
@@ -167,6 +168,9 @@ export function ModerationTopicsScreen() {
         </Button>
       }
     />
+  ) : filter === 'todo' && !search && categories.length === 0 ? (
+    // Rien n'attend : ni un autre mot ni d'autres filtres n'y changeraient rien.
+    <EmptyState icon={ShieldCheckIcon} title={t('moderation.todoEmptyTitle')} description={t('moderation.todoEmptyText')} />
   ) : (
     <EmptyState
       icon={MagnifyingGlassIcon}
@@ -287,6 +291,7 @@ export function ModerationTopicsScreen() {
                       pictogram={item.topic.pictogramUrl ?? undefined}
                       image={item.topic.bannerUrl ?? undefined}
                       sub={moderationTopicSummary(item, t)}
+                      badge={item.todo}
                       onPress={() => openMyTopic(item.topic)}
                       last={index === items.length - 1}
                     />
