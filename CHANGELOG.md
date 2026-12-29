@@ -1,3 +1,9 @@
+## [0.31.0](https://github.com/joutio/joutio-mobile/compare/v0.30.0...v0.31.0) (2026-12-29)
+
+### Features
+
+* **moderation:** suspend, reinstate and close the reports of a player ([45ee69c](https://github.com/joutio/joutio-mobile/commit/45ee69cbe23a51d98433b82b3996212ccab80bfe))
+
 ## [0.30.0](https://github.com/joutio/joutio-mobile/compare/v0.29.0...v0.30.0) (2026-12-29)
 
 ### Features
