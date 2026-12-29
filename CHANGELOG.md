@@ -1,3 +1,9 @@
+## [0.34.0](https://github.com/joutio/joutio-mobile/compare/v0.33.0...v0.34.0) (2026-12-29)
+
+### Features
+
+* **moderation:** handle illegal content notices, decisions as rows and one count badge ([906a41b](https://github.com/joutio/joutio-mobile/commit/906a41b1debc6baa60f63dde927e5482b6957a63))
+
 ## [0.33.0](https://github.com/joutio/joutio-mobile/compare/v0.32.0...v0.33.0) (2026-12-29)
 
 ### Features
