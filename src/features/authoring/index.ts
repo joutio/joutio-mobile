@@ -1,4 +1,4 @@
-export { MyTopicsList } from './components/my-topics-list'
+export { MyTopicsList, openMyTopic } from './components/my-topics-list'
 export { CreateTopicButton } from './components/create-topic-button'
 export { MyTopicScreen } from './components/my-topic-screen'
 export { QuestionsScreen } from './components/questions-screen'

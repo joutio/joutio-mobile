@@ -1,6 +1,7 @@
 import { ActiveGameBanner, BannerGameWatch } from '@/features/play/components/active-game-banner'
 import { SearchTransitionHost } from '@/features/play/components/search-transition'
 import { IncomingRematch } from '@/features/play/components/incoming-rematch'
+import { useSessionScreen } from '@joutio/client/account'
 import { Stack } from 'expo-router'
 import { useRef, useState } from 'react'
 import { View } from 'react-native'
@@ -17,6 +18,7 @@ export const unstable_settings = { anchor: '(tabs)' }
 /** Écrans du joueur connecté : les 5 onglets, puis les écrans poussés par-dessus. */
 export default function AppLayout() {
   const theme = useTheme()
+  const staff = useSessionScreen().data?.staff ?? false
   const connection = useConnectionBanner()
   const [bannerGame, setBannerGame] = useState(false)
   // La coupure réseau se signale partout, parcours de jeu compris (plus de `ReconnectCountdown`, 2026-11-14). Une seule
@@ -43,6 +45,10 @@ export default function AppLayout() {
           {/* Tâches ciblées (`navigation.md`) : atelier d'un sujet et suppression de compte, sans barre d'onglets. */}
           <Stack.Screen name="workshop" />
           <Stack.Screen name="delete-account" />
+          {/* Modération : staff seul, une tâche ciblée elle aussi. */}
+          <Stack.Protected guard={staff}>
+            <Stack.Screen name="moderation" />
+          </Stack.Protected>
           {/* Salon : page classique avec retour. Matchmaking et duel gardent leur présentation immersive. */}
           <Stack.Screen name="room/[roomId]" options={{ presentation: 'card' }} />
           <Stack.Screen name="matchmaking/[matchmakingId]" options={{ animation: 'fade', gestureEnabled: false }} />

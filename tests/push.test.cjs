@@ -494,33 +494,6 @@ test('notification toasts are announced only in the foreground and outside the d
   assert.equal(visible, false) // arrière-plan
 })
 
-test('admin claim changes propagate on restore, refresh persistence and logout', async () => {
-  const storage = new Map()
-  const auth = load('src/lib/auth.ts', {
-    './config': { config: {} },
-    './endpoints': { ENDPOINTS: {} },
-    './storage': {
-      getItem: async (key) => storage.get(key) ?? null,
-      setItem: async (key, value) => storage.set(key, value),
-      deleteItem: async (key) => storage.delete(key),
-    },
-  })
-  const jwt = (claims) => `header.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.signature`
-  assert.deepEqual(auth.decodeRoles(null), [])
-  assert.deepEqual(auth.decodeRoles('bad'), [])
-  assert.deepEqual(auth.decodeRoles(jwt({ roles: 'ROLE_ADMIN' })), [])
-  assert.deepEqual(auth.decodeRoles(jwt({ roles: ['ADMIN', 42] })), ['ROLE_ADMIN'])
-  const changes = []
-  auth.onAccessTokenChanged(() => changes.push(auth.decodeRoles(auth.getAccessToken())))
-  storage.set('joutio.accessToken', jwt({ roles: ['ROLE_ADMIN'], sub: 'u' }))
-  await auth.restoreSession()
-  assert.deepEqual(changes.at(-1), ['ROLE_ADMIN'])
-  await auth.persistSession({ accessToken: jwt({ roles: ['ROLE_USER'], sub: 'u' }) })
-  assert.deepEqual(changes.at(-1), ['ROLE_USER'])
-  await auth.clearSession()
-  assert.deepEqual(changes.at(-1), [])
-})
-
 test('push click exits the admin catalog, then opens once in the app', async () => {
   const r = pushRuntime()
   r.enter()
@@ -540,24 +513,18 @@ test('a delayed native last response cannot restore a click cleared by logout', 
   assert.equal(r.opened.length, 0)
 })
 
-test('catalog requires both an authenticated admin and the feature flag, including release builds', () => {
-  const state = { authenticated: false }
-  let roles = []
+test('catalog requires both a staff session and the feature flag, including release builds', () => {
+  const session = { data: undefined }
   const config = { catalogEnabled: true }
   const hook = load('src/features/auth/hooks/use-catalog-access.ts', {
-    react: { useSyncExternalStore: (_subscribe, snapshot) => snapshot() },
-    '@/lib/auth': { getAccessToken: () => null, decodeRoles: () => roles, onAccessTokenChanged: () => () => {} },
+    '@joutio/client/account': { useSessionScreen: () => session },
     '@/lib/config': { config },
-    '../session-store': { useSessionStore: (select) => select(state) },
   })
   assert.equal(hook.useCatalogAccess(), false)
-  roles = ['ROLE_ADMIN']
+  session.data = { staff: false }
   assert.equal(hook.useCatalogAccess(), false)
-  state.authenticated = true
+  session.data = { staff: true }
   assert.equal(hook.useCatalogAccess(), true) // no __DEV__ restriction
-  roles = ['ROLE_USER']
-  assert.equal(hook.useCatalogAccess(), false)
-  roles = ['ROLE_ADMIN']
   config.catalogEnabled = false
   assert.equal(hook.useCatalogAccess(), false)
 })

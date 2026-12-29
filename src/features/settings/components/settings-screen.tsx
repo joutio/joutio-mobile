@@ -3,6 +3,7 @@ import {
   BellIcon,
   CrownSimpleIcon,
   GameControllerIcon,
+  GavelIcon,
   LifebuoyIcon,
   ListRow,
   Notice,
@@ -22,7 +23,7 @@ import { useT } from '@/lib/i18n'
 
 /**
  * Réglages (`reglages.md` § 1, refonte du 2026-11-13) : racine de catégories, ouverte par la roue dentée du Profil ou
- * de l'Accueil. Carte Premium, catégories (une page chacune), Création et Inviter, Aide, Se déconnecter. Les champs
+ * de l'Accueil. Carte Premium, catégories (une page chacune), Modération (staff), Aide, Se déconnecter. Les champs
  * publics du profil sont dans Éditer le profil.
  */
 export function SettingsScreen() {
@@ -30,7 +31,8 @@ export function SettingsScreen() {
   const origin = useSettingsOrigin()
   const catalogAccess = useCatalogAccess()
   // Premium en cours, porté par la session.
-  const premium = useSessionScreen().data?.premium != null
+  const session = useSessionScreen().data
+  const premium = session?.premium != null
   const logout = useLogout()
   const showPremium = usePremiumSheet((state) => state.show)
   const open = (page: Parameters<typeof openSettingsPage>[1]) => () => openSettingsPage(origin, page)
@@ -62,6 +64,11 @@ export function SettingsScreen() {
         <ListRow icon={GameControllerIcon} label={t('settings.game')} control="chevron" onPress={open('game')} />
         <ListRow icon={PaletteIcon} label={t('settings.display')} control="chevron" onPress={open('display')} last />
       </Group>
+      {session?.staff && (
+        <Group>
+          <ListRow icon={GavelIcon} label={t('moderation.title')} control="chevron" onPress={() => router.push('/moderation')} last />
+        </Group>
+      )}
       <Group>
         <ListRow icon={LifebuoyIcon} label={t('settings.help')} control="chevron" onPress={open('help')} last />
       </Group>

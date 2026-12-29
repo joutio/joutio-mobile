@@ -136,6 +136,7 @@ export const CATEGORY_ICONS: Record<CategoryIconName, Icon> = {
 }
 export { HourglassMediumIcon } from 'phosphor-react-native/src/icons/HourglassMedium'
 export { ListChecksIcon } from 'phosphor-react-native/src/icons/ListChecks'
+export { GavelIcon } from 'phosphor-react-native/src/icons/Gavel'
 export { SquaresFourIcon } from 'phosphor-react-native/src/icons/SquaresFour'
 export { PlusIcon } from 'phosphor-react-native/src/icons/Plus'
 export { UserCircleDashedIcon } from 'phosphor-react-native/src/icons/UserCircleDashed'

@@ -33,7 +33,7 @@ src/
   lib/            config, endpoints, auth (jetons, refresh), api-client (`HttpClient` de la lib), i18n, realtime (horloge
                   serveur, `realtime` : `createRealtime` de la lib)
   shared/         navigation (router protégé), stores, hooks, avatar, utils
-  dev/            démos du catalogue (admin seulement)
+  dev/            démos du catalogue (staff seulement)
 modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package (réappliqués au postinstall)
 ```
 
@@ -92,7 +92,7 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
     sûre basse). Elle ne se démonte jamais.
   - La barre reste sur toute la consultation (piles `(tabs)/*`) ; les **tâches ciblées** et le plein
     écran vivent dans `(app)` et la recouvrent : duel, matchmaking, salon, résultat, éditeurs,
-    atelier, suppression de compte.
+    atelier, suppression de compte, modération.
   - La barre est hors de la scène : sous elle, rien à compenser. Hors des onglets, un contenu défilant finit par la zone
     sûre, `useBottomInset()` (déjà compté par `Screen`, `ParallaxScreen`, `CollapsibleTabsScreen`).
   - **Bouton flottant** : toujours à la hauteur qu'il a au-dessus de la barre d'onglets, présente ou non
@@ -235,8 +235,9 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
   (`PlayerName`, `player.premium`).
 - Réglages de l'appareil (vibrations, sons, détails du duel) : `useDeviceSettings`. Une seule
   feuille Premium : `usePremiumSheet().show()`.
-- Le catalogue des composants est accessible depuis Réglages › Dev, pour un **admin** connecté
-  seulement (`EXPO_PUBLIC_CATALOG`).
+- Le catalogue des composants est accessible depuis Réglages › Dev, pour un compte **staff**
+  seulement (`staff` de la session, `EXPO_PUBLIC_CATALOG`).
+- **Modération** (`(app)/moderation`) : protégée par `staff` de la session dans le layout `(app)`, sans barre d'onglets.
 
 ## Configuration
 

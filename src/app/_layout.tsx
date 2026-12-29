@@ -80,14 +80,14 @@ function SignedInNavigation() {
   useRealtime()
   const session = useSessionScreen()
   useLanguageSync(session.data?.language)
+  const catalogAccess = useCatalogAccess()
 
   if (!session.data) return session.isError ? <BootError error={session.error} onRetry={() => void session.refetch()} /> : <LaunchScreen />
-  return <Routes authenticated />
+  return <Routes authenticated catalogAccess={catalogAccess} />
 }
 
-function Routes({ authenticated }: { authenticated: boolean }) {
+function Routes({ authenticated, catalogAccess = false }: { authenticated: boolean; catalogAccess?: boolean }) {
   const { colors } = useTheme()
-  const catalogAccess = useCatalogAccess()
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
       <Stack.Screen name="index" />
