@@ -1,3 +1,13 @@
+## [0.32.0](https://github.com/joutio/joutio-mobile/compare/v0.31.0...v0.32.0) (2026-12-29)
+
+### Features
+
+* **moderation:** show and filter staff accounts ([501d20c](https://github.com/joutio/joutio-mobile/commit/501d20cf12e024ef686224395d3a5937fd9c6817))
+
+### Bug Fixes
+
+* **ui:** give a long title its full width, then shorten it progressively ([a38281d](https://github.com/joutio/joutio-mobile/commit/a38281dd07f94ad0de2872fb61c14975371c6512))
+
 ## [0.31.0](https://github.com/joutio/joutio-mobile/compare/v0.30.0...v0.31.0) (2026-12-29)
 
 ### Features
