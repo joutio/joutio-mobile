@@ -1,3 +1,9 @@
+## [0.24.2](https://github.com/joutio/joutio-mobile/compare/v0.24.1...v0.24.2) (2026-12-29)
+
+### Bug Fixes
+
+* **workshop:** refresh the topic screens for the staff when the moderation changes ([e8a1662](https://github.com/joutio/joutio-mobile/commit/e8a1662fa7ce9990568a9eb7967031bb5fd10ca7))
+
 ## [0.24.1](https://github.com/joutio/joutio-mobile/compare/v0.24.0...v0.24.1) (2026-12-29)
 
 ### Bug Fixes
