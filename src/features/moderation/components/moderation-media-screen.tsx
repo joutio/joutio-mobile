@@ -243,6 +243,7 @@ export function ModerationMediaScreen() {
                     <ListRow
                       leading={<Image source={item.url} recyclingKey={item.key} contentFit="cover" style={{ width: 44, height: 44, borderRadius: radius.md, backgroundColor: colors.raised }} />}
                       label={staffMediaLabel(item, t)}
+                      truncate
                       sub={staffMediaSummary(item, t, language)}
                       last={index === items.length - 1}
                       onPress={() => router.push({ pathname: '/moderation/media/object', params: { key: item.key } })}

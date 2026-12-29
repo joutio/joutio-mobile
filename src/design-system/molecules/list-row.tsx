@@ -21,6 +21,8 @@ export interface ListRowProps {
   leading?: ReactNode
   control?: ListRowControl
   value?: string
+  /** Libellé et aide sur une ligne, coupés par une ellipse : noms de fichiers. */
+  truncate?: boolean
   /** Traitements en attente, avec `chevron` : pastille `accent` (`9+` au-delà de 9), comme `TopicRow`. Absente à 0. */
   badge?: number
   /** Signalements à traiter, avec `chevron` : la même pastille en rouge, comme `PlayerRow` et `TopicTile`. Staff seulement. */
@@ -55,6 +57,7 @@ export function ListRow({
   leading,
   control = 'chevron',
   value,
+  truncate = false,
   badge,
   reports,
   on = false,
@@ -73,7 +76,7 @@ export function ListRow({
   const stateRole = STATE_ROLES[control]
   const SelectIcon = control === 'radio' ? (on ? RadioButtonIcon : CircleIcon) : on ? CheckCircleIcon : CircleIcon
   // Le libellé se lit en entier. L'aide aussi pour un choix (case, radio) et une ligne d'information ; ailleurs elle est tronquée.
-  const subLines = control === 'check' || control === 'radio' || control === 'none' ? undefined : 1
+  const subLines = !truncate && (control === 'check' || control === 'radio' || control === 'none') ? undefined : 1
   const textColor = destructive ? colors.wrong : colors.text
   // Sans action ni état : ligne d'information, lue comme du texte.
   const interactive = Boolean(stateRole || onPress)
@@ -110,7 +113,7 @@ export function ListRow({
       )}
       {IconComponent && <IconComponent size={20} color={destructive ? colors.wrong : colors.muted} />}
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text color={textColor} weight={strong ? '600' : undefined}>
+        <Text color={textColor} weight={strong ? '600' : undefined} numberOfLines={truncate ? 1 : undefined}>
           {label}
         </Text>
         {!!sub && (

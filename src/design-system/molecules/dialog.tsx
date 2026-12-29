@@ -239,7 +239,8 @@ interface DialogStore {
   current: (DialogOptions & { key: number }) | null
   open: boolean
   show: (options: DialogOptions) => void
-  close: () => void
+  /** Ferme le dialog `key` ; un dialog remplacé ne ferme pas son successeur. */
+  close: (key: number) => void
 }
 
 let sequence = 0
@@ -254,7 +255,7 @@ const useDialogStore = create<DialogStore>((set) => ({
       if (replaced) queueMicrotask(() => replaced.onClose?.())
       return { current: { ...options, key: ++sequence }, open: true }
     }),
-  close: () => set({ open: false }),
+  close: (key) => set((state) => (state.current?.key === key ? { open: false } : state)),
 }))
 
 /** Confirmation impérative, rendue par `DialogHost` (monté une fois dans le layout racine). */
@@ -294,7 +295,7 @@ export function DialogHost() {
       }))}
       open={open}
       onClose={() => {
-        close()
+        close(key)
         // Le choix est marqué avant l’action ; les fermetures sans choix restent distinguées.
         queueMicrotask(() => {
           if (!chosen.current) options.onClose?.()
