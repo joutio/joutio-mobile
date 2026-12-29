@@ -3,6 +3,8 @@ import type { Language } from '@joutio/client/core/types'
 import { titleLabel } from '@joutio/client/topics'
 import {
   changedTitleLanguages,
+  closeTopicSchema,
+  MAX_CLOSURE,
   MAX_DESCRIPTION,
   MAX_NAME,
   MAX_REJECT,
@@ -14,6 +16,7 @@ import {
   topicNamesSchema,
   topicTitlesSchema,
   useClearTopicDescription,
+  useCloseTopic,
   useRejectQuestion,
   useUpdateTopicDescription,
   useUpdateTopicName,
@@ -424,6 +427,53 @@ export function RejectQuestionScreen() {
             value={field.value}
             maxLength={MAX_REJECT}
             counter={t('mobile.authoring.counter', { count: field.value.length, max: MAX_REJECT })}
+            onChangeText={field.onChange}
+          />
+        )}
+      />
+    </FormScreen>
+  )
+}
+
+/** Fermer un sujet (staff) : le motif est obligatoire et lu par l'équipe. */
+export function CloseTopicScreen() {
+  const t = useT()
+  return <TopicForm title={t('workshop.closeTopic')}>{(topicId, data) => <Closure topicId={topicId} data={data} />}</TopicForm>
+}
+
+function Closure({ topicId, data }: { topicId: string; data: WorkshopTopicScreen }) {
+  const t = useT()
+  const language = useLanguage()
+  const closeTopic = useCloseTopic()
+  const close = useWorkshopCommand({ success: 'workshop.closeDone', error: 'workshop.closeError' })
+  const form = useForm({ resolver: zodResolver(closeTopicSchema), mode: 'onChange', defaultValues: { reason: '' } })
+  const submit = form.handleSubmit(({ reason }) => close.leave(() => closeTopic.mutateAsync({ path: { topicId }, body: { reason } }), back))
+  return (
+    <FormScreen
+      title={t('workshop.closeTopic')}
+      subtitle={workshopTopicName(data.names, language, t)}
+      back={t('pending.topic')}
+      onBack={back}
+      footer={
+        <Button full size="L" variant="tinted" tone="destructive" disabled={!form.formState.isValid} loading={close.pending} onPress={() => void submit()}>
+          {t('workshop.closeTopic')}
+        </Button>
+      }
+    >
+      <Text variant="callout" color="muted">
+        {t('workshop.closeHint')}
+      </Text>
+      <Controller
+        control={form.control}
+        name="reason"
+        render={({ field }) => (
+          <Field
+            label={t('workshop.closeReason')}
+            placeholder={t('workshop.closePlaceholder')}
+            multiline
+            value={field.value}
+            maxLength={MAX_CLOSURE}
+            counter={t('mobile.authoring.counter', { count: field.value.length, max: MAX_CLOSURE })}
             onChangeText={field.onChange}
           />
         )}

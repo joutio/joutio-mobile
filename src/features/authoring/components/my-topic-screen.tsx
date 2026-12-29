@@ -24,6 +24,7 @@ import {
   ListChecksIcon,
   ListGroup,
   ListRow,
+  LockSimpleIcon,
   ParallaxScreen,
   Pill,
   SectionHeader,
@@ -39,6 +40,7 @@ import {
 import { useCreationQuota, useWorkshopCommand } from '../hooks/use-authoring'
 import { FrozenNotice } from './frozen-notice'
 import { LeaveTopicButton } from './leave-topic-button'
+import { StaffSection } from './staff-section'
 import { TopicImageSheets } from './topic-image-sheets'
 import { TopicRows } from './topic-rows'
 import { OwnQuestions, WriterTeam } from './writer-sections'
@@ -141,7 +143,7 @@ export function MyTopicScreen() {
             <View style={{ gap: tokens.space[1] }}>
               {/* Tant qu'il manque quelque chose, ce qui manque remplace un bouton Publier inactif. */}
               {ready ? (
-                <Button full size="L" loading={publish.pending} onPress={() => publish.run(() => publishTopic.mutateAsync({ path }))}>
+                <Button full size="L" loading={publish.pending} disabled={!can('PUBLISH')} onPress={() => publish.run(() => publishTopic.mutateAsync({ path }))}>
                   {t('workshop.publish')}
                 </Button>
               ) : !onlyQuestions ? (
@@ -212,7 +214,7 @@ export function MyTopicScreen() {
       >
         <View style={{ gap: tokens.space[6], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[2], paddingBottom: tokens.space[7] }}>
           {data?.frozen && quota && <FrozenNotice quota={quota} />}
-          {data?.closed && <Notice tone="error" title={t('workshop.closedTitle')} message={t('workshop.closedText', { reason: data.closedReason || '—' })} />}
+          {data?.closed && <Notice tone="error" icon={LockSimpleIcon} title={t('workshop.closedTitle')} message={t('workshop.closedText', { reason: data.closedReason || '—' })} />}
           {writer && (
             <Text variant="callout" color="muted">
               {t('workshop.writerHint')}
@@ -264,6 +266,7 @@ export function MyTopicScreen() {
               )}
             </ListGroup>
           </View>
+          {data && <StaffSection topicId={topicId} actions={data.actions} />}
           {writer && data.ownQuestions && <OwnQuestions topicId={topicId} name={name} own={data.ownQuestions} />}
           {writer && <WriterTeam members={data.members} />}
           {!writer && can('LEAVE') && <LeaveTopicButton topicId={topicId} name={name} />}
