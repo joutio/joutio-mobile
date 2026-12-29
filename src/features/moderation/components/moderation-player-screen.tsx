@@ -23,6 +23,7 @@ import {
   ProhibitIcon,
   Screen,
   SectionHeader,
+  ShieldCheckIcon,
   Skeleton,
   Text,
   tokens,
@@ -82,6 +83,7 @@ function PlayerFile({ file }: { file: StaffPlayerScreen }) {
             value={currentPremium ? staffUntil(currentPremium.premiumUntil, t, language) : t('moderation.no')}
             {...past(premiums.length, () => router.push({ pathname: '/moderation/players/[userId]/[past]', params: { userId, past: 'premium' } }))}
           />
+          <ListRow icon={ShieldCheckIcon} label={t('moderation.role')} value={t(account.staff ? 'moderation.staff' : 'moderation.rolePlayer')} control="value" />
           <ListRow icon={CalendarBlankIcon} label={t('moderation.registered')} value={staffDate(account.createdAt, language)} control="value" last />
         </ListGroup>
       </View>

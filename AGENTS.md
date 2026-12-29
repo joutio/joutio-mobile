@@ -246,6 +246,7 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
   cumulés ; dossier (`players/[userId]`), ses signalements (`players/[userId]/reports`) et pages de son passé
   (`players/[userId]/[past]`). Une décision a son écran (`players/[userId]/{suspension,reinstatement,closure}`, la dernière pour
   un signalement ou pour tous), ouvert selon les `actions` du dossier.
+  Premium s'y lit sans aucun bouton : le staff le donne et le retire sur le web seulement (`tests/staff-premium.test.cjs`).
 
 ## Configuration
 

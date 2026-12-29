@@ -35,6 +35,7 @@ import {
   Screen,
   ScrollToTopPill,
   SearchHeader,
+  ShieldCheckIcon,
   Skeleton,
   Text,
   tokens,
@@ -136,6 +137,9 @@ export function ModerationPlayersScreen() {
         </Chip>
         <Chip icon={CrownSimpleIcon} selected={filter.premium} onPress={() => setFilter({ ...filter, premium: !filter.premium })}>
           {t('premium.title')}
+        </Chip>
+        <Chip icon={ShieldCheckIcon} selected={filter.staff} onPress={() => setFilter({ ...filter, staff: !filter.staff })}>
+          {t('moderation.staff')}
         </Chip>
       </ScrollView>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: tokens.space[3], paddingHorizontal: GUTTER }}>

@@ -10,7 +10,7 @@ import {
 } from '@joutio/client/moderation'
 import type { MessageKey } from '@joutio/client/core/i18n'
 import { View } from 'react-native'
-import { Chip, CrownSimpleIcon, ListGroup, ListRow, RadioGroup, SectionHeader, tokens } from '@/design-system'
+import { Chip, CrownSimpleIcon, ListGroup, ListRow, RadioGroup, SectionHeader, ShieldCheckIcon, tokens } from '@/design-system'
 import { useT } from '@/lib/i18n'
 
 interface ChoiceProps<T extends string> {
@@ -64,7 +64,8 @@ export function PlayerFiltersForm({ filter, onFilter, sort, onSort }: PlayerFilt
         <SectionHeader title={t('settings.account')} />
         <Choice title={t('settings.account')} options={MODERATION_PLAYER_STATES} value={filter.state} onChange={(state) => onFilter({ ...filter, state })} />
         <ListGroup>
-          <ListRow icon={CrownSimpleIcon} label={t('premium.title')} control="toggle" on={filter.premium} onToggle={() => onFilter({ ...filter, premium: !filter.premium })} last />
+          <ListRow icon={CrownSimpleIcon} label={t('premium.title')} control="toggle" on={filter.premium} onToggle={() => onFilter({ ...filter, premium: !filter.premium })} />
+          <ListRow icon={ShieldCheckIcon} label={t('moderation.staff')} control="toggle" on={filter.staff} onToggle={() => onFilter({ ...filter, staff: !filter.staff })} last />
         </ListGroup>
       </View>
       <View style={section}>
