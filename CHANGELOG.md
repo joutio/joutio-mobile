@@ -1,3 +1,9 @@
+## [0.36.0](https://github.com/joutio/joutio-mobile/compare/v0.35.0...v0.36.0) (2026-12-29)
+
+### Features
+
+* **moderation:** browse, filter and sort the stored media ([2783a04](https://github.com/joutio/joutio-mobile/commit/2783a04269f40eb71543030038429e7d00e881db))
+
 ## [0.35.0](https://github.com/joutio/joutio-mobile/compare/v0.34.0...v0.35.0) (2026-12-29)
 
 ### Features
