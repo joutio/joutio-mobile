@@ -1,3 +1,4 @@
+import { useSessionScreen } from '@joutio/client/account'
 import { countryFlag, countryName } from '@joutio/client/core/geo'
 import { useLocalSearchParams } from 'expo-router'
 import { router } from '@/shared/navigation/router'
@@ -23,6 +24,7 @@ import {
   Pill,
   ProhibitIcon,
   SectionHeader,
+  ShieldCheckIcon,
   Skeleton,
   Stat,
   SwordIcon,
@@ -78,6 +80,7 @@ export function PlayerProfileScreen() {
   const data = screen.data
   const player = data?.player ?? null
   const me = useSessionUserId()
+  const staff = useSessionScreen().data?.staff ?? false
   const isMe = player !== null && player.playerId === me
   const blocked = Boolean(data?.blocked)
   const blockMutation = useBlockPlayer({ playerId: id, pseudonym: player?.pseudonym ?? '' })
@@ -116,6 +119,13 @@ export function PlayerProfileScreen() {
         actions={
           player && !isMe ? (
             <>
+              {staff && (
+                <ParallaxIconButton
+                  icon={ShieldCheckIcon}
+                  label={t('moderation.openFile')}
+                  onPress={() => router.push({ pathname: '/moderation/players/[userId]', params: { userId: id, from: 'player' } })}
+                />
+              )}
               <Menu
                 items={[
                   {
@@ -138,6 +148,11 @@ export function PlayerProfileScreen() {
         intro={
           data && player ? (
             <View style={{ gap: tokens.space[5] }}>
+              {data.bio && !player.suspended && !blocked && (
+                <Text color="muted" align="center">
+                  {data.bio}
+                </Text>
+              )}
               <View style={{ alignItems: 'center', gap: tokens.space[3] }}>
                 {data.equippedTitle && (
                   <ScrollView

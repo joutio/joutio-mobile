@@ -1,95 +1,38 @@
-import { useProfileScreen } from '@joutio/client/player'
 import type { TopicItem } from '@joutio/client/topics'
 import { countdownOf, useRoomScreen, type DuelPlayerCard } from '@joutio/client/game'
 import { useLocalSearchParams } from 'expo-router'
 import { useEffect } from 'react'
 import { View } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
   Avatar,
-  Badge,
   Button,
-  ClockCountdownIcon,
   EmptyState,
   IconButton,
   LightningIcon,
   LinkIcon,
-  ListGroup,
-  ListRow,
-  NumberCircleTwoIcon,
-  PlayerName,
-  QuestionIcon,
+  ParallaxIconButton,
+  ParallaxScreen,
   Screen,
   Skeleton,
-  TOP_BAR_HEIGHT,
   Text,
-  TimerIcon,
-  TopicCard,
+  TOP_BAR_HEIGHT,
+  TopicChip,
   XIcon,
   tokens,
-  type Icon,
-  type TierCode,
-  useTheme,
 } from '@/design-system'
 import { useSessionStore } from '@/features/auth'
-import { currentLanguage, formatNumber, t, tierKey, useT } from '@/lib/i18n'
+import { errorText } from '@/lib/errors'
+import { useT } from '@/lib/i18n'
 import { router } from '@/shared/navigation/router'
 import { usePendingJoin } from '@/shared/stores/pending-join-store'
 import { playerAvatar } from '@/shared/utils/avatar'
 import { tierOf } from '@/shared/utils/tier'
 import { useServerNow } from '../lib/countdown'
-import { errorText } from '@/lib/errors'
 
-/** Conditions du duel, en `ListRow` informatives (`lancer-partie.md` § 2). */
-const RULES = (): readonly { icon: Icon; label: string }[] => [
-  { icon: TimerIcon, label: t('join.ruleRounds') },
-  { icon: LightningIcon, label: t('join.ruleSpeed') },
-  { icon: NumberCircleTwoIcon, label: t('join.ruleDouble') },
-]
-
-/** Colonne de 370 pt au plus (face-à-face, sujet, conditions, bouton) : sur un grand écran, la page garde une taille de téléphone. */
+/** L'image du sujet occupe la moitié haute : elle dit tout de suite sur quoi on joue. */
+const HERO_HEIGHT = 440
+/** Bouton de 370 pt au plus : sur un grand écran, la page garde une taille de téléphone. */
 const COLUMN = { width: '100%', maxWidth: 370, alignSelf: 'center' } as const
-const SEAT = 88
-
-type SeatProps = { name: string; src?: string; rating?: number | null; premium?: boolean; guest?: string }
-
-/** Une place du face-à-face : avatar, nom, rang et Elo ; sans compte, une place à prendre (`guest` : son indication). */
-function Seat({ name, src, rating, premium, guest }: SeatProps) {
-  const { colors, radius } = useTheme()
-  const tier: TierCode | undefined = rating != null ? tierOf(rating) : undefined
-  return (
-    <View style={{ flex: 1, minWidth: 0, alignItems: 'center', gap: tokens.space[3] }}>
-      {guest ? (
-        <View
-          style={{
-            width: SEAT,
-            height: SEAT,
-            borderRadius: radius.full,
-            borderWidth: 2,
-            borderStyle: 'dashed',
-            borderColor: colors.border,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <QuestionIcon size={30} color={colors.muted} />
-        </View>
-      ) : (
-        <Avatar name={name} src={src} tier={tier} size="xxl" decorative />
-      )}
-      <PlayerName name={name} premium={premium} variant="headline" color={guest ? 'muted' : 'text'} justify="center" />
-      {guest ? (
-        <Text variant="caption" color="muted" align="center">
-          {guest}
-        </Text>
-      ) : tier && rating != null ? (
-        <Badge variant="tier" tier={tier}>
-          {t('common.dotPair', { a: t(tierKey(tier)), b: formatNumber(rating, currentLanguage()) })}
-        </Badge>
-      ) : null}
-    </View>
-  )
-}
 
 function close() {
   if (router.canGoBack()) router.back()
@@ -97,11 +40,10 @@ function close() {
 }
 
 /**
- * Rejoindre un salon (`lancer-partie.md` § 2, lab `rejoindre.tsx`, refonte face-à-face du 2026-11-14), ouvert par un
- * lien partagé (`joutio://join/{roomId}`), hors onglets : Fermer et échéance en haut, invitation, face-à-face de l'hôte
- * et du joueur (place à prendre sans compte), `TopicCard` du sujet (240 pt), conditions en `ListRow`, « Rejoindre le
- * duel » en bas. L'aperçu se lit sans entrer dans le salon (`useRoomScreen`) ; on y entre en ouvrant le salon. Sans
- * compte, la connexion ramène ici.
+ * Rejoindre un salon (`lancer-partie.md` § 2, lab `rejoindre.tsx`), ouvert par un lien partagé (`joutio://join/{roomId}`), hors
+ * onglets : l'image du sujet en grand, l'hôte dessus, ce qu'il propose en une phrase et un seul bouton. L'aperçu se lit sans
+ * entrer dans le salon (`useRoomScreen`) ; on y entre en ouvrant le salon. Sans compte, rien ne se lit du salon : l'invitation
+ * seule, et la connexion ramène ici.
  */
 export function JoinScreen() {
   const authenticated = useSessionStore((state) => state.authenticated)
@@ -109,12 +51,10 @@ export function JoinScreen() {
   return authenticated ? <SignedInJoin roomId={roomId} /> : <JoinContent roomId={roomId} />
 }
 
-/** Session ouverte : l'aperçu du salon et la carte du joueur (son profil porte son Elo). */
+/** Session ouverte : l'aperçu du salon. */
 function SignedInJoin({ roomId }: { roomId: string }) {
   const preview = useRoomScreen(roomId)
-  const profile = useProfileScreen().data
   const room = preview.data
-  const me = profile?.player ? { player: profile.player, rating: profile.rating, country: profile.country } : undefined
   const unavailable = preview.isError || (room !== undefined && (room.state.status !== 'WAITING_PLAYERS' || room.state.gameId !== null))
   return (
     <JoinContent
@@ -124,7 +64,6 @@ function SignedInJoin({ roomId }: { roomId: string }) {
         unavailable,
         error: preview.error,
         host: room?.players[0],
-        me,
         topic: room?.topic,
         expiresAt: room?.state.expiresAt,
       }}
@@ -139,15 +78,12 @@ interface SignedInView {
   error: unknown
   /** L'initiateur, premier des joueurs assis. */
   host?: DuelPlayerCard
-  me?: DuelPlayerCard
   topic?: TopicItem
   expiresAt?: string
 }
 
 function JoinContent({ roomId, signedIn }: { roomId: string; signedIn?: SignedInView }) {
   const t = useT()
-  const { colors } = useTheme()
-  const insets = useSafeAreaInsets()
   const now = useServerNow()
   const setPending = usePendingJoin((state) => state.set)
   const unavailable = signedIn?.unavailable ?? false
@@ -166,28 +102,8 @@ function JoinContent({ roomId, signedIn }: { roomId: string; signedIn?: SignedIn
     router.replace({ pathname: '/room/[roomId]', params: { roomId } })
   }
   const header = (
-    <View
-      style={{
-        height: TOP_BAR_HEIGHT,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingLeft: tokens.space[3],
-        paddingRight: tokens.space[5],
-      }}
-    >
-      <IconButton icon={XIcon} label={t('play.close')} variant="plain" tone="neutral" onPress={close} />
-      {countdown && !unavailable && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.space[2] }}>
-          <ClockCountdownIcon size={16} color={colors.muted} />
-          <Text variant="callout" color="muted">
-            {t('room.expiresIn')}{' '}
-            <Text variant="callout" mono weight="600">
-              {countdown}
-            </Text>
-          </Text>
-        </View>
-      )}
+    <View style={{ height: TOP_BAR_HEIGHT, alignItems: 'flex-end', justifyContent: 'center', paddingHorizontal: tokens.space[3] }}>
+      <IconButton icon={XIcon} label={t('join.close')} variant="plain" tone="neutral" onPress={close} />
     </View>
   )
 
@@ -207,67 +123,73 @@ function JoinContent({ roomId, signedIn }: { roomId: string; signedIn?: SignedIn
       </Screen>
     )
 
-  const host = signedIn?.host
-  const me = signedIn?.me
-  const topic = signedIn?.topic
+  const actions = (
+    <View style={[COLUMN, { gap: tokens.space[3] }]}>
+      <Button full icon={LightningIcon} disabled={signedIn?.loading} onPress={join}>
+        {signedIn ? t('join.join') : t('join.signIn')}
+      </Button>
+      {!signedIn && (
+        <Text variant="caption" color="muted" align="center">
+          {t('join.noAccount')}
+        </Text>
+      )}
+      {countdown && (
+        <Text variant="caption" color="muted" align="center">
+          {t('join.expiresIn')}{' '}
+          <Text variant="caption" color="muted" mono>
+            {countdown}
+          </Text>
+        </Text>
+      )}
+    </View>
+  )
+
+  if (!signedIn)
+    return (
+      <Screen
+        header={header}
+        contentStyle={{ flexGrow: 1, paddingHorizontal: tokens.space[5] }}
+        bottomBar={<View style={{ paddingHorizontal: tokens.space[5], paddingVertical: tokens.space[3] }}>{actions}</View>}
+      >
+        <EmptyState icon={LightningIcon} title={t('join.invited')} description={t('join.rules')} />
+      </Screen>
+    )
+
+  const { host, topic } = signedIn
   return (
-    <Screen
-      header={header}
-      contentStyle={{ gap: tokens.space[6], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[2], paddingBottom: tokens.space[6] }}
-      bottomBar={
-        // 370 pt de bouton, centré : la colonne de la page.
-        <View style={[COLUMN, { gap: tokens.space[3], paddingTop: tokens.space[3], paddingBottom: Math.max(0, tokens.space[3] - insets.bottom) }]}>
-          <View style={{ paddingHorizontal: tokens.space[5] }}>
-            <Button full icon={LightningIcon} disabled={signedIn?.loading} onPress={join}>
-              {signedIn ? t('join.join') : t('join.signIn')}
-            </Button>
-          </View>
-          {!signedIn && (
-            <Text variant="caption" color="muted" align="center">
-              {t('join.noAccount')}
-            </Text>
+    <ParallaxScreen
+      heroHeight={HERO_HEIGHT}
+      centered
+      back={false}
+      image={topic?.bannerUrl ?? undefined}
+      eyebrow={
+        // 24 pt jusqu'au pseudonyme : le cadre de rang déborde de l'avatar.
+        <View style={{ marginBottom: tokens.space[5] }}>
+          {host ? (
+            <Avatar name={host.player.pseudonym} src={playerAvatar(host.player)} tier={host.rating != null ? tierOf(host.rating) : undefined} size="preview" decorative />
+          ) : (
+            <Skeleton shape="circle" width={140} />
           )}
         </View>
       }
-    >
-      <Text variant="title1" align="center" accessibilityRole="header">
-        {host ? t('join.invitedBy', { name: host.player.pseudonym }) : t('join.invited')}
-      </Text>
-      <View style={[COLUMN, { flexDirection: 'row', alignItems: 'flex-start', gap: tokens.space[3] }]}>
-        {!host ? (
-          <View style={{ flex: 1, alignItems: 'center' }}>
-            <Skeleton shape="circle" width={SEAT} />
+      title={host?.player.pseudonym ?? ''}
+      premium={host?.player.premium}
+      actions={<ParallaxIconButton icon={XIcon} label={t('join.close')} onPress={close} />}
+      intro={
+        host &&
+        topic && (
+          <View style={{ alignItems: 'center', gap: tokens.space[5] }}>
+            <Text variant="title2" align="center">
+              {t('join.invites')}
+            </Text>
+            <TopicChip topic={topic.name} category={topic.category} />
+            <Text variant="callout" color="muted" align="center">
+              {t('join.rules')}
+            </Text>
           </View>
-        ) : (
-          <Seat name={host.player.pseudonym} src={playerAvatar(host.player)} rating={host.rating} premium={host.player.premium} />
-        )}
-        <View
-          style={{ marginTop: 30, width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent }}
-        >
-          <LightningIcon size={14} weight="fill" color={colors.onAccent} />
-        </View>
-        {me ? (
-          <Seat name={me.player.pseudonym} src={playerAvatar(me.player)} rating={me.rating} premium={me.player.premium} />
-        ) : (
-          <Seat name={t('join.guest')} guest={t('join.guestLogin')} />
-        )}
-      </View>
-      {topic && (
-        // Même largeur que les cartes paysage des rails de l'Accueil (240 pt), centrée.
-        <TopicCard
-          official={topic.official}
-          title={topic.name}
-          category={topic.category}
-          image={topic.bannerUrl ?? undefined}
-          style={{ width: '100%', maxWidth: 240, alignSelf: 'center' }}
-        />
-      )}
-      {/* Conditions du duel : lignes informatives. */}
-      <ListGroup surface="surface" style={COLUMN}>
-        {RULES().map(({ icon, label }, index) => (
-          <ListRow key={label} icon={icon} label={label} control="none" last={index === RULES().length - 1} />
-        ))}
-      </ListGroup>
-    </Screen>
+        )
+      }
+      bottomBar={actions}
+    />
   )
 }

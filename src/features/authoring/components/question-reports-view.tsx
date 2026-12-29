@@ -193,8 +193,8 @@ export interface QuestionReportsViewProps {
   onSelect: (questionId: string) => void
   dossier: QuestionDossier | undefined
   query: { isError: boolean; error: unknown; refetch: () => unknown }
-  /** Les questions à balayer ; `offset` et `total` quand elles sont une partie d'une liste plus longue. */
-  queue: { questions: readonly string[]; offset?: number; total?: number }
+  /** Les questions à balayer. */
+  questions: readonly string[]
   /** Lit une question voisine, quand elle est proche de la page affichée. */
   Neighbour: (props: NeighbourProps) => ReactNode
   /** Ce que dit l'écran une fois la file vidée. */
@@ -210,12 +210,11 @@ export interface QuestionReportsViewProps {
 }
 
 /**
- * Signalements d'une question, en file de tri (`creation.md`, Signalements d'une question ; `moderation.md` § 4 pour le
- * staff) : la question en plein écran, telle que les joueurs la voient (Actuelle / Signalée), et ses signalements dans une
+ * Signalements d'une question, en file de tri (`creation.md`, Signalements d'une question) : la question en plein écran, telle que les joueurs la voient (Actuelle / Signalée), et ses signalements dans une
  * `PersistentSheet` (feuille native à crans). On balaie entre les questions de la file ; après « Clore », la suivante
  * arrive. Écran de tâche, hors onglets ; le retour revient à l'écran d'origine.
  */
-export function QuestionReportsView({ back, name, current, onSelect, dossier, query, queue, Neighbour, doneText, highlight, after, staffActions, onOpenPlayer }: QuestionReportsViewProps) {
+export function QuestionReportsView({ back, name, current, onSelect, dossier, query, questions, Neighbour, doneText, highlight, after, staffActions, onOpenPlayer }: QuestionReportsViewProps) {
   const t = useT()
   const { colors } = useTheme()
   const closeReports = useCloseQuestionReports()
@@ -234,9 +233,8 @@ export function QuestionReportsView({ back, name, current, onSelect, dossier, qu
   // Toute la file a été traitée ici : plus rien à trier.
   const [allDone, setAllDone] = useState(false)
 
-  const { questions, offset = 0, total = questions.length } = queue
   const index = questions.indexOf(current)
-  const position = index >= 0 && total > 1 ? ` · ${t('common.countOf', { index: offset + index + 1, total })}` : ''
+  const position = index >= 0 && questions.length > 1 ? ` · ${t('common.countOf', { index: index + 1, total: questions.length })}` : ''
 
   const select = (next: string | undefined) => {
     if (!next || next === current) return

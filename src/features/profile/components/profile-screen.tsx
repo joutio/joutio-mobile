@@ -18,6 +18,7 @@ import {
   Skeleton,
   Stat,
   TabSkeleton,
+  Text,
   TitleRibbon,
   tokens,
   WarningCircleIcon,
@@ -111,6 +112,11 @@ export function ProfileScreen() {
         }
         intro={
           <View style={{ gap: tokens.space[5] }}>
+            {data?.bio && (
+              <Text color="muted" align="center">
+                {data.bio}
+              </Text>
+            )}
             <View style={{ alignItems: 'center', gap: tokens.space[3] }}>
               {worn && (
                 <ScrollView

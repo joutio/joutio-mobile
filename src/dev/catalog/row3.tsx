@@ -8,6 +8,7 @@ import {
   ListRow,
   MatchRow,
   PlayerRow,
+  ReportCard,
   RadioGroup,
   SearchField,
   Segmented,
@@ -209,7 +210,8 @@ export function PlayerRowDemo() {
       </Specimen>
       <Specimen label="Choix : chevron">
         <ListGroup surface="surface">
-          <PlayerRow name="Camille D." tier="ARGENT" presence="online" sub="En ligne" chevron last onPress={() => undefined} />
+          <PlayerRow name="Camille D." tier="ARGENT" presence="online" sub="En ligne" chevron onPress={() => undefined} />
+          <PlayerRow name="Viper_2k" premium sub="viper@exemple.fr" reports={128} chevron last onPress={() => undefined} />
         </ListGroup>
       </Specimen>
     </>
@@ -225,6 +227,17 @@ export function MatchRowDemo() {
         <MatchRow topic="Tableau périodique" category="SCIENCE" sub="Lundi" outcome="draw" score="4 · 4" onPress={() => undefined} />
         <MatchRow topic="Rap français" category="MUSIC" sub="12 octobre" outcome="win" score="6 · 1" bot last onPress={() => undefined} />
       </ListGroup>
+    </Specimen>
+  )
+}
+
+/** Signalements à juger par le staff : avec et sans commentaire, puis clos par un compte supprimé depuis. */
+export function ReportCardDemo() {
+  return (
+    <Specimen label="À traiter, traité">
+      <ReportCard reasons={['Harcèlement']} comment="Elle m’insulte après chaque partie." context="Depuis son profil · Hier" author={{ name: 'Hugo P.' }} onOpenAuthor={() => undefined} />
+      <ReportCard reasons={['Triche', 'Spam']} context="Pendant une partie · 27 déc." author={{ name: 'Inès K.' }} onOpenAuthor={() => undefined} />
+      <ReportCard reasons={['Contenu inapproprié']} comment="Son pseudonyme est une insulte." note="Pseudonyme d’alors : Sofia_la_terreur" outcome="Traité" context="Depuis son profil · 3 nov." />
     </Specimen>
   )
 }

@@ -240,7 +240,10 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
 - **Modération** (`(app)/moderation`) : protégée par `staff` de la session dans le layout `(app)`, sans barre d'onglets.
   Les Signalements d'une question sont un seul rendu, `QuestionReportsView`, pour l'équipe du sujet et pour le staff, qui n'en
   lisent pas le même dossier ; la fiche de l'auteur d'un signalement a sa route dans chacune des
-  deux piles (`moderation/player/[id]`, `workshop/player/[id]`). Les sujets se gèrent dans l'onglet Sujets, avec des filtres en plus.
+  deux piles (`moderation/player/[id]`, `workshop/player/[id]`). Les sujets et leurs questions
+  signalées se gèrent dans l'onglet Sujets, avec des filtres en plus. Joueurs : tous les comptes, recherche et filtres
+  cumulés ; dossier (`players/[userId]`), ses signalements (`players/[userId]/reports`) et pages de son passé
+  (`players/[userId]/[past]`).
 
 ## Configuration
 

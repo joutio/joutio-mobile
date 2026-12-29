@@ -1,3 +1,5 @@
 export { ModerationHomeScreen } from './components/moderation-home-screen'
-export { ModerationQuestionScreen } from './components/moderation-question-screen'
-export { ModerationQuestionsScreen } from './components/moderation-questions-screen'
+export { ModerationPlayerPastScreen } from './components/moderation-player-past-screen'
+export { ModerationPlayerReportsScreen } from './components/moderation-player-reports-screen'
+export { ModerationPlayerScreen } from './components/moderation-player-screen'
+export { ModerationPlayersScreen } from './components/moderation-players-screen'

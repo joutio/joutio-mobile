@@ -37,6 +37,8 @@ import { useT } from '@/lib/i18n'
 
 /** Hauteur de la zone image, safe area comprise (`fiche-sujet.md` § 1). */
 export const HERO_HEIGHT = 320
+/** Sans contenu, hauteur sous laquelle l'image ne cède plus : la barre, un grand avatar et le titre. */
+const HERO_MIN_HEIGHT = 300
 
 /*
  * Courbes du Parallax Header de Reacticx (rit3zh/glow-ui, MIT), reprises en Reanimated. `y` est le défilement :
@@ -394,7 +396,11 @@ export interface ParallaxScreenProps {
   scrollRef?: AnimatedRef<Animated.ScrollView>
   /** Tirer pour rafraîchir (2026-11-07) : l'indicateur reste affiché jusqu'à la fin de la promesse. */
   onRefresh?: () => Promise<unknown> | void
-  children: ReactNode
+  /**
+   * Absent : l'image et l'`intro` font tout l'écran. L'image cède alors la hauteur qui manque sur un petit écran, et l'écran ne
+   * défile que si elle est à son minimum.
+   */
+  children?: ReactNode
 }
 
 /**
@@ -402,7 +408,7 @@ export interface ParallaxScreenProps {
  * compacte. Avec des onglets, utiliser `CollapsibleTabsScreen` (une liste virtualisée par onglet).
  */
 export function ParallaxScreen({
-  heroHeight = HERO_HEIGHT,
+  heroHeight: wantedHeight = HERO_HEIGHT,
   image,
   title,
   premium = false,
@@ -430,6 +436,11 @@ export function ParallaxScreen({
   const progress = useSharedValue(0)
   const [viewport, setViewport] = useState(0)
   const [rightWidth, setRightWidth] = useState(0)
+  const [introHeight, setIntroHeight] = useState(0)
+  const [bottomHeight, setBottomHeight] = useState(0)
+  const hasContent = children !== undefined
+  const room = viewport - bottomHeight - introHeight
+  const heroHeight = hasContent || viewport === 0 ? wantedHeight : Math.min(wantedHeight, Math.max(HERO_MIN_HEIGHT, room))
 
   // Sous la bande du haut, la barre compacte n'a plus de safe area à couvrir.
   const barHeight = useScreenTopInset() + TOP_BAR_HEIGHT
@@ -477,7 +488,7 @@ export function ParallaxScreen({
       showsVerticalScrollIndicator={false}
       contentInsetAdjustmentBehavior="never"
       overScrollMode="never"
-      alwaysBounceVertical
+      alwaysBounceVertical={hasContent}
     >
       <Animated.View style={contentStyle}>
         {/* Découpe qui déborde vers le haut : l'image zoomée couvre l'espace libéré au-dessus. */}
@@ -517,18 +528,27 @@ export function ParallaxScreen({
             </Animated.View>
           </View>
         </View>
-        {intro && <View style={{ paddingHorizontal: tokens.space[5], paddingTop: tokens.space[2], paddingBottom: tokens.space[3] }}>{intro}</View>}
+        {intro && (
+          <View
+            onLayout={hasContent ? undefined : (event) => setIntroHeight(event.nativeEvent.layout.height)}
+            style={{ paddingHorizontal: tokens.space[5], paddingTop: tokens.space[2], paddingBottom: tokens.space[hasContent ? 3 : 5] }}
+          >
+            {intro}
+          </View>
+        )}
         {/* Le contenu remplit au moins l'espace sous la barre compacte : assez pour replier, sans défilement à vide. */}
-        <View style={{ minHeight: Math.max(0, viewport - barHeight), paddingBottom: bottomBar ? 0 : safeBottom }}>
-          {ready ? (
-            children
-          ) : (
-            <View style={{ gap: tokens.space[4], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[2] }}>
-              <Skeleton shape="row" />
-              <Skeleton shape="card" />
-            </View>
-          )}
-        </View>
+        {hasContent && (
+          <View style={{ minHeight: Math.max(0, viewport - barHeight), paddingBottom: bottomBar ? 0 : safeBottom }}>
+            {ready ? (
+              children
+            ) : (
+              <View style={{ gap: tokens.space[4], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[2] }}>
+                <Skeleton shape="row" />
+                <Skeleton shape="card" />
+              </View>
+            )}
+          </View>
+        )}
       </Animated.View>
     </Animated.ScrollView>
   )
@@ -560,6 +580,7 @@ export function ParallaxScreen({
 
           {bottomBar && (
             <View
+              onLayout={(event) => setBottomHeight(event.nativeEvent.layout.height)}
               style={{
                 borderTopWidth: HAIRLINE,
                 borderTopColor: colors.border,

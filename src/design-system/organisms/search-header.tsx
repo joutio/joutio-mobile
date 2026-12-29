@@ -15,7 +15,8 @@ export interface SearchHeaderProps {
   value: string
   onChange: (value: string) => void
   placeholder: string
-  onFilter: () => void
+  /** Absent : une recherche sans filtre, le champ prend toute la largeur. */
+  onFilter?: () => void
   filterLabel?: string
   filterDot?: boolean
 }
@@ -130,7 +131,7 @@ export function SearchHeader({
             active={searching}
             cancelVisible={searching}
           />
-          {!searching && (
+          {onFilter && !searching && (
             <Animated.View entering={reduced ? undefined : FILTER_IN} exiting={reduced ? undefined : FILTER_OUT}>
               <IconButton
                 icon={SlidersHorizontalIcon}
