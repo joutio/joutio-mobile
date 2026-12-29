@@ -1,3 +1,9 @@
+## [0.24.1](https://github.com/joutio/joutio-mobile/compare/v0.24.0...v0.24.1) (2026-12-29)
+
+### Bug Fixes
+
+* drop the room and challenge states the server no longer sends ([224d8ff](https://github.com/joutio/joutio-mobile/commit/224d8ff1914975ea0c77fe738a514c54af46dd63))
+
 ## [0.24.0](https://github.com/joutio/joutio-mobile/compare/v0.23.0...v0.24.0) (2026-12-28)
 
 ### Features
