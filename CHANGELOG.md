@@ -1,3 +1,9 @@
+## [0.35.0](https://github.com/joutio/joutio-mobile/compare/v0.34.0...v0.35.0) (2026-12-29)
+
+### Features
+
+* **moderation:** open files from staff alerts and count what waits ([935ddd7](https://github.com/joutio/joutio-mobile/commit/935ddd7ec728d0ee3f4d29c702c71d92e938e31e))
+
 ## [0.34.0](https://github.com/joutio/joutio-mobile/compare/v0.33.0...v0.34.0) (2026-12-29)
 
 ### Features
