@@ -124,6 +124,7 @@ export function MyTopicScreen() {
         onRefresh={pageRefresh.refresh}
         image={imageUrl}
         title={name}
+        official={data?.official ?? false}
         eyebrow={code ? <Pill category={code}>{universeLabel(code)}</Pill> : undefined}
         onBack={() => router.back()}
         intro={

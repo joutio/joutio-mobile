@@ -238,8 +238,9 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
 - Le catalogue des composants est accessible depuis Réglages › Dev, pour un compte **staff**
   seulement (`staff` de la session, `EXPO_PUBLIC_CATALOG`).
 - **Modération** (`(app)/moderation`) : protégée par `staff` de la session dans le layout `(app)`, sans barre d'onglets.
-  Les Signalements d'une question sont un seul rendu, `QuestionReportsView`, pour l'équipe du sujet et pour le staff ; la fiche
-  d'un joueur a sa route dans cette pile.
+  Les Signalements d'une question sont un seul rendu, `QuestionReportsView`, pour l'équipe du sujet et pour le staff, qui n'en
+  lisent pas le même dossier ; la fiche de l'auteur d'un signalement a sa route dans chacune des
+  deux piles (`moderation/player/[id]`, `workshop/player/[id]`). Les sujets se gèrent dans l'onglet Sujets, avec des filtres en plus.
 
 ## Configuration
 

@@ -29,7 +29,9 @@ import {
   LargeTitleSpacer,
   useTitleRoom,
   useLargeTitleHeight,
+  SealCheckIcon,
   SectionHeader,
+  ShieldCheckIcon,
   Skeleton,
   Text,
   TOPIC_TILE_TITLE_HEIGHT,
@@ -40,13 +42,29 @@ import {
   WarningCircleIcon,
 } from '@/design-system'
 import { openTopic } from '@/features/topic'
-import { useTopicsScreen, type TopicCategory, type TopicItem, type TopicScope, type TopicSort } from '@joutio/client/topics'
+import { useSessionScreen } from '@joutio/client/account'
+import { contentOfPages } from '@joutio/client/core'
+import {
+  NO_STAFF_TOPIC_FILTER,
+  STAFF_TOPIC_STATES,
+  staffTopicFilterCount,
+  staffTopicQuery,
+  useStaffTopicsScreen,
+  useTopicsScreen,
+  type StaffTopicFilter,
+  type StaffTopicItem,
+  type TopicCategory,
+  type TopicItem,
+  type TopicScope,
+  type TopicSort,
+} from '@joutio/client/topics'
 import { pageSizeFor } from '../lib/catalogue'
 import { useDebounced } from '@/shared/hooks/use-debounced'
 import { useOnline } from '@/shared/hooks/use-online'
 import { feedFooterProps, pagedQuery } from '@/shared/utils/paging'
 import { categoryKey, t, useT } from '@/lib/i18n'
 import { errorText } from '@/lib/errors'
+import { router } from '@/shared/navigation/router'
 
 const GUTTER = tokens.space[5]
 /** Écarts de la grille : 12 px entre colonnes, 16 px entre rangées. */
@@ -71,6 +89,33 @@ const SCOPES = (): { value: TopicScope; label: string; icon: NonNullable<ListRow
 const countLabel = (count: number) => `${count} ${count > 1 ? 'sujets' : 'sujet'}`
 const toggle = (list: readonly TopicCategory[], category: TopicCategory) =>
   list.includes(category) ? list.filter((item) => item !== category) : [...list, category]
+
+type ListedTopic = TopicItem & Partial<Pick<StaffTopicItem, 'status' | 'todo'>>
+
+/** Un brouillon ou un sujet fermé n'a pas de fiche publique : le staff l'ouvre dans Mon sujet. */
+const open = (topic: ListedTopic) =>
+  (topic.status ?? 'PUBLISHED') === 'PUBLISHED' ? openTopic('topics', topic) : router.push({ pathname: '/workshop/[id]', params: { id: topic.topicId } })
+
+/** Ce que le staff ajoute aux filtres des joueurs (`sujets.md`, Staff) ; tout se cumule. */
+function StaffFilters({ filter, onChange }: { filter: StaffTopicFilter; onChange: (filter: StaffTopicFilter) => void }) {
+  const t = useT()
+  return (
+    <View style={{ gap: tokens.space[4] }}>
+      <SectionHeader title={t('topics.staff')} />
+      <ListGroup>
+        <ListRow icon={ShieldCheckIcon} label={t('workshop.todo')} control="toggle" on={filter.todo} onToggle={() => onChange({ ...filter, todo: !filter.todo })} />
+        <ListRow icon={SealCheckIcon} label={t('topics.official')} control="toggle" on={filter.official} onToggle={() => onChange({ ...filter, official: !filter.official })} last />
+      </ListGroup>
+      <ListGroup>
+        <RadioGroup label={t('topics.state')}>
+          {STAFF_TOPIC_STATES.map(({ value, label }, index) => (
+            <ListRow key={value} label={t(label)} control="radio" on={filter.state === value} onToggle={() => onChange({ ...filter, state: value })} last={index === STAFF_TOPIC_STATES.length - 1} />
+          ))}
+        </RadioGroup>
+      </ListGroup>
+    </View>
+  )
+}
 
 /** Neuf pictogrammes et titres en squelette, sur la grille des tuiles. */
 function Loading({ animated = true, columns, tile }: { animated?: boolean; columns: number; tile: number }) {
@@ -97,7 +142,8 @@ function Loading({ animated = true, columns, tile }: { animated?: boolean; colum
 /**
  * Sujets (`design/specs/screens/sujets.md`) : en-tête de recherche animé avec les composants Joutio ;
  * puces d'univers, compteur et tri ; grille adaptative de `TopicTile` (colonnes d'au moins 96 px), pages en rangées
- * pleines (environ 20 sujets). Toucher Sujets remonte en haut.
+ * pleines (environ 20 sujets). Toucher Sujets remonte en haut. Le staff y gère tous les sujets : ses filtres en plus, et
+ * ce qui attend sur chaque vignette.
  */
 export function TopicsScreen() {
   const t = useT()
@@ -107,13 +153,15 @@ export function TopicsScreen() {
   const columns = columnsFor(width)
   const tile = (width - GUTTER * 2 - GAP_X * (columns - 1)) / columns
   const cell = width / columns
-  const list = useRef<FlashListRef<TopicItem>>(null)
+  const list = useRef<FlashListRef<ListedTopic>>(null)
   useScrollToTop(list)
 
   const [query, setQuery] = useState('')
   const [categories, setCategories] = useState<TopicCategory[]>([])
   const [sort, setSort] = useState<TopicSort>(DEFAULT_SORT)
   const [scope, setScope] = useState<TopicScope>('ALL')
+  const staff = useSessionScreen().data?.staff ?? false
+  const [staffFilter, setStaffFilter] = useState(NO_STAFF_TOPIC_FILTER)
   const [sheetOpen, setSheetOpen] = useState(false)
   // Défilement de la liste, publié par `LoadMoreScrollView` : il pilote le grand titre et la pastille.
   const offset = useSharedValue(0)
@@ -124,7 +172,9 @@ export function TopicsScreen() {
   const search = useDebounced(query.trim())
   const size = pageSizeFor(columns)
   const filters = useMemo(() => ({ q: search || undefined, categories, sort, scope, size }), [search, categories, sort, scope, size])
-  const topics = useTopicsScreen(filters)
+  const catalog = useTopicsScreen(filters, { enabled: !staff })
+  const every = useStaffTopicsScreen({ ...filters, ...staffTopicQuery(staffFilter) }, { enabled: staff })
+  const topics = staff ? every : catalog
   const online = useOnline()
 
   // Un changement de recherche, de filtre ou de tri ramène au seuil de collage (ici, le haut de la grille) : tout de
@@ -133,7 +183,7 @@ export function TopicsScreen() {
   useEffect(() => {
     backToTop.current = true
     list.current?.scrollToOffset({ offset: 0, animated: false })
-  }, [filters])
+  }, [filters, staffFilter])
   useEffect(() => {
     if (!backToTop.current || topics.isPlaceholderData || topics.isPending) return
     backToTop.current = false
@@ -144,10 +194,13 @@ export function TopicsScreen() {
   // Un échec de chargement ou de rafraîchissement remplace la vue (jamais l'ancienne grille sous le message d'erreur) ;
   // seul l'échec de la page suivante garde la liste, avec son pied « Réessayer ».
   const failed = topics.isError && !topics.isFetchNextPageError
-  const items = useMemo(
-    () => (failed ? [] : [...new Map((topics.data?.pages.flatMap((page) => page.topics.content) ?? []).map((topic) => [topic.topicId, topic])).values()]),
-    [topics.data, failed],
-  )
+  const items = useMemo(() => {
+    if (failed) return []
+    const found: ListedTopic[] = staff
+      ? contentOfPages(every.data?.pages, (page) => page.topics).map(({ topic, status, todo }) => ({ ...topic, status, todo }))
+      : contentOfPages(catalog.data?.pages, (page) => page.topics)
+    return [...new Map(found.map((topic) => [topic.topicId, topic])).values()]
+  }, [staff, every.data, catalog.data, failed])
   // Compteur et univers : portés par l'écran, dans la portée « Mes thèmes » (les univers sans le filtre d'univers).
   const first = topics.data?.pages[0]
   const count = first?.topics.totalElements ?? 0
@@ -157,7 +210,10 @@ export function TopicsScreen() {
     setCategories([])
     setSort(DEFAULT_SORT)
     setScope('ALL')
+    setStaffFilter(NO_STAFF_TOPIC_FILTER)
   }
+  // Rien n'attend : ni un autre mot ni d'autres filtres n'y changeraient rien.
+  const nothingToDo = staff && staffFilter.todo && !search && categories.length === 0 && scope === 'ALL'
 
   const remaining = first ? count - items.length : 0
   const remainingLabel = remaining > 0 ? `${remaining} ${remaining > 1 ? 'autres sujets' : 'autre sujet'}` : undefined
@@ -172,6 +228,11 @@ export function TopicsScreen() {
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={{ paddingHorizontal: GUTTER, gap: tokens.space[3] }}
       >
+        {staff && (
+          <Chip icon={ShieldCheckIcon} selected={staffFilter.todo} onPress={() => setStaffFilter({ ...staffFilter, todo: !staffFilter.todo })}>
+            {t('workshop.todo')}
+          </Chip>
+        )}
         <Chip selected={categories.length === 0} onPress={() => setCategories([])}>
           {t('home.all')}
         </Chip>
@@ -209,9 +270,9 @@ export function TopicsScreen() {
       />
     ) : (
       <EmptyState
-        icon={MagnifyingGlassIcon}
-        title={t('topics.emptyTitle')}
-        description={t('topics.emptyText')}
+        icon={nothingToDo ? ShieldCheckIcon : MagnifyingGlassIcon}
+        title={t(nothingToDo ? 'moderation.todoEmptyTitle' : 'topics.emptyTitle')}
+        description={t(nothingToDo ? 'topics.todoText' : 'topics.emptyText')}
         action={
           <Button
             style={{ alignSelf: 'center' }}
@@ -245,7 +306,7 @@ export function TopicsScreen() {
           onSearchingChange={setSearching}
           placeholder={t('topics.search')}
           onFilter={() => setSheetOpen(true)}
-          filterDot={categories.length > 0 || sort !== DEFAULT_SORT || scope !== 'ALL'}
+          filterDot={categories.length > 0 || sort !== DEFAULT_SORT || scope !== 'ALL' || (staff && staffTopicFilterCount(staffFilter) > 0)}
         />
       }
       overlay={
@@ -265,6 +326,7 @@ export function TopicsScreen() {
           }
         >
           <View style={{ gap: tokens.space[6] }}>
+            {staff && <StaffFilters filter={staffFilter} onChange={setStaffFilter} />}
             <View style={{ gap: tokens.space[4] }}>
               <SectionHeader title={t('topics.universes')} />
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: tokens.space[3] }}>
@@ -354,7 +416,8 @@ export function TopicsScreen() {
                         category={item.category}
                         pictogram={item.pictogramUrl ?? undefined}
                         image={item.bannerUrl ?? undefined}
-                        onPress={() => openTopic('topics', item)}
+                        badge={item.todo}
+                        onPress={() => open(item)}
                       />
                     </View>
                   )

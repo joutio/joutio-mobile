@@ -367,6 +367,8 @@ export interface ParallaxScreenProps {
   title: string
   /** Joueur Premium (Fiche joueur) : `PremiumBadge` après le titre, sur l'image et dans la barre. */
   premium?: boolean
+  /** Sujet officiel : `OfficialBadge` après le titre, sur l'image et dans la barre. */
+  official?: boolean
   /** Au-dessus du titre, par exemple la catégorie. */
   eyebrow?: ReactNode
   /** Titre centré sur l'image, pour une identité plutôt qu'un sujet. */
@@ -404,6 +406,7 @@ export function ParallaxScreen({
   image,
   title,
   premium = false,
+  official = false,
   eyebrow,
   centered = false,
   back = true,
@@ -510,7 +513,7 @@ export function ParallaxScreen({
                   {eyebrow}
                 </HeroEyebrow>
               )}
-              <HeroTitlePlaceholder handoff={handoff} back={back} rightWidth={rightWidth} title={title} premium={premium} centered={centered} />
+              <HeroTitlePlaceholder handoff={handoff} back={back} rightWidth={rightWidth} title={title} premium={premium} official={official} centered={centered} />
             </Animated.View>
           </View>
         </View>
@@ -553,7 +556,7 @@ export function ParallaxScreen({
             <CompactBarRow back={back} onBack={onBack} actions={actionsContent} onRightWidth={setRightWidth} />
           </View>
 
-          <MorphingHeroTitle scroll={shown} handoff={handoff} back={back} rightWidth={rightWidth} title={title} premium={premium} centered={centered} />
+          <MorphingHeroTitle scroll={shown} handoff={handoff} back={back} rightWidth={rightWidth} title={title} premium={premium} official={official} centered={centered} />
 
           {bottomBar && (
             <View

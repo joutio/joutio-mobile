@@ -188,6 +188,7 @@ export function Menu({ items, title, width = 240, children }: MenuProps) {
                   onPress={() => close(onPress)}
                   style={({ pressed }) => ({
                     minHeight: 44,
+                    paddingVertical: tokens.space[2],
                     flexDirection: 'row',
                     alignItems: 'center',
                     gap: tokens.space[3],
@@ -198,7 +199,7 @@ export function Menu({ items, title, width = 240, children }: MenuProps) {
                   })}
                 >
                   {selectable && <View style={{ width: 20 }}>{checked && <CheckIcon size={16} color={colors.accentInk} />}</View>}
-                  <Text numberOfLines={1} color={color} style={{ flex: 1 }}>
+                  <Text color={color} style={{ flex: 1 }}>
                     {label}
                   </Text>
                   {IconComponent && <IconComponent size={18} color={color} />}
