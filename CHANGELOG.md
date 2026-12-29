@@ -1,3 +1,9 @@
+## [0.37.0](https://github.com/joutio/joutio-mobile/compare/v0.36.0...v0.37.0) (2026-12-29)
+
+### Features
+
+* **moderation:** delete a stored image ([2a4379e](https://github.com/joutio/joutio-mobile/commit/2a4379e8f9122b88f6b5e4bae6bfd615e2e8b3a4))
+
 ## [0.36.0](https://github.com/joutio/joutio-mobile/compare/v0.35.0...v0.36.0) (2026-12-29)
 
 ### Features
