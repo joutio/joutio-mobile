@@ -231,7 +231,7 @@ export function TeamView({
             const members = team.filter((member) => (member.role === 'WRITER') === (role === 'WRITER'))
             return {
               value: role,
-              label: t('common.labelCount', { label: t(role === 'ADMIN' ? 'workshop.admins' : 'workshop.writers'), count: members.length }),
+              label: t(role === 'ADMIN' ? 'workshop.admins' : 'workshop.writers'),
               content: (
                 <TabScrollView
                   showsVerticalScrollIndicator={false}

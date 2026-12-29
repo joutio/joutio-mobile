@@ -117,6 +117,8 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
 - **Actions en bas d'écran** : toujours dans la barre basse (`Screen` `bottomBar`, `FormScreen` `footer`). Trois
   exceptions, celles du lab : Connexion, carte « Aucun adversaire trouvé », page 1 du Résultat.
 - **Onglets** (barre principale et onglets internes) : les écrans restent montés, une bascule ne rend que ce qui change.
+  - Un onglet interne porte son nom seul, jamais un total ; `badge` dit qu'une action y attend le joueur. Le total se lit en
+    tête de page (`ListSummary`), avec le tri à droite, choisi dans `SortSheet` (`shared/components`).
   - Aucun hook de chemin (`usePathname`, `useSegments`) dans un layout : il rend de nouveau tous les écrans en dessous à
     chaque bascule. Le lire dans un composant feuille qui remonte une valeur stable (`BannerGameWatch`).
   - Page d'onglet interne active : `useTabPageActive()`, jamais un état d'onglet tenu par l'écran. `TabsScrollView` et
@@ -208,7 +210,7 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
   - La coque (`useShellScreen`) porte la pastille des notifications, celle des défis reçus, la revanche reçue et les
     parties en cours. Les toasts de notification lisent `/user/queue/notifications` (`useNotificationToasts`,
     `NotificationsRuntime`).
-- **Défis** : écran `useChallengesScreen` (onglets Reçus, Envoyés, Salons ; compteurs de l'écran). Accepter =
+- **Défis** : écran `useChallengesScreen` (onglets Reçus, Envoyés, Salons ; pastille sur Reçus). Accepter =
   `useAcceptChallenge` puis le salon que la saga crée (`useAcceptedChallengeStore.follow`) ; Refuser, Annuler, Relancer
   = `useDeclineChallenge`, `useCancelChallenge`, `useRemindChallenge` ; Tout refuser attend chaque refus. Revanche :
   `useRematchRequest` (`useIssueChallenge`, puis `useSentChallenge` et `useAcceptedChallenge`, échéance du serveur) ;

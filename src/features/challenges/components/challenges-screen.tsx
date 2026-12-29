@@ -349,7 +349,7 @@ export function ChallengesScreen() {
         ) : (
           <View style={{ gap: tokens.space[4] }}>
             <SectionHeader
-              title={t('challenges.received')}
+              title={t(counts.received > 1 ? 'challenges.receivedMany' : 'challenges.receivedOne', { count: counts.received })}
               action={
                 <Button variant="plain" tone="destructive" size="S" loading={decliningAll} onPress={refuseAll}>
                   {t('challenges.refuseAll')}
@@ -425,10 +425,11 @@ export function ChallengesScreen() {
             </FloatingButton>
           ) : null
         }
-        // Le nombre suit le libellé (« Reçus · 5 ») ; sans élément, le libellé seul.
+        // Le nom seul ; la pastille compte les défis qui attendent une réponse.
         pages={TABS().map((item) => ({
           value: item.value,
-          label: counts[item.value] > 0 ? t('common.labelCount', { label: item.label, count: counts[item.value] }) : item.label,
+          label: item.label,
+          badge: item.value === 'received' ? counts.received : undefined,
           content: content[item.value],
         }))}
       />

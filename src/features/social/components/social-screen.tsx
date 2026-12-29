@@ -5,11 +5,11 @@ import { useMemo, useState } from 'react'
 import { View } from 'react-native'
 import {
   Button,
-  Text,
   DragToLoadMore,
   EmptyState,
   FeedFooter,
   ListGroupCell,
+  ListSummary,
   PlayerRow,
   Screen,
   Skeleton,
@@ -21,16 +21,22 @@ import {
   WarningCircleIcon,
 } from '@/design-system'
 import { contentOfPages } from '@joutio/client/core'
-import { useSocialScreen, type PlayerCard, type PlayerRowItem, type SocialTab } from '@joutio/client/player'
+import { useSocialScreen, type PlayerCard, type PlayerRowItem, type SocialSort, type SocialTab } from '@joutio/client/player'
 import { formatNumber } from '@/features/topic/lib/format'
 import { presenceOf, presenceSub } from '../lib/presence'
 import { ChallengePlayerSheet } from './challenge-player-sheet'
 import { playerAvatar } from '@/shared/utils/avatar'
 import { feedFooterProps, pagedQuery } from '@/shared/utils/paging'
+import { SortSheet, type SortOption } from '@/shared/components/sort-sheet'
 import { useT } from '@/lib/i18n'
 import { errorText } from '@/lib/errors'
 
 const GUTTER = tokens.space[5]
+
+const SORTS: readonly SortOption<SocialSort>[] = [
+  { value: 'RECENT', label: 'social.sortRecent' },
+  { value: 'OLDEST', label: 'social.sortOldest' },
+]
 
 /** Ligne de contact (`PlayerRowItem`) : la ligne ouvre la fiche, l'épée ouvre le choix du sujet. */
 function ContactRow({
@@ -59,15 +65,20 @@ function ContactRow({
   )
 }
 
-/** Abonnements ou abonnés, les plus récemment suivis d'abord. Virtualisée : seules les lignes visibles sont montées. */
+/** Abonnements ou abonnés, dans l'ordre choisi. Virtualisée : seules les lignes visibles sont montées. */
 function PeopleList({
   list,
   direction,
+  sort,
+  onSort,
   onOpen,
   onChallenge,
 }: {
   list: ReturnType<typeof useSocialScreen>
   direction: SocialTab
+  /** Libellé du tri choisi. */
+  sort: string
+  onSort: () => void
   onOpen: (player: PlayerCard) => void
   onChallenge: (player: PlayerCard) => void
 }) {
@@ -85,20 +96,14 @@ function PeopleList({
 
   const header = (
     <>
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: tokens.space[3],
-          paddingHorizontal: GUTTER,
-          paddingBottom: tokens.space[4],
-        }}
-      >
-        <Text variant="callout" color="muted">
-          {list.data ? t(countKey, { count: formatNumber(total) }) : '…'}
-        </Text>
-      </View>
+      {players.length > 0 && (
+        <ListSummary
+          style={{ paddingHorizontal: GUTTER, paddingBottom: tokens.space[4] }}
+          count={t(countKey, { count: formatNumber(total) })}
+          sort={sort}
+          onSort={onSort}
+        />
+      )}
       {list.isPending ? (
         <View accessibilityLabel={t('home.loading')} style={{ gap: tokens.space[3], paddingHorizontal: GUTTER }}>
           {Array.from({ length: 6 }, (_, index) => (
@@ -158,14 +163,17 @@ function PeopleList({
 }
 
 /**
- * Annuaire Social (`social.md`) : abonnements / abonnés, les plus récemment suivis d'abord, et défi. La ligne ouvre la
- * fiche du joueur, l'épée ouvre le choix du sujet ; on suit depuis la fiche, pas depuis la liste.
+ * Annuaire Social (`social.md`) : abonnements / abonnés, les plus récemment suivis d'abord ou l'inverse, et défi. La
+ * ligne ouvre la fiche du joueur, l'épée ouvre le choix du sujet ; on suit depuis la fiche, pas depuis la liste.
  */
 export function SocialScreen() {
   const t = useT()
   const [challenged, setChallenged] = useState<PlayerCard | null>(null)
-  const following = useSocialScreen('FOLLOWING')
-  const followers = useSocialScreen('FOLLOWERS')
+  const [sort, setSort] = useState<SocialSort>('RECENT')
+  const [sortOpen, setSortOpen] = useState(false)
+  const following = useSocialScreen('FOLLOWING', { sort })
+  const followers = useSocialScreen('FOLLOWERS', { sort })
+  const sorting = { sort: t(sort === 'OLDEST' ? 'social.sortOldest' : 'social.sortRecent'), onSort: () => setSortOpen(true) }
 
   const openPlayer = (player: PlayerCard) => {
     router.push({ pathname: '/social/player/[id]', params: { id: player.playerId } })
@@ -190,15 +198,16 @@ export function SocialScreen() {
           {
             value: 'following',
             label: t('profile.following'),
-            content: <PeopleList list={following} direction="FOLLOWING" onOpen={openPlayer} onChallenge={setChallenged} />,
+            content: <PeopleList list={following} direction="FOLLOWING" {...sorting} onOpen={openPlayer} onChallenge={setChallenged} />,
           },
           {
             value: 'followers',
             label: t('topic.followers'),
-            content: <PeopleList list={followers} direction="FOLLOWERS" onOpen={openPlayer} onChallenge={setChallenged} />,
+            content: <PeopleList list={followers} direction="FOLLOWERS" {...sorting} onOpen={openPlayer} onChallenge={setChallenged} />,
           },
         ]}
       />
+      <SortSheet open={sortOpen} onClose={() => setSortOpen(false)} sorts={SORTS} value={sort} onChange={setSort} />
       <ChallengePlayerSheet player={challenged} onClose={() => setChallenged(null)} />
     </Screen>
   )
