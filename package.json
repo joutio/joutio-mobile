@@ -1,6 +1,6 @@
 {
   "name": "joutio-mobile",
-  "version": "0.24.2",
+  "version": "0.25.0",
   "main": "expo-router/entry",
   "dependencies": {
     "@dicebear/core": "^10.7.0",

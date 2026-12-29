@@ -1,3 +1,9 @@
+## [0.25.0](https://github.com/joutio/joutio-mobile/compare/v0.24.2...v0.25.0) (2026-12-29)
+
+### Features
+
+* **moderation:** open the moderation from the settings and list every topic ([9fb06e0](https://github.com/joutio/joutio-mobile/commit/9fb06e0bc07c7dd6d8c7fc2606698169d0ebf118))
+
 ## [0.24.2](https://github.com/joutio/joutio-mobile/compare/v0.24.1...v0.24.2) (2026-12-29)
 
 ### Bug Fixes
