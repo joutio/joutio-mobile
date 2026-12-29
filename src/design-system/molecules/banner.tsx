@@ -132,6 +132,7 @@ export function Banner(props: BannerProps) {
           size="S"
           variant={tones.filledAction ? 'filled' : 'gray'}
           tone={tones.filledAction ? 'accent' : 'neutral'}
+          style={{ alignSelf: 'center' }}
           loading={action.loading}
           onPress={action.onPress}
         >
