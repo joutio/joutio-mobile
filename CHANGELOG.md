@@ -1,3 +1,9 @@
+## [0.28.0](https://github.com/joutio/joutio-mobile/compare/v0.27.0...v0.28.0) (2026-12-29)
+
+### Features
+
+* **moderation:** handle the reported questions of every topic ([e787ac3](https://github.com/joutio/joutio-mobile/commit/e787ac3c6aa29d0fa1a32d1847db4ce9202e4ed9))
+
 ## [0.27.0](https://github.com/joutio/joutio-mobile/compare/v0.26.0...v0.27.0) (2026-12-29)
 
 ### Features
