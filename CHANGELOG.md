@@ -1,3 +1,9 @@
+## [0.30.0](https://github.com/joutio/joutio-mobile/compare/v0.29.0...v0.30.0) (2026-12-29)
+
+### Features
+
+* **moderation:** browse every player, their file and their reports ([7219a5f](https://github.com/joutio/joutio-mobile/commit/7219a5f0abeab16ca606ad007c98107c28bdc4d4))
+
 ## [0.29.0](https://github.com/joutio/joutio-mobile/compare/v0.28.0...v0.29.0) (2026-12-29)
 
 ### Features
