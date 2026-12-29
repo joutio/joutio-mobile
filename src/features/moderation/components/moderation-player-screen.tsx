@@ -168,7 +168,7 @@ function PlayerDecisions({ file }: { file: StaffPlayerScreen }) {
 export function ModerationPlayerScreen() {
   const t = useT()
   const language = useLanguage()
-  const { userId, from } = useLocalSearchParams<{ userId: string; from?: 'player' }>()
+  const { userId, from } = useLocalSearchParams<{ userId: string; from?: 'player' | 'notifications' }>()
   const { data, isError, error, isRefetching, refetch } = useStaffPlayerScreen(userId)
   const known = data && data.account.status !== 'DELETED' ? data : undefined
   const content = () => {
@@ -205,7 +205,7 @@ export function ModerationPlayerScreen() {
       title={known ? staffPlayerName(known.account.status, known.profile?.player.pseudonym, t) : t('moderation.file')}
       subtitle={known?.account.email}
       badge={known?.profile?.player.premium ? <PremiumBadge size={22} /> : undefined}
-      back={t(from === 'player' ? 'player.title' : 'search.players')}
+      back={t(from === 'player' ? 'player.title' : from === 'notifications' ? 'home.notifications' : 'search.players')}
       onBack={() => router.back()}
       onRefresh={() => refetch()}
       contentStyle={{ flexGrow: 1, gap: tokens.space[7], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[3], paddingBottom: tokens.space[7] }}

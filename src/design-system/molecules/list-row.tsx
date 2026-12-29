@@ -81,7 +81,7 @@ export function ListRow({
   return (
     <PressableScale
       accessibilityRole={interactive ? (stateRole ?? (control === 'chevron' ? 'link' : 'button')) : 'text'}
-      accessibilityLabel={[label, sub, value, badge ? t('ds.toHandle', { count: badge }) : undefined, reports ? t(reports > 1 ? 'moderation.fileTodoMany' : 'moderation.fileTodoOne', { count: reports }) : undefined].filter(Boolean).join(', ')}
+      accessibilityLabel={[label, sub, value, badge ? t('ds.toHandle', { count: badge }) : undefined, reports ? t('ds.toHandle', { count: reports }) : undefined].filter(Boolean).join(', ')}
       accessibilityState={{ ...(stateRole && { checked: on }), disabled: disabled || loading, busy: loading }}
       disabled={disabled || loading || !interactive}
       pressedScale={1}

@@ -37,6 +37,12 @@ export function useOpenNotification() {
         case 'question-report':
           router.push({ pathname: '/workshop/reports/[reportId]', params: { reportId: target.reportId, from: 'notifications' } })
           return
+        case 'player-report':
+          router.push({ pathname: '/moderation/reports/[reportId]', params: { reportId: target.reportId, from: 'notifications' } })
+          return
+        case 'content-notice':
+          router.push({ pathname: '/moderation/notices/[id]', params: { id: target.noticeId, from: 'notifications' } })
+          return
         case 'topic':
           router.push({ pathname: '/workshop/[id]', params: { id: target.topicId } })
           return

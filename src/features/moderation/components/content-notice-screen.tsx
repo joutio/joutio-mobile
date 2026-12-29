@@ -172,13 +172,13 @@ function NoticeFile({ notice, topicId }: { notice: ContentNotice; topicId?: stri
 export function ContentNoticeScreen() {
   const t = useT()
   const language = useLanguage()
-  const { id, topicId } = useLocalSearchParams<{ id: string; topicId?: string }>()
+  const { id, topicId, from } = useLocalSearchParams<{ id: string; topicId?: string; from?: 'notifications' }>()
   const { data, isError, error, isRefetching, refetch } = useContentNoticeScreen(id)
   return (
     <Screen
       title={data ? noticeCategoryLabel(data.category, t) : t('moderation.notice')}
       subtitle={data && noticeReceived(data, t, language)}
-      back={t(topicId ? 'workshop.reports' : 'moderation.notices')}
+      back={t(from === 'notifications' ? 'home.notifications' : topicId ? 'workshop.reports' : 'moderation.notices')}
       onBack={() => router.back()}
       onRefresh={() => refetch()}
       contentStyle={{ flexGrow: 1, gap: tokens.space[7], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[3], paddingBottom: tokens.space[7] }}

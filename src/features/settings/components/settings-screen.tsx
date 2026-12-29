@@ -17,9 +17,17 @@ import {
 import { useLogout } from '@/features/auth'
 import { useCatalogAccess } from '@/features/auth/hooks/use-catalog-access'
 import { useSessionScreen } from '@joutio/client/account'
+import { useModerationHomeScreen } from '@joutio/client/moderation'
 import { usePremiumSheet } from '@/features/premium/premium-store'
 import { Group, openSettingsPage, SettingsFrame, useSettingsOrigin } from './settings-frame'
 import { useT } from '@/lib/i18n'
+
+/** Pour le staff : l'entrée de Modération, et tout ce qui y attend. */
+function ModerationRow() {
+  const t = useT()
+  const waiting = useModerationHomeScreen().data
+  return <ListRow icon={GavelIcon} label={t('moderation.title')} control="chevron" reports={waiting && waiting.players + waiting.notices} onPress={() => router.push('/moderation')} last />
+}
 
 /**
  * Réglages (`reglages.md` § 1, refonte du 2026-11-13) : racine de catégories, ouverte par la roue dentée du Profil ou
@@ -66,7 +74,7 @@ export function SettingsScreen() {
       </Group>
       {session?.staff && (
         <Group>
-          <ListRow icon={GavelIcon} label={t('moderation.title')} control="chevron" onPress={() => router.push('/moderation')} last />
+          <ModerationRow />
         </Group>
       )}
       <Group>
