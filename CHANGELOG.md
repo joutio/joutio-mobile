@@ -1,3 +1,13 @@
+## [0.26.0](https://github.com/joutio/joutio-mobile/compare/v0.25.0...v0.26.0) (2026-12-29)
+
+### Features
+
+* **moderation:** manage any topic and find the ones to handle ([4007c3e](https://github.com/joutio/joutio-mobile/commit/4007c3eec6dc33821163abd3486b006cd14efd75))
+
+### Bug Fixes
+
+* **design-system:** center the banner action vertically ([587f0c3](https://github.com/joutio/joutio-mobile/commit/587f0c3a38123ff1948dcaf33f13f1475a0c7190))
+
 ## [0.25.0](https://github.com/joutio/joutio-mobile/compare/v0.24.2...v0.25.0) (2026-12-29)
 
 ### Features
