@@ -76,3 +76,22 @@ export function collapseScale(p: number, min: number, fit: number, at: number) {
   const ease = Math.min(6, Math.max(1, Math.log(room) / Math.log(1 - at)))
   return min + (1 - min) * Math.pow(1 - p, ease)
 }
+
+/** Pas de la largeur d'un titre qui se replie : à peu près un demi-caractère, une mise en page par pas et non par image. */
+const TITLE_STEP = 8
+/** Un texte tronqué se mesure jusqu'à un caractère plus étroit que la place qu'on lui donne. */
+const TITLE_SLACK = 34
+
+/**
+ * Largeur donnée à un titre qui se replie, **avant** mise à l'échelle. `large` est la place du grand titre, `room` celle
+ * de la barre, toutes deux telles qu'on les voit : l'une va vers l'autre au rythme de l'échelle (1 → `min`), le nom
+ * raccourcit donc peu à peu. Un titre de largeur `width` qui tient dans les deux garde la sienne.
+ */
+export function collapseWidth(scale: number, min: number, large: number, room: number, width: number) {
+  'worklet'
+  const docked = room / min
+  if (width < Math.min(large, docked) - TITLE_SLACK || scale >= 1) return large
+  if (scale <= min) return docked
+  const visible = large + ((room - large) * (1 - scale)) / (1 - min)
+  return large + Math.trunc((visible / scale - large) / TITLE_STEP) * TITLE_STEP
+}

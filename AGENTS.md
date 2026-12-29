@@ -80,7 +80,7 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
 - **Mouvement** : `animateTo()` (jetons `micro`, `base`, `exit`, `sheet`). Sous mouvement réduit,
   la valeur saute à sa cible et `onComplete` est toujours appelé.
   - Animer `transform` et `opacity` par Reanimated, jamais un `setState` par frame, jamais
-    `width`/`height` image par image.
+    `width`/`height` image par image (la largeur d'un titre long qui se replie change par pas de 8 pt).
   - Séquences du lab : `useTimeline` + `keyframe()`.
 - **Accessibilité** : cible 44 pt (`slopFor`), focus géré par `useModalFocus`, action nommée
   avec son contexte, état jamais porté par la seule couleur.
@@ -101,8 +101,9 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
     double appui vers la même destination en moins de 700 ms.
 - **Barre du haut** (tout écran titré) : elle appartient à `Screen` (`title`, `subtitle`, `badge`, `back`/`onBack`,
   `actions`, `brand`, `compact`, `sticky`, `header` pour un parcours sur mesure), rendue par `MorphingHeader` (grand titre
-  replié à gauche) ; pas d'autre barre de titre. `ParallaxScreen` reprend les mêmes noms. Un titre long est tronqué à la
-  largeur de l'écran tant qu'il est grand, puis prend dans la barre toute la place entre retour et actions.
+  replié à gauche) ; pas d'autre barre de titre. `ParallaxScreen` reprend les mêmes noms. Un titre long a deux
+  places, la largeur de l'écran puis celle de la barre entre retour et actions, et passe peu à peu de l'une à l'autre
+  (`collapseWidth`).
   - La barre et le bloc collé ont le fond de l'écran, opaque : **aucun filet**, aucun flou, aucun voile dans l'app.
   - Recherche sous le titre : `sticky` et `searching`, la barre, le champ et le contenu montent d'un bloc
     (`useSearchLift`, deux `transform`). `TabsScrollView` (`intro` défile au-dessus des onglets) et `LoadMoreScrollView`

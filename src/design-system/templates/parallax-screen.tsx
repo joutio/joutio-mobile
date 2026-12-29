@@ -1,4 +1,4 @@
-import { collapseScale, easeOutQuad, heroHold, heroImageTransform, heroScroll } from '../lib/hero-transform'
+import { collapseScale, collapseWidth, easeOutQuad, heroHold, heroImageTransform, heroScroll } from '../lib/hero-transform'
 import { GlassBackground } from '../atoms/glass'
 import { TopBannerFrame, useScreenTopInset } from '../organisms/top-banner'
 import { PullIndicator, PullToRefresh, usePullRefresh, useRefreshHold, type PullScrollProps } from '../organisms/pull-to-refresh'
@@ -258,14 +258,16 @@ const HERO_MORPH_RANGE = 80
 /** Progression à laquelle il arrive à hauteur des actions. */
 const HERO_FIT_AT = 0.5
 
-/** Place du titre replié : après le retour, sinon à la marge ; tronqué avant les actions. */
+/**
+ * Les deux places du titre : `large` sur l'image, toute la largeur entre les marges ; `room` dans la barre, après le retour
+ * (sinon à la marge) et avant les actions.
+ */
 function useHeroTitleRoom(back: boolean, rightWidth: number) {
   const { width: screen } = useWindowDimensions()
   const collapsedX = back ? tokens.space[3] + 44 + tokens.space[2] : tokens.space[5]
   const rightEdge = rightWidth > 0 ? rightWidth + tokens.space[4] + tokens.space[3] : tokens.space[5]
   const limit = screen - rightEdge
-  const maxWidth = Math.min(screen - 2 * tokens.space[5], (limit - collapsedX) / HERO_TITLE_SCALE)
-  return { collapsedX, limit, maxWidth }
+  return { collapsedX, limit, large: screen - 2 * tokens.space[5], room: limit - collapsedX }
 }
 
 interface HeroTitleProps {
@@ -295,7 +297,7 @@ export function HeroTitlePlaceholder({
   rightWidth,
   ...title
 }: HeroTitleProps & { handoff: TitleHandoff; back: boolean; rightWidth: number }) {
-  const { maxWidth } = useHeroTitleRoom(back, rightWidth)
+  const { large } = useHeroTitleRoom(back, rightWidth)
   return (
     <View
       onLayout={onTitleLayout}
@@ -303,7 +305,7 @@ export function HeroTitlePlaceholder({
       accessibilityElementsHidden
       style={{ alignSelf: 'stretch', alignItems: title.centered ? 'center' : 'flex-start', opacity: 0 }}
     >
-      <View onLayout={onRowLayout} style={{ maxWidth }}>
+      <View onLayout={onRowLayout} style={{ maxWidth: large }}>
         <HeroTitleRow {...title} />
       </View>
     </View>
@@ -322,31 +324,41 @@ export function MorphingHeroTitle({
   ...title
 }: HeroTitleProps & { scroll: SharedValue<number>; handoff: TitleHandoff; back: boolean; rightWidth: number }) {
   const screenTop = useScreenTopInset()
-  const { collapsedX, limit } = useHeroTitleRoom(back, rightWidth)
-  // Arrivé dans la barre, un titre tronqué prend toute la place entre le retour et les actions.
-  const dockedWidth = title.centered ? 0 : (limit - collapsedX) / HERO_TITLE_SCALE
+  const { collapsedX, limit, large, room } = useHeroTitleRoom(back, rightWidth)
+  // Défilement auquel le milieu du titre atteint le milieu de la barre.
+  const end = useDerivedValue(() => blockTop.value + offset.value + length.value / 2 - screenTop - TOP_BAR_HEIGHT / 2, [screenTop])
+  const progress = useDerivedValue(() => interpolate(scroll.value, [end.value - HERO_MORPH_RANGE, end.value], [0, 1], 'clamp'))
+  const scale = useDerivedValue(() => {
+    // Tiré vers le bas, le titre suit l'image et garde sa taille.
+    if (progress.value <= 0) return 1
+    const reach = easeOutQuad(HERO_FIT_AT) * (collapsedX - left.value)
+    // Ce que la barre montrera du titre : en montée, c'est cette largeur qui doit tenir à côté des actions.
+    const shown = Math.min(width.value, room / HERO_TITLE_SCALE)
+    const fit = shown > 0 ? (limit - left.value - reach) / shown : 1
+    return collapseScale(progress.value, HERO_TITLE_SCALE, fit, HERO_FIT_AT)
+  }, [collapsedX, limit, room])
+  // À part des transformations : la largeur change par pas, et seulement pour un titre trop long (`collapseWidth`).
   const frame = useAnimatedStyle(() => {
-    const top = blockTop.value + offset.value
-    const docked = scroll.value >= top + length.value / 2 - screenTop - TOP_BAR_HEIGHT / 2
+    const given = collapseWidth(scale.value, HERO_TITLE_SCALE, large, room, width.value)
+    // Entier sur l'image, le titre a sa propre largeur ; tronqué, celle qu'on lui donne, parfois plus grande dans la barre.
+    const truncated = width.value >= large - 1
     return {
       left: left.value,
-      top,
-      width: Math.ceil(docked ? Math.max(width.value, dockedWidth) : width.value),
+      top: blockTop.value + offset.value,
+      width: truncated ? given : Math.min(Math.ceil(width.value), given),
       opacity: width.value > 0 ? 1 : 0,
     }
-  }, [screenTop, dockedWidth])
-  const motion = useAnimatedStyle(() => {
-    const y = scroll.value
-    // Défilement auquel le milieu du titre atteint le milieu de la barre.
-    const end = blockTop.value + offset.value + length.value / 2 - screenTop - TOP_BAR_HEIGHT / 2
-    const p = interpolate(y, [end - HERO_MORPH_RANGE, end], [0, 1], 'clamp')
-    const x = easeOutQuad(p) * (collapsedX - left.value)
-    const reach = easeOutQuad(HERO_FIT_AT) * (collapsedX - left.value)
-    const fit = width.value > 0 ? (limit - left.value - reach) / width.value : 1
-    // Tiré vers le bas, le titre suit l'image et garde sa taille.
-    const scale = p > 0 ? collapseScale(p, HERO_TITLE_SCALE, fit, HERO_FIT_AT) : 1
-    return { transform: [{ translateX: x }, { translateY: -Math.min(y, end) }, { scale }] }
-  }, [screenTop, collapsedX, limit])
+  }, [large, room])
+  const motion = useAnimatedStyle(
+    () => ({
+      transform: [
+        { translateX: easeOutQuad(progress.value) * (collapsedX - left.value) },
+        { translateY: -Math.min(scroll.value, end.value) },
+        { scale: scale.value },
+      ],
+    }),
+    [collapsedX],
+  )
   return (
     <Animated.View
       pointerEvents="none"
@@ -354,8 +366,9 @@ export function MorphingHeroTitle({
       accessibilityElementsHidden
       style={[{ position: 'absolute', zIndex: 31, elevation: 2, shadowColor: 'transparent' }, frame]}
     >
-      <Animated.View style={[{ transformOrigin: 'left center', alignItems: title.centered ? 'center' : 'flex-start' }, motion]}>
-        <HeroTitleRow {...title} />
+      <Animated.View style={[{ transformOrigin: 'left center', alignItems: 'flex-start' }, motion]}>
+        {/* Le cadre a déjà la place du titre, centré ou non. */}
+        <HeroTitleRow {...title} centered={false} />
       </Animated.View>
     </Animated.View>
   )

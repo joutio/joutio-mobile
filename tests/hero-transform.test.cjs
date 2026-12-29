@@ -8,7 +8,7 @@ const code = ts.transpileModule(fs.readFileSync(require.resolve('../src/design-s
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText
 new Function('module', 'exports', code)(module_, module_.exports)
-const { HERO_MAX_SCALE, heroHold, heroImageTransform, heroPull, heroScroll } = module_.exports
+const { collapseWidth, HERO_MAX_SCALE, heroHold, heroImageTransform, heroPull, heroScroll } = module_.exports
 
 const HEIGHT = 320
 const read = (...args) => {
@@ -58,4 +58,25 @@ test('held while reading: continuous through a new pull and a scroll, never beyo
 test('a braked pull never exceeds the maximum zoom, and scrolling never zooms', () => {
   assert.ok(read(-heroPull(10000, HEIGHT), false, HEIGHT).scale <= HERO_MAX_SCALE)
   assert.equal(read(100, false, HEIGHT).scale, 1)
+})
+
+test('a long title takes the full width, then shortens step by step down to the bar', () => {
+  const [min, large, room] = [17 / 28, 320, 112]
+  assert.equal(collapseWidth(1, min, large, room, large), large)
+  assert.equal(collapseWidth(min, min, large, room, large), room / min)
+  let previous = large
+  const widths = new Set()
+  for (let scale = 1; scale >= min; scale -= 0.002) {
+    const next = collapseWidth(scale, min, large, room, large)
+    assert.ok(next <= previous && previous - next <= 8, `jump at ${scale}`)
+    widths.add(next)
+    previous = next
+  }
+  assert.ok(widths.size > 10 && widths.size < 20)
+})
+
+test('a title truncated on the image grows to the room of the bar, and a short one never changes', () => {
+  assert.ok(collapseWidth(0.8, 0.5, 320, 240, 320) > 320)
+  assert.equal(collapseWidth(0.5, 0.5, 320, 240, 320), 480)
+  for (const scale of [1, 0.8, 0.5]) assert.equal(collapseWidth(scale, 0.5, 320, 240, 90), 320)
 })

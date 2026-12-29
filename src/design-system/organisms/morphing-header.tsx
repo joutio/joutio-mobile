@@ -15,7 +15,7 @@ import { IconButton } from '../atoms/icon-button'
 import { useTheme } from '../theme/theme-provider'
 import { fontFace } from '../theme/fonts'
 import { tokens } from '../tokens.generated'
-import { collapseScale, easeOutQuad } from '../lib/hero-transform'
+import { collapseScale, collapseWidth, easeOutQuad } from '../lib/hero-transform'
 import { TOP_BAR_HEIGHT } from '../lib/top-bar'
 import { useScreenTopInset } from './top-banner'
 import { useT } from '@/lib/i18n'
@@ -123,27 +123,41 @@ export function MorphingHeader({ title, subtitle, badge, scrollY, back, onBack, 
   const [leftWidth, setLeftWidth] = useState(0)
   const [rightWidth, setRightWidth] = useState(0)
   const textWidth = useSharedValue(0)
+  const subtitleWidth = useSharedValue(0)
 
   const leading = back === undefined ? null : <IconButton icon={BackIcon} label={t('ds.backTo', { back })} onPress={onBack} />
   const left = leading ? LEFT_EDGE + leftWidth : 0
   const right = actions ? RIGHT_EDGE + rightWidth : 0
   const collapsedX = left > 0 ? left + TITLE_GAP : GUTTER
   const collapsedRoom = barWidth - collapsedX - (right > 0 ? right + GAP : GUTTER)
-  // Un texte long a deux largeurs (avant mise à l'échelle) : grand, celle de l'écran (et jamais plus que ce que la
-  // barre saura loger) ; arrivé dans la barre, toute la place entre le retour et les actions.
-  const titleLarge = Math.min(barWidth - 2 * GUTTER, collapsedRoom / COLLAPSED_SCALE)
+  // Deux places pour un texte long : grand, toute la largeur de l'écran ; dans la barre, celle entre le retour et les
+  // actions. Il passe de l'une à l'autre au fil du repli (`collapseWidth`).
+  const largeRoom = barWidth - 2 * GUTTER
   const titleDocked = collapsedRoom / COLLAPSED_SCALE
-  const subtitleLarge = Math.min(barWidth - 2 * GUTTER, collapsedRoom / SUBTITLE_SCALE)
-  const subtitleDocked = collapsedRoom / SUBTITLE_SCALE
 
   const progress = useDerivedValue(
     () => Math.max(interpolate(scrollY.value, [0, height], [0, 1], Extrapolation.CLAMP), collapsed?.value ?? 0),
     [height, collapsed],
   )
-  const docked = useDerivedValue(() => progress.value >= 1)
-  // À part des transformations : la largeur ne change qu'à l'arrivée dans la barre, jamais image par image.
-  const titleWidthStyle = useAnimatedStyle(() => ({ maxWidth: docked.value ? titleDocked : titleLarge }), [titleDocked, titleLarge])
-  const subtitleWidthStyle = useAnimatedStyle(() => ({ maxWidth: docked.value ? subtitleDocked : subtitleLarge }), [subtitleDocked, subtitleLarge])
+  const titleScale = useDerivedValue(() => {
+    const p = progress.value
+    // Tiré vers le bas, le titre garde sa taille.
+    if (p <= 0) return 1
+    const reach = easeOutQuad(FIT_AT) * (collapsedX - GUTTER)
+    // Ce que la barre montrera du titre : en montée, c'est cette largeur qui doit tenir à côté des actions.
+    const width = Math.min(textWidth.value, largeRoom, titleDocked)
+    const fit = right > 0 && width > 0 ? (barWidth - right - GAP - GUTTER - reach) / width : 1
+    return collapseScale(p, COLLAPSED_SCALE, fit, FIT_AT)
+  }, [barWidth, collapsedX, right, largeRoom, titleDocked])
+  // À part des transformations : la largeur change par pas, et seulement pour un texte trop long.
+  const titleWidthStyle = useAnimatedStyle(
+    () => ({ maxWidth: collapseWidth(titleScale.value, COLLAPSED_SCALE, largeRoom, collapsedRoom, textWidth.value) }),
+    [largeRoom, collapsedRoom],
+  )
+  const subtitleWidthStyle = useAnimatedStyle(
+    () => ({ maxWidth: collapseWidth(1 - progress.value * (1 - SUBTITLE_SCALE), SUBTITLE_SCALE, largeRoom, collapsedRoom, subtitleWidth.value) }),
+    [largeRoom, collapsedRoom],
+  )
 
   // Centres des deux lignes, au repos et repliées, comptés depuis le haut de la barre.
   const titleLine = TITLE_LINE * fontScale
@@ -159,15 +173,9 @@ export function MorphingHeader({ title, subtitle, badge, scrollY, back, onBack, 
     const y = scrollY.value
     const p = progress.value
     const x = easeOutQuad(p) * (collapsedX - GUTTER)
-    const reach = easeOutQuad(FIT_AT) * (collapsedX - GUTTER)
-    // La largeur du grand titre : en montée, c'est elle qui doit tenir à côté des actions.
-    const width = Math.min(textWidth.value, titleLarge)
-    const fit = right > 0 && width > 0 ? (barWidth - right - GAP - GUTTER - reach) / width : 1
-    // Tiré vers le bas, le titre garde sa taille.
-    const scale = p > 0 ? collapseScale(p, COLLAPSED_SCALE, fit, FIT_AT) : 1
     const follow = followsPull ? Math.max(0, -y) : 0
-    return { transform: [{ translateX: x }, { translateY: follow - p * titleRise }, { scale }] }
-  }, [barWidth, collapsedX, right, followsPull, titleRise, titleLarge])
+    return { transform: [{ translateX: x }, { translateY: follow - p * titleRise }, { scale: titleScale.value }] }
+  }, [collapsedX, followsPull, titleRise])
 
   const subtitleStyle = useAnimatedStyle(() => {
     const p = progress.value
@@ -184,6 +192,12 @@ export function MorphingHeader({ title, subtitle, badge, scrollY, back, onBack, 
       textWidth.value = event.nativeEvent.layout.width
     },
     [textWidth],
+  )
+  const onSubtitleLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      subtitleWidth.value = event.nativeEvent.layout.width
+    },
+    [subtitleWidth],
   )
 
   return (
@@ -244,6 +258,7 @@ export function MorphingHeader({ title, subtitle, badge, scrollY, back, onBack, 
         </Animated.View>
         {hasSubtitle && (
           <Animated.Text
+            onLayout={onSubtitleLayout}
             numberOfLines={1}
             maxFontSizeMultiplier={TITLE_MAX_FONT_SCALE}
             style={[
