@@ -42,6 +42,9 @@ export interface ListRowProps {
 
 const STATE_ROLES: Partial<Record<ListRowControl, AccessibilityRole>> = { toggle: 'switch', check: 'checkbox', radio: 'radio' }
 
+/** Place d'une valeur trop longue : elle se tronque, le libellé reste lisible. */
+const VALUE_MAX = '75%'
+
 /** Ligne de réglages ou de navigation : toute la ligne est la cible. */
 export function ListRow({
   label,
@@ -116,10 +119,10 @@ export function ListRow({
       {loading && control !== 'toggle' && <Spinner size={20} color={colors.muted} />}
       {control === 'toggle' && <Switch embedded label={label} checked={on} disabled={disabled} loading={loading} onChange={(value) => onToggle?.(value)} />}
       {!loading && control === 'chevron' && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.space[2] }}>
+        <View style={{ maxWidth: VALUE_MAX, flexDirection: 'row', alignItems: 'center', gap: tokens.space[2] }}>
           {/* Une seule ligne : Android mesure parfois trop court et renvoyait la fin (« 7 / 7 ») à une ligne masquée. */}
           {!!value && (
-            <Text color="muted" numberOfLines={1}>
+            <Text color="muted" numberOfLines={1} style={{ flexShrink: 1 }}>
               {value}
             </Text>
           )}
@@ -128,7 +131,7 @@ export function ListRow({
         </View>
       )}
       {!loading && control === 'value' && (
-        <Text color="muted" numberOfLines={1}>
+        <Text color="muted" numberOfLines={1} style={{ maxWidth: VALUE_MAX }}>
           {value}
         </Text>
       )}

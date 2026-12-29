@@ -1,5 +1,6 @@
 import { View } from 'react-native'
 import { Avatar } from '../atoms/avatar'
+import { Button } from '../atoms/button'
 import { Pill } from '../atoms/pill'
 import { PressableScale } from '../atoms/pressable-scale'
 import { Text } from '../atoms/text'
@@ -17,6 +18,8 @@ export interface ReportCardProps {
   note?: string
   /** Issue d'un signalement clos. */
   outcome?: string
+  /** Clore ce signalement, tant qu'il attend : à la place de l'issue. */
+  onClose?: () => void
   /** D'où et quand : « Pendant une partie · Hier ». */
   context: string
   /** Auteur du signalement ; `undefined` : son compte est supprimé. */
@@ -25,7 +28,7 @@ export interface ReportCardProps {
 }
 
 /** Un signalement à juger : le motif et ce qui est reproché, puis son auteur, dont la ligne ouvre la fiche. */
-export function ReportCard({ reasons, comment, note, outcome, context, author, onOpenAuthor }: ReportCardProps) {
+export function ReportCard({ reasons, comment, note, outcome, onClose, context, author, onOpenAuthor }: ReportCardProps) {
   const t = useT()
   const { colors, radius } = useTheme()
   const name = author?.name ?? t('moderation.reporterDeleted')
@@ -47,7 +50,19 @@ export function ReportCard({ reasons, comment, note, outcome, context, author, o
           <Text variant="headline" style={{ flexShrink: 1 }}>
             {reasons.join(', ')}
           </Text>
-          {outcome && <Pill>{outcome}</Pill>}
+          {outcome ? (
+            <Pill>{outcome}</Pill>
+          ) : onClose ? (
+            <Button
+              variant="plain"
+              size="S"
+              accessibilityLabel={t('moderation.closeReportLabel', { reasons: reasons.join(', ') })}
+              onPress={onClose}
+              style={{ marginVertical: -tokens.space[2], marginRight: -tokens.space[3] }}
+            >
+              {t('moderation.close')}
+            </Button>
+          ) : null}
         </View>
         {comment && <Text>{comment}</Text>}
         {note && (

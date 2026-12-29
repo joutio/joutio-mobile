@@ -231,11 +231,11 @@ export function MatchRowDemo() {
   )
 }
 
-/** Signalements à juger par le staff : avec et sans commentaire, puis clos par un compte supprimé depuis. */
+/** Signalements à juger par le staff : à clore, sans décision permise, puis clos par un compte supprimé depuis. */
 export function ReportCardDemo() {
   return (
     <Specimen label="À traiter, traité">
-      <ReportCard reasons={['Harcèlement']} comment="Elle m’insulte après chaque partie." context="Depuis son profil · Hier" author={{ name: 'Hugo P.' }} onOpenAuthor={() => undefined} />
+      <ReportCard reasons={['Harcèlement']} comment="Elle m’insulte après chaque partie." context="Depuis son profil · Hier" onClose={() => undefined} author={{ name: 'Hugo P.' }} onOpenAuthor={() => undefined} />
       <ReportCard reasons={['Triche', 'Spam']} context="Pendant une partie · 27 déc." author={{ name: 'Inès K.' }} onOpenAuthor={() => undefined} />
       <ReportCard reasons={['Contenu inapproprié']} comment="Son pseudonyme est une insulte." note="Pseudonyme d’alors : Sofia_la_terreur" outcome="Traité" context="Depuis son profil · 3 nov." />
     </Specimen>

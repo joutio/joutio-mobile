@@ -97,7 +97,7 @@ function PlayerFile({ file }: { file: StaffPlayerScreen }) {
               ))}
             </View>
           )}
-          <PlayerReports reports={latestReports} pseudonym={player?.pseudonym} />
+          <PlayerReports reports={latestReports} pseudonym={player?.pseudonym} closable={file.actions.includes('CLOSE_REPORTS')} />
           {more && (
             <Button full variant="gray" tone="neutral" onPress={() => router.push({ pathname: '/moderation/players/[userId]/reports', params: { userId } })}>
               {t('moderation.seeReports', { count: openReports })}
@@ -106,6 +106,32 @@ function PlayerFile({ file }: { file: StaffPlayerScreen }) {
         </View>
       )}
     </>
+  )
+}
+
+/** Ce que le serveur permet sur ce compte : clore ses signalements, le suspendre ou le réactiver. */
+function PlayerActions({ file }: { file: StaffPlayerScreen }) {
+  const t = useT()
+  const { actions, openReports } = file
+  const params = { userId: file.account.userId }
+  return (
+    <View style={{ flexDirection: 'row', gap: tokens.space[3], paddingHorizontal: tokens.space[5], paddingVertical: tokens.space[3] }}>
+      {actions.includes('CLOSE_REPORTS') && (
+        <Button variant="gray" tone="neutral" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/moderation/players/[userId]/closure', params })}>
+          {t(openReports > 1 ? 'moderation.closeAll' : 'moderation.close')}
+        </Button>
+      )}
+      {actions.includes('REINSTATE') && (
+        <Button style={{ flex: 1 }} onPress={() => router.push({ pathname: '/moderation/players/[userId]/reinstatement', params })}>
+          {t('moderation.reactivate')}
+        </Button>
+      )}
+      {actions.includes('SUSPEND') && (
+        <Button variant="tinted" tone="destructive" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/moderation/players/[userId]/suspension', params })}>
+          {t('moderation.suspend')}
+        </Button>
+      )}
+    </View>
   )
 }
 
@@ -157,6 +183,7 @@ export function ModerationPlayerScreen() {
       back={t(from === 'player' ? 'player.title' : 'search.players')}
       onBack={() => router.back()}
       onRefresh={() => refetch()}
+      bottomBar={known && known.actions.length > 0 ? <PlayerActions file={known} /> : undefined}
       contentStyle={{ flexGrow: 1, gap: tokens.space[7], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[3], paddingBottom: tokens.space[7] }}
     >
       {content()}

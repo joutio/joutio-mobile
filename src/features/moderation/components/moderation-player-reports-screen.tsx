@@ -21,7 +21,9 @@ export function ModerationPlayerReportsScreen() {
   const [tab, setTab] = useState(startTab)
   const [reason, setReason] = useState<PlayerReportReason>()
   const scroller = useRef<ScrollViewInstance>(null)
-  const pseudonym = useStaffPlayerScreen(userId).data?.profile?.player.pseudonym
+  const file = useStaffPlayerScreen(userId).data
+  const pseudonym = file?.profile?.player.pseudonym
+  const closable = file?.actions.includes('CLOSE_REPORTS') ?? false
   const list = useStaffPlayerReportsScreen(userId, { closed: tab === 'closed', ...(reason && { reason }) })
   const source = pagedQuery(list)
   // Un échec de chargement ou de rafraîchissement remplace la liste ; seul l'échec de la page suivante la garde.
@@ -63,7 +65,7 @@ export function ModerationPlayerReportsScreen() {
     if (reports.length === 0) return <EmptyState icon={CheckCircleIcon} title={t(tab === 'open' ? 'moderation.todoEmptyTitle' : 'moderation.noHandledReport')} />
     return (
       <>
-        <PlayerReports reports={reports} pseudonym={pseudonym} />
+        <PlayerReports reports={reports} pseudonym={pseudonym} closable={closable} from="reports" />
         <FeedFooter {...feedFooterProps(source)} endLabel={t('workshop.reportsEnd')} />
       </>
     )
@@ -78,6 +80,16 @@ export function ModerationPlayerReportsScreen() {
       onRefresh={() => list.refetch()}
       loadMore={loadMoreOptions(source)}
       scrollRef={scroller}
+      bottomBar={
+        // Tous ceux qui attendent, quel que soit le motif affiché.
+        file && closable && tab === 'open' ? (
+          <View style={{ paddingHorizontal: tokens.space[5], paddingVertical: tokens.space[3] }}>
+            <Button full variant="gray" tone="neutral" onPress={() => router.push({ pathname: '/moderation/players/[userId]/closure', params: { userId, from: 'reports' } })}>
+              {t(file.openReports > 1 ? 'moderation.closeReports' : 'moderation.closeReport', { count: file.openReports })}
+            </Button>
+          </View>
+        ) : undefined
+      }
       sticky={
         <View style={{ gap: tokens.space[4], paddingVertical: tokens.space[3] }}>
           <Segmented
