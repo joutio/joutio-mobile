@@ -50,7 +50,7 @@ const COMPACT_RESULT_HEIGHT = 690
 /** Écart entre l'en-tête, la progression et les actions de la page 1. */
 const BLOCK_GAP = tokens.space[5] + tokens.space[2]
 
-/** Chat d'après-duel (écran mocké, le BFF n'a pas de messagerie) : masqué jusqu'à une prochaine itération (2026-11-13). */
+/** Chat d'après-duel (écran mocké, le serveur n'a pas de messagerie) : masqué jusqu'à une prochaine itération (2026-11-13). */
 const RESULT_CHAT_ENABLED = false
 
 /** Pastilles des manches d'un joueur, d'après la revue (manches closes). */
@@ -72,7 +72,7 @@ interface DuelResultProps {
 
 /**
  * Résultat d'un duel (`resultat.md`) : la page des récompenses s'ouvre sur le résultat (série, rang, titres, badges) ;
- * résultat classé (issue, Elo, maîtrise, revanche, nouvel adversaire, détails) ou d'entraînement. L'écran vient du BFF
+ * résultat classé (issue, Elo, maîtrise, revanche, nouvel adversaire, détails) ou d'entraînement. L'écran vient du serveur
  * (`useResultScreen`), relu à chaque part comptée de la récompense.
  */
 export function DuelResult({ gameId, celebrate = true }: DuelResultProps) {

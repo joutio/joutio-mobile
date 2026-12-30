@@ -16,7 +16,7 @@ import { signInWithGoogle, signOutGoogle } from '../lib/google'
 import { useSessionStore } from '../session-store'
 
 /**
- * Connexion par identity (hors BFF, hors contrat de la lib) : des commandes de l'app (`useCommand`). Une connexion admise ouvre la
+ * Connexion par identity (hors du contrat de la lib) : des commandes de l'app (`useCommand`). Une connexion admise ouvre la
  * session (un cache par session, `JoutioRoot`) ; une connexion en attente présente ses actions.
  */
 export function useAdmit() {

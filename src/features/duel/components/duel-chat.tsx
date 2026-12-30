@@ -15,12 +15,12 @@ interface ChatMessage {
 const OPENING = (): ChatMessage => ({ id: 'hello', text: t('mobile.chat.niceGame'), mine: false })
 /**
  * Conversations mockées, conservées le temps de la session : le chat est un écran poussé, revenir au résultat puis
- * le rouvrir ne doit pas effacer les messages (le BFF n'a pas encore de messagerie, décision du 2026-11-05).
+ * le rouvrir ne doit pas effacer les messages (le serveur n'a pas encore de messagerie, décision du 2026-11-05).
  */
 const conversations = new Map<string, ChatMessage[]>()
 
 /**
- * Chat d'après-duel (`resultat.md` § 6) : **mock** (décision du 2026-11-05), le BFF n'a pas encore de messagerie.
+ * Chat d'après-duel (`resultat.md` § 6) : **mock** (décision du 2026-11-05), le serveur n'a pas encore de messagerie.
  * Rappel du duel en tête, réponses rapides ; les messages restent sur l'appareil.
  */
 export function DuelChat({ gameId, opponentName, recap, onBack }: { gameId: string; opponentName: string; recap: string; onBack: () => void }) {

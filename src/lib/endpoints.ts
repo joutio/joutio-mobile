@@ -2,7 +2,7 @@ import { config } from './config'
 
 /**
  * Ce que l'app appelle elle-même : auth native de `identity.joutio.com` (absolue ; l'auth mobile retourne directement les
- * jetons, seul le refresh passe par `/oauth2/token`) et envoi d'images. Tout le reste du BFF passe par les hooks de la
+ * jetons, seul le refresh passe par `/oauth2/token`) et envoi d'images. Tout le reste du serveur passe par les hooks de la
  * lib.
  */
 export const ENDPOINTS = {

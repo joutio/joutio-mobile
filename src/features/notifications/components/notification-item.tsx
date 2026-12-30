@@ -41,9 +41,9 @@ export const awaitingAnswer = (notification: Notification, now: number) =>
   notification.type === 'CHALLENGE_RECEIVED' && !notification.read && !(notification.expiresAt && Date.parse(notification.expiresAt) <= now)
 
 /**
- * Une notification (`NotificationItem` du BFF) : joueur à l'origine, titre et contexte (sujet, échéance d'un défi
+ * Une notification (`NotificationItem` du serveur) : joueur à l'origine, titre et contexte (sujet, échéance d'un défi
  * reçu). Toucher marque comme lue puis ouvre l'écran de l'action ; balayer supprime. Un signalement reste anonyme :
- * le BFF n'en donne jamais l'acteur.
+ * le serveur n'en donne jamais l'acteur.
  */
 export function NotificationItem({ notification, last }: { notification: Notification; last: boolean }) {
   const t = useT()

@@ -79,7 +79,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       monochromeImage: './assets/android-icon-monochrome.png',
     },
     predictiveBackGestureEnabled: true,
-    // App Links vérifiés (assetlinks.json servi par le BFF sur go.joutio.com).
+    // App Links vérifiés (assetlinks.json servi par le serveur sur go.joutio.com).
     intentFilters: [
       {
         action: 'VIEW',

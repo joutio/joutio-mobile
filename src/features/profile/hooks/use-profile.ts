@@ -9,7 +9,7 @@ export const profileSaveError = (error: unknown) => toastError(error, t('setting
 /** Règle du pseudonyme, dans la langue courante (lue à l'appel). */
 export const pseudonymRules = () => t('settings.pseudonymRules')
 
-/** État de saisie du pseudonyme : règles locales immédiates, unicité vérifiée par le BFF après une courte pause. */
+/** État de saisie du pseudonyme : règles locales immédiates, unicité vérifiée par le serveur après une courte pause. */
 export type PseudonymCheck = { state: 'unchanged' | 'checking' | 'available' | 'taken' } | { state: 'invalid'; issue: PseudonymIssue }
 
 const PSEUDONYM_CHECK_DELAY_MS = 350

@@ -51,7 +51,7 @@ function declareImageRights(): Promise<boolean> {
   return pendingDeclaration
 }
 
-/** `POST /api/media` : le BFF normalise (JPEG/PNG, 5 Mo au plus) et renvoie l'URL publique. */
+/** `POST /api/media` : le serveur normalise (JPEG/PNG, 5 Mo au plus) et renvoie l'URL publique. */
 export interface MediaView {
   id: string
   url: string
@@ -84,7 +84,7 @@ export async function uploadImage(asset: ImagePicker.ImagePickerAsset, onProgres
   // Le transport multipart XHR de notre client lit les fichiers locaux RN.
   // expo/fetch refuse ce descripteur URI : ne pas repasser cet upload au fetch global.
   form.append('file', { uri: asset.uri, name: asset.fileName ?? `image.${type === 'image/png' ? 'png' : 'jpg'}`, type } as unknown as Blob)
-  // Déclaration faite dans `pickImage` : le BFF la conserve avec l'image.
+  // Déclaration faite dans `pickImage` : le serveur la conserve avec l'image.
   form.append('rightsDeclared', 'true')
   form.append('termsVersion', TERMS_VERSION)
   return api.post<MediaView>(ENDPOINTS.media, { body: form, onUploadProgress: onProgress ? (fraction) => onProgress(Math.round(fraction * 100)) : undefined })

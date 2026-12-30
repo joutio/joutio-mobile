@@ -15,21 +15,22 @@ export function relativeSeen(lastSeenAt: string, now = Date.now()): string {
   return t('presence.months', { count: Math.max(1, Math.round(days / 30)) })
 }
 
-/** Point de présence de l'`Avatar` : en ligne, en partie, hors ligne. */
+/** Point de présence de l'`Avatar` : en ligne (un salon compris), en partie, hors ligne. */
 export const presenceOf = (presence: Presence): 'online' | 'ingame' | 'offline' =>
-  presence === 'ONLINE' ? 'online' : presence === 'IN_GAME' ? 'ingame' : 'offline'
+  presence === 'IN_GAME' ? 'ingame' : presence === 'OFFLINE' ? 'offline' : 'online'
 
-/** Sous-titre d'une ligne de joueur (`PlayerRowItem`) : « En ligne », « En partie », rien hors ligne. */
+/** Sous-titre d'une ligne de joueur (`PlayerRowItem`) : « En ligne », « Dans un salon », « En partie », rien hors ligne. */
 export function presenceSub(presence: Presence): string | undefined {
   if (presence === 'ONLINE') return t('presence.online')
+  if (presence === 'IN_ROOM') return t('presence.inRoom')
   if (presence === 'IN_GAME') return t('presence.inGame')
   return undefined
 }
 
-/** Ligne de présence de la fiche joueur : « En ligne », « En partie » ou « Dernière présence il y a 2 h ». */
+/** Ligne de présence de la fiche joueur : son sous-titre, ou « Dernière présence il y a 2 h ». */
 export function presenceLine(presence: Presence, lastSeenAt: string | null): string {
-  if (presence === 'ONLINE') return t('presence.online')
-  if (presence === 'IN_GAME') return t('presence.inGame')
+  const present = presenceSub(presence)
+  if (present) return present
   if (lastSeenAt) {
     const seen = relativeSeen(lastSeenAt)
     return t('presence.seen', { when: `${seen.charAt(0).toLowerCase()}${seen.slice(1)}` })

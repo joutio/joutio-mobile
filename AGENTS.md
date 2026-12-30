@@ -213,12 +213,12 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
     l'atelier ; `useResetOnReturn` pour un écran resté monté).
   - Exceptions tenues ici : envoi d'images (`features/media`) ; rafale `/api/clock` (`lib/realtime/server-clock`) ;
     inscription push (`features/notifications/lib/expo-push`, par `request` de la lib, hors React) ; connexion
-    identity (`useCommand` de la lib, hors BFF).
+    identity (`useCommand` de la lib, hors du contrat typé).
   - La coque (`useShellScreen`) porte la pastille des notifications, celle des défis reçus, la revanche reçue et les
     parties en cours. Les toasts de notification lisent `/user/queue/notifications` (`useNotificationToasts`,
-    `NotificationsRuntime`).
+    `NotificationsRuntime`) ; celui d'un joueur suivi qui arrive, `/user/queue/presence` (`useArrivalToasts`, `ArrivalsRuntime`).
 - **Défis** : écran `useChallengesScreen` (onglets Reçus, Envoyés, Salons ; pastilles sur Reçus et sur Salons, celle-ci pour les seuls défis acceptés). Accepter =
-  `useAcceptChallenge` puis le salon que la saga crée (`useAcceptedChallengeStore.follow`) ; Refuser, Annuler, Relancer
+  `useAcceptChallenge` puis le salon que le serveur crée (`useAcceptedChallengeStore.follow`) ; Refuser, Annuler, Relancer
   = `useDeclineChallenge`, `useCancelChallenge`, `useRemindChallenge` ; Tout refuser attend chaque refus. Revanche :
   `useRematchRequest` (`useIssueChallenge`, puis `useSentChallenge` et `useAcceptedChallenge`, échéance du serveur) ;
   reçue : `IncomingRematch` (`incomingRematch` de la coque).

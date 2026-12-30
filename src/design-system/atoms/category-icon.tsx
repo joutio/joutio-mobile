@@ -7,7 +7,7 @@ export function CategoryIcon({ category, ...props }: IconProps & { category: Cat
   return <IconComponent {...props} />
 }
 
-/** Code d'univers du BFF (chaîne libre) → code connu des tokens, ou `GENERAL`. */
+/** Code d'univers du serveur (chaîne libre) → code connu des tokens, ou `GENERAL`. */
 export function toCategoryCode(value: string | null | undefined): CategoryCode {
   return value && value in tokens.category ? (value as CategoryCode) : 'GENERAL'
 }

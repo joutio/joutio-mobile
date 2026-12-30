@@ -62,7 +62,7 @@ const FAILURE_TEXT = {
 
 /**
  * Salon de préparation (`defis.md` § 2) : **un seul écran pour toute salle** (partagée, défi, revanche, appariement,
- * bot). L'écran vient du BFF (`useRoomScreen`) ; le joueur est
+ * bot). L'écran vient du serveur (`useRoomScreen`) ; le joueur est
  * dans le salon tant que l'écran est ouvert (`useRoomPresence`).
  */
 export function RoomScreen() {

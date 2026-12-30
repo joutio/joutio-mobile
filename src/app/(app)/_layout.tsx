@@ -9,6 +9,7 @@ import { TopBannerProvider, useTheme } from '@/design-system'
 import { VersusTransitionHost } from '@/features/duel/components/versus-transition'
 import { AcceptedChallengeRuntime } from '@/features/challenges/accepted-challenge'
 import { NotificationsRuntime } from '@/features/notifications/components/notifications-runtime'
+import { ArrivalsRuntime } from '@/features/social/components/arrivals-runtime'
 import { PremiumHost } from '@/features/premium/premium-host'
 import { ConnectionBanner } from '@/shared/components/connection-banner'
 import { useConnectionBanner } from '@/shared/hooks/use-connection-banner'
@@ -71,6 +72,8 @@ export default function AppLayout() {
       <BannerGameWatch onChange={setBannerGame} />
       {/* Toasts des notifications reçues ; la pastille suit l'écran de la coque. */}
       <NotificationsRuntime />
+      {/* Toast d'un joueur suivi qui arrive en ligne. */}
+      <ArrivalsRuntime />
       {/* Revanche reçue, au-dessus de tout écran (sauf pendant un duel). */}
       <IncomingRematch />
       {/* Défi accepté (Défis ou revanche) : son salon s'ouvre dès qu'il est prêt. */}

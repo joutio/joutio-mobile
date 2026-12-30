@@ -2,7 +2,7 @@ import type { TierCode } from '@/design-system'
 import { t, tierKey } from '@/lib/i18n'
 
 /**
- * Mur d'un sujet : **mock** (`design/specs/screens/fiche-sujet.md` § 5). Le BFF n'expose ni publications, ni
+ * Mur d'un sujet : **mock** (`design/specs/screens/fiche-sujet.md` § 5). Le serveur n'expose ni publications, ni
  * commentaires, ni mentions J'aime. Mêmes données pour tous les sujets ; publier, aimer et commenter restent locaux.
  */
 export interface WallPostMock {

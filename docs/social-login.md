@@ -45,8 +45,8 @@ Empreintes de la clé `joutio-preview`, qui signe la release et les dev builds d
 
   `Invalid key hash` dans le log signale une empreinte manquante.
 - Après un changement : `npx expo prebuild --clean`, puis un build natif.
-- Secret `JOUTIO_OAUTH2_FACEBOOK_SECRET` : côté identity seulement (secret scellé
-  `joutio-identity-facebook`), **jamais** dans l'APK.
+- Secret `JOUTIO_OAUTH2_FACEBOOK_SECRET` : côté serveur seulement (secret scellé
+  `joutio-server-secret`), **jamais** dans l'APK.
 - Erreurs d'identity :
   - `401 urn:joutio:auth:invalidFacebookToken` ;
   - `422 …:facebookEmailMissing` ;

@@ -33,7 +33,7 @@ Les identifiants FCM privés restent chez Expo, jamais dans les secrets publics 
 
 ## 2. Serveur
 
-L'envoi vit dans le module `notification` de `joutio-app` (tables `push_device` et `push_message`). Le canal est désactivé par défaut :
+L'envoi vit dans le module `notification` de `joutio-server` (tables `push_device` et `push_message`). Le canal est désactivé par défaut :
 les appareils peuvent déjà s'inscrire, mais aucune livraison n'est préparée tant que
 `JOUTIO_EXPO_PUSH_ENABLED=false`.
 
@@ -111,7 +111,7 @@ Les identifiants Apple et la validation iOS ne sont pas inclus dans les vérific
 ## Vérifications automatisées
 
 Mobile : `npm run typecheck`, `npm run test:push`, `npm run doctor`.
-Serveur, depuis `services/joutio-app` : `mvn test -Dtest=PushTests`.
+Serveur, depuis `services/joutio-server` : `mvn test -Dtest=PushTests`.
 
 
 ## Navigation et recette du catalogue admin

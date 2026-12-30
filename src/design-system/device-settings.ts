@@ -11,7 +11,7 @@ interface DeviceSettings {
   haptics: boolean
   /** Coche, croix et points à la révélation (`AnswerCard` `details`) : désactivé par défaut. */
   answerDetails: boolean
-  /** Liste d'attente Premium rejointe (aucun endpoint BFF : mémorisé sur l'appareil). */
+  /** Liste d'attente Premium rejointe (aucun endpoint du serveur : mémorisé sur l'appareil). */
   premiumWaitlist: boolean
   set: (patch: Partial<Omit<DeviceSettings, 'set'>>) => void
 }

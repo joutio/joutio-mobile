@@ -31,7 +31,7 @@ const optionsAt = (index: number) => {
 let players: MapPlayer[] | undefined
 
 /**
- * Joueurs décoratifs de la carte pendant la recherche (le BFF n'expose pas la file d'attente). Leurs avatars sont
+ * Joueurs décoratifs de la carte pendant la recherche (le serveur n'expose pas la file d'attente). Leurs avatars sont
  * dessinés une fois, de préférence pendant que la recherche se crée.
  */
 export const searchPlayers = (): MapPlayer[] =>

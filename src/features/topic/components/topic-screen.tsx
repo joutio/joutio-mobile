@@ -106,7 +106,7 @@ export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
   const [commented, setCommented] = useState<WallPostMock>()
 
   const data = screen.data
-  // Nom et description dans la langue du joueur, repli français (BFF).
+  // Nom et description dans la langue du joueur, repli français (serveur).
   const description = data?.description ?? null
   const name = data?.name ?? params.name ?? ''
   const category = data?.category ?? toCategoryCode(params.category)
