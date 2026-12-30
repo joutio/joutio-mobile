@@ -39,12 +39,17 @@ export interface ResultPlayer {
 
 export interface ResultHeaderProps {
   outcome: MatchOutcome
-  topic: string
-  category: CategoryCode
+  /** Sujet et univers sous l'issue. Absents sur un écran court ; très court, la barre du haut les porte. */
+  topic?: string
+  category?: CategoryCode
   me: ResultPlayer
   opponent: ResultPlayer
+  /** `display: 'contents'` : l'écran espace lui-même l'issue et le face-à-face. */
   style?: StyleProp<ViewStyle>
 }
+
+/** Le sujet laisse de chaque côté la place d'un avatar, comme au lab. */
+const TOPIC_MAX_WIDTH = '60%'
 
 function PlayerLabel({ player }: { player: ResultPlayer }) {
   return (
@@ -74,42 +79,50 @@ export function ResultHeader({ outcome, topic, category, me, opponent, style }: 
   const scoreStyle = { fontSize: size, lineHeight: glyphLine(size), opacity: center > 0 ? 1 : 0 }
   return (
     <View style={[{ alignSelf: 'stretch', gap: tokens.space[5] }, style]}>
-      <View style={{ alignItems: 'center', gap: tokens.space[2] }}>
+      <View style={{ alignItems: 'center', gap: tokens.space[4] }}>
         <Text variant="hero" color={tones.tone} accessibilityRole="header">
           {tones.label}
         </Text>
-        <TopicChip topic={topic} category={category} />
+        {topic && category && <TopicChip topic={topic} category={category} style={{ maxWidth: TOPIC_MAX_WIDTH }} />}
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.space[4] }}>
-        <PlayerLink onOpen={me.onOpen} name={me.name}>
-          <Avatar name={me.name} src={me.src} tier={me.tier} size="xl" decorative />
-        </PlayerLink>
-        <View
-          accessible
-          accessibilityRole="image"
-          accessibilityLabel={t('ds.scoreA11y', { mine: me.score, theirs: opponent.score })}
-          onLayout={(event) => setCenter(event.nativeEvent.layout.width)}
-          style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: tokens.space[3] }}
-        >
-          {/* La mise en page réserve 3 chiffres : le texte ne grossit pas avec Dynamic Type, il déborderait. */}
-          <Text variant="numericLarge" color={tones.me} maxFontSizeMultiplier={1} numberOfLines={1} style={[scoreStyle, { flex: 1, textAlign: 'left' }]}>
-            {me.score}
-          </Text>
-          <LightningIcon size={24} weight="fill" color={colors.accentInk} />
-          <Text variant="numericLarge" color={tones.opponent} maxFontSizeMultiplier={1} numberOfLines={1} style={[scoreStyle, { flex: 1, textAlign: 'right' }]}>
-            {opponent.score}
-          </Text>
+      <View style={{ alignSelf: 'stretch', gap: tokens.space[5] }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.space[4] }}>
+          <PlayerLink onOpen={me.onOpen} name={me.name}>
+            <Avatar name={me.name} src={me.src} tier={me.tier} size="xl" decorative />
+          </PlayerLink>
+          <View
+            accessible
+            accessibilityRole="image"
+            accessibilityLabel={t('ds.scoreA11y', { mine: me.score, theirs: opponent.score })}
+            onLayout={(event) => setCenter(event.nativeEvent.layout.width)}
+            style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: tokens.space[3] }}
+          >
+            {/* La mise en page réserve 3 chiffres : le texte ne grossit pas avec Dynamic Type, il déborderait. */}
+            <Text variant="numericLarge" color={tones.me} maxFontSizeMultiplier={1} numberOfLines={1} style={[scoreStyle, { flex: 1, textAlign: 'left' }]}>
+              {me.score}
+            </Text>
+            <LightningIcon size={24} weight="fill" color={colors.accentInk} />
+            <Text
+              variant="numericLarge"
+              color={tones.opponent}
+              maxFontSizeMultiplier={1}
+              numberOfLines={1}
+              style={[scoreStyle, { flex: 1, textAlign: 'right' }]}
+            >
+              {opponent.score}
+            </Text>
+          </View>
+          <PlayerLink onOpen={opponent.onOpen} name={opponent.name}>
+            <Avatar name={opponent.name} src={opponent.src} tier={opponent.tier} size="xl" decorative />
+          </PlayerLink>
         </View>
-        <PlayerLink onOpen={opponent.onOpen} name={opponent.name}>
-          <Avatar name={opponent.name} src={opponent.src} tier={opponent.tier} size="xl" decorative />
-        </PlayerLink>
-      </View>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: tokens.space[3] }}>
-        <PlayerLabel player={me} />
-        <Text variant="caption" weight="600" color="muted" style={{ paddingTop: tokens.space[2] }}>
-          vs
-        </Text>
-        <PlayerLabel player={opponent} />
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: tokens.space[3] }}>
+          <PlayerLabel player={me} />
+          <Text variant="caption" weight="600" color="muted" style={{ paddingTop: tokens.space[2] }}>
+            vs
+          </Text>
+          <PlayerLabel player={opponent} />
+        </View>
       </View>
     </View>
   )

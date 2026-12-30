@@ -6,20 +6,20 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
   Button,
   ChatCircleIcon,
-  EloSummary,
   EmptyState,
   FlagIcon,
   GiftIcon,
   BarButton,
   LightningIcon,
-  MasteryRing,
   Notice,
   ResultHeader,
+  ResultProgress,
   SplashLogo,
   SwipeHint,
   TOP_BAR_HEIGHT,
   tokens,
   TopBannerFrame,
+  TopicChip,
   useScreenTopInset,
   useTheme,
   WarningCircleIcon,
@@ -38,7 +38,6 @@ import { botTier, rankOf, tierOf } from '@/shared/utils/tier'
 import { useRematchRequest } from '../hooks/use-rematch-request'
 import { DuelReview } from './duel-review'
 import { ResultPages } from './result-pages'
-import { ResultProgress } from './result-progress'
 import { unlocksOf } from '../lib/unlocks'
 
 /**
@@ -47,8 +46,8 @@ import { unlocksOf } from '../lib/unlocks'
  */
 const COMPACT_RESULT_HEIGHT = 690
 
-/** Écart entre l'en-tête, la progression et les actions de la page 1. */
-const BLOCK_GAP = tokens.space[5] + tokens.space[2]
+/** Sous cette hauteur (iPhone Duo plié), le sujet passe dans la barre du haut. */
+const SHORT_RESULT_HEIGHT = 600
 
 /** Chat d'après-duel (écran mocké, le serveur n'a pas de messagerie) : masqué jusqu'à une prochaine itération (2026-11-13). */
 const RESULT_CHAT_ENABLED = false
@@ -121,6 +120,7 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
   const [pageHeight, setPageHeight] = useState(0)
   // Zone des pages trop courte : résultat compact (`resultat.md` § 4 bis).
   const compact = pageHeight > 0 && pageHeight < COMPACT_RESULT_HEIGHT
+  const short = pageHeight > 0 && pageHeight < SHORT_RESULT_HEIGHT
   const [page, setPage] = useState(0)
 
   const { topic, me, opponent } = data
@@ -161,26 +161,6 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
   const chatRecap = t('result.chatRecap', { topic: topicName, outcome: outcomeLabel, mine: myScore, theirs: theirScore })
   const pendingReward = data.reward === null
   const { tier, floor, next } = rankOf(rating)
-  const eloSummary = (
-    <EloSummary
-      compact={compact}
-      elo={rating}
-      delta={data.elo?.rated ? data.elo.ratingChange : 0}
-      rank={tierLabel(tier)}
-      floor={floor}
-      next={next && { rank: tierLabel(next.tier), at: next.at }}
-    />
-  )
-  const masteryRing = (size: number) => (
-    <MasteryRing
-      tier={mastery ? tierLabel(mastery.tier as TierCode) : '—'}
-      next={mastery?.nextTier ? tierLabel(mastery.nextTier as TierCode) : undefined}
-      gained={mastery?.xpGained ?? 0}
-      remaining={mastery?.remainingXp ?? 0}
-      size={size}
-      state={pendingReward ? 'pending' : 'done'}
-    />
-  )
 
   return (
     <>
@@ -227,86 +207,99 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
               )}
               {rewards > 0 && <BarButton icon={GiftIcon} label={t('result.rewards')} onPress={openRewards} />}
             </View>
+            {short && <TopicChip topic={topicName} category={topic.category} style={{ flexShrink: 1, marginHorizontal: tokens.space[3] }} />}
             <BarButton icon={XIcon} label={t('result.quit')} onPress={() => router.back()} />
           </View>
           <View style={{ flex: 1 }} onLayout={(event) => setPageHeight(event.nativeEvent.layout.height)}>
             {pageHeight > 0 && (
               <ResultPages height={pageHeight} page={page} onPageChange={setPage}>
                 {/* Page 1 : le résultat, jamais de défilement ni de débordement (le geste vertical ouvre les détails). */}
-                <View style={{ flex: 1, overflow: 'hidden' }}>
-                  {/* Trois zones à place fixe (`resultat.md` § 4) : en-tête en haut, actions en bas, progression dans le reste. */}
-                  <View style={{ flex: 1, gap: BLOCK_GAP, paddingHorizontal: tokens.space[5], paddingBottom: tokens.space[3] }}>
-                    <ResultHeader
-                      outcome={cancelled ? 'draw' : outcome}
-                      topic={topicName}
-                      category={topic.category}
-                      me={{
-                        name: myName,
-                        src: myAvatar,
-                        tier: myTier,
-                        score: myScore,
-                        streak: streakOf(data.rounds, 'myAnswer'),
-                        premium: me.player.premium,
-                        onOpen: openPlayer(myId),
+                {/* Blocs également espacés (`resultat.md` § 4) : l'espace libre se partage entre eux. */}
+                <View style={{ flex: 1, overflow: 'hidden', justifyContent: 'space-between', gap: tokens.space[5], paddingHorizontal: tokens.space[5] }}>
+                  <ResultHeader
+                    style={{ display: 'contents' }}
+                    outcome={cancelled ? 'draw' : outcome}
+                    topic={compact ? undefined : topicName}
+                    category={topic.category}
+                    me={{
+                      name: myName,
+                      src: myAvatar,
+                      tier: myTier,
+                      score: myScore,
+                      streak: streakOf(data.rounds, 'myAnswer'),
+                      premium: me.player.premium,
+                      onOpen: openPlayer(myId),
+                    }}
+                    opponent={{
+                      name: opponentName,
+                      src: bot ? undefined : playerAvatar(opponent?.player),
+                      tier: opponentTier,
+                      score: theirScore,
+                      streak: streakOf(data.rounds, 'opponentAnswer'),
+                      premium: !bot && (opponent?.player.premium ?? false),
+                      // Le robot et un compte supprimé n'ont pas de fiche.
+                      onOpen: bot ? undefined : openPlayer(opponentId),
+                    }}
+                  />
+                  {bot || cancelled ? (
+                    <Notice
+                      tone="training"
+                      title={cancelled ? t('result.cancelled') : t('room.training')}
+                      message={cancelled ? t('result.cancelledText') : t('result.trainingText')}
+                    />
+                  ) : (
+                    <ResultProgress
+                      rank={{
+                        elo: rating,
+                        delta: data.elo?.rated ? data.elo.ratingChange : 0,
+                        rank: tierLabel(tier),
+                        floor,
+                        next: next && { rank: tierLabel(next.tier), at: next.at },
                       }}
-                      opponent={{
-                        name: opponentName,
-                        src: bot ? undefined : playerAvatar(opponent?.player),
-                        tier: opponentTier,
-                        score: theirScore,
-                        streak: streakOf(data.rounds, 'opponentAnswer'),
-                        premium: !bot && (opponent?.player.premium ?? false),
-                        // Le robot et un compte supprimé n'ont pas de fiche.
-                        onOpen: bot ? undefined : openPlayer(opponentId),
+                      mastery={{
+                        tier: mastery ? tierLabel(mastery.tier as TierCode) : '—',
+                        next: mastery?.nextTier ? tierLabel(mastery.nextTier as TierCode) : undefined,
+                        gained: mastery?.xpGained ?? 0,
+                        remaining: mastery?.remainingXp ?? 0,
+                        state: pendingReward ? 'pending' : 'done',
                       }}
                     />
-                    {bot || cancelled ? (
-                      <View style={{ flex: 1, justifyContent: 'center' }}>
-                        <Notice
-                          tone="training"
-                          title={cancelled ? t('result.cancelled') : t('room.training')}
-                          message={cancelled ? t('result.cancelledText') : t('result.trainingText')}
-                        />
-                      </View>
-                    ) : (
-                      <ResultProgress compact={compact} rank={eloSummary} mastery={masteryRing} />
-                    )}
-                    <View style={{ flexDirection: 'row', gap: tokens.space[3] }}>
-                      <View style={{ flex: 1 }}>
-                        {bot ? (
-                          <Button
-                            full
-                            icon={LightningIcon}
-                            loading={training.isPending}
-                            disabled={matchmaking.isPending}
-                            onPress={() => training.mutate({ topicId: topic.topicId, difficulty })}
-                          >
-                            {t('result.replay')}
-                          </Button>
-                        ) : (
-                          <Button full icon={LightningIcon} loading={rematch.sending} disabled={rematch.state !== 'idle' || !opponentId} onPress={rematch.send}>
-                            {rematch.state === 'pending' && rematch.countdown
-                              ? t('result.rematchWaiting', { countdown: rematch.countdown })
-                              : rematch.state === 'refused'
-                                ? t('result.rematchRefused')
-                                : t('result.rematch')}
-                          </Button>
-                        )}
-                      </View>
-                      <View style={{ flex: 1 }}>
+                  )}
+                  <View style={{ flexDirection: 'row', gap: tokens.space[3] }}>
+                    <View style={{ flex: 1 }}>
+                      {bot ? (
                         <Button
                           full
-                          variant="gray"
-                          tone="neutral"
-                          // Le libellé tient sur la demi-largeur en prenant sur la marge, comme au lab (`nowrap`).
-                          style={{ paddingHorizontal: tokens.space[3] }}
-                          loading={matchmaking.isPending}
-                          disabled={training.isPending || rematch.sending}
-                          onPress={() => matchmaking.mutate(topic.topicId, { intro: true })}
+                          icon={LightningIcon}
+                          loading={training.isPending}
+                          disabled={matchmaking.isPending}
+                          onPress={() => training.mutate({ topicId: topic.topicId, difficulty })}
                         >
-                          {t('result.newOpponent')}
+                          {t('result.replay')}
                         </Button>
-                      </View>
+                      ) : (
+                        <Button full icon={LightningIcon} loading={rematch.sending} disabled={rematch.state !== 'idle' || !opponentId} onPress={rematch.send}>
+                          {rematch.state === 'pending' && rematch.countdown
+                            ? t('result.rematchWaiting', { countdown: rematch.countdown })
+                            : rematch.state === 'refused'
+                              ? t('result.rematchRefused')
+                              : t('result.rematch')}
+                        </Button>
+                      )}
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Button
+                        full
+                        variant="gray"
+                        tone="neutral"
+                        // Le libellé tient sur la demi-largeur en prenant sur la marge, comme au lab (`nowrap`).
+                        style={{ paddingHorizontal: tokens.space[3] }}
+                        loading={matchmaking.isPending}
+                        disabled={training.isPending || rematch.sending}
+                        onPress={() => matchmaking.mutate(topic.topicId, { intro: true })}
+                      >
+                        {t('result.newOpponent')}
+                      </Button>
                     </View>
                   </View>
                   <SwipeHint

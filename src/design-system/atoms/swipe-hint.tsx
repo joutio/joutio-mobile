@@ -33,14 +33,14 @@ export interface SwipeHintProps {
   /** Complète le nom accessible : ce que le toucher ouvre. */
   accessibilityHint?: string
   onPress?: () => void
-  /** Marge basse du bandeau (safe area), ajoutée au 12 pt du lab. */
+  /** Marge basse du bandeau (safe area), 8 pt au moins. */
   bottomInset?: number
 }
 
 /**
  * Annonce d'une page voisine d'un pager vertical (`ResultPages`, `resultat.md` § 6) : caret, titre et geste
  * facultatifs (le miroir en haut de la page 2 n'a que le caret, 2026-11-12). Un toucher fait la même bascule que le
- * glissé. Port de `SwipeHint` du lab : `gap-0.5 px-4`, bandeau `pt-3` collé en bas (`pb` = safe area, 8 pt au moins,
+ * glissé. Port de `SwipeHint` du lab : `gap-0.5 px-4`, bandeau collé en bas (`pb` = safe area, 8 pt au moins,
  * 2026-11-14), miroir `pt-1 pb-1`.
  */
 export function SwipeHint({ direction, title, hint, label, accessibilityHint, onPress, bottomInset = 0 }: SwipeHintProps) {
@@ -64,7 +64,8 @@ export function SwipeHint({ direction, title, hint, label, accessibilityHint, on
         alignItems: 'center',
         gap: tokens.space[1],
         paddingHorizontal: tokens.space[5],
-        paddingTop: banner ? tokens.space[4] : tokens.space[2],
+        // Bandeau : l'écran pose l'écart, le même qu'entre ses autres blocs (2026-12-30).
+        paddingTop: banner ? 0 : tokens.space[2],
         // Collé au plus bas : la safe area seule, sans marge en plus (2026-11-14).
         paddingBottom: banner ? Math.max(bottomInset, tokens.space[3]) : tokens.space[2],
       }}
