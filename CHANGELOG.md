@@ -1,3 +1,9 @@
+## [0.41.0](https://github.com/joutio/joutio-mobile/compare/v0.40.0...v0.41.0) (2026-12-30)
+
+### Features
+
+* report a bug, show the versions and the last seen time, unify the bottom bars and drop the component catalog ([5de297c](https://github.com/joutio/joutio-mobile/commit/5de297cabe122bc44b8092387dcdaee7f2d62c94))
+
 ## [0.40.0](https://github.com/joutio/joutio-mobile/compare/v0.39.0...v0.40.0) (2026-12-30)
 
 ### Features
