@@ -5,8 +5,7 @@ import { useState, type ReactNode } from 'react'
 import { useForm, useFormState, useWatch } from 'react-hook-form'
 import { View } from 'react-native'
 import { AnswerEditorRow, Field, focusNextField, ImagePicker, ListGroup, RadioGroup, SectionHeader, Text, tokens } from '@/design-system'
-import { pickImage, uploadImage } from '@/features/media/media-service'
-import { toastError } from '@/lib/errors'
+import { useImageUpload } from '@/features/media/use-image-upload'
 import { TRANSLATION_LABEL, useT } from '@/lib/i18n'
 import { LANGUAGES } from './topic-sheets'
 
@@ -27,27 +26,11 @@ export function useQuestionForm({ initial, savedImage, after }: { initial: Quest
   const draft: QuestionDraft = { texts, answers: answersByLanguage, correct, imageUrl, alt }
   const validate = { shouldValidate: true }
   const [language, setLanguage] = useState<Language>('fr')
-  // Avancement de l'envoi d'image (0 à 100) ; `undefined` hors envoi.
-  const [progress, setProgress] = useState<number | undefined>(undefined)
-  const uploading = progress !== undefined
+  const image = useImageUpload((url) => form.setValue('imageUrl', url, validate), QUESTION_IMAGE_ASPECT)
   const english = translationStatus(draft)
   const filled = frenchFilled(draft)
   const altMissing = missingAlt(draft, imageUrl !== savedImage)
   const missingCorrect = filled && draft.correct === undefined
-
-  const pick = async () => {
-    const asset = await pickImage(QUESTION_IMAGE_ASPECT)
-    if (!asset) return
-    setProgress(0)
-    try {
-      const media = await uploadImage(asset, setProgress)
-      form.setValue('imageUrl', media.url, validate)
-    } catch (error) {
-      toastError(error, t('settings.imageError'))
-    } finally {
-      setProgress(undefined)
-    }
-  }
 
   /** Les champs d'une langue ; la bonne réponse et l'image sont communes aux deux pages. */
   const fields = (code: Language) => {
@@ -121,7 +104,7 @@ export function useQuestionForm({ initial, savedImage, after }: { initial: Quest
 
   return {
     handleSubmit: form.handleSubmit,
-    ready: isValid && !uploading,
+    ready: isValid && !image.uploading,
     tabs: {
       label: t('settings.language'),
       value: language,
@@ -129,9 +112,9 @@ export function useQuestionForm({ initial, savedImage, after }: { initial: Quest
       header: (
         <ImagePicker
           image={draft.imageUrl}
-          hint={uploading ? t('media.uploadingPercent', { percent: progress }) : t('workshop.imageHint')}
-          progress={progress}
-          onPick={() => void pick()}
+          hint={image.progressHint ?? t('workshop.imageHint')}
+          progress={image.progress}
+          onPick={image.pick}
           onRemove={() => {
             form.setValue('imageUrl', undefined, validate)
             form.setValue('alt', { fr: '', en: '' }, validate)

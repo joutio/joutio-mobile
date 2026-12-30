@@ -1,6 +1,6 @@
 import { contentOfPages } from '@joutio/client/core'
 import { formatNumber } from '@joutio/client/core/i18n'
-import { CONTENT_NOTICE_SORTS, noticeCategoryLabel, noticeSummary, useContentNoticesScreen, type ContentNoticeItem, type ContentNoticeSort } from '@joutio/client/moderation'
+import { MODERATION_QUEUE_SORTS, noticeCategoryLabel, noticeSummary, useContentNoticesScreen, type ContentNoticeItem, type ModerationQueueSort } from '@joutio/client/moderation'
 import { useLocalSearchParams } from 'expo-router'
 import { useMemo, useState } from 'react'
 import { View } from 'react-native'
@@ -131,14 +131,14 @@ function Notices({
 export function ContentNoticesScreen() {
   const t = useT()
   const { topicId } = useLocalSearchParams<{ topicId?: string }>()
-  const [sort, setSort] = useState<ContentNoticeSort>('RECENT')
+  const [sort, setSort] = useState<ModerationQueueSort>('RECENT')
   const [sortOpen, setSortOpen] = useState(false)
   const of = { ...(topicId && { topicId }), sort }
   const open = useContentNoticesScreen({ ...of, decided: false })
   const decided = useContentNoticesScreen({ ...of, decided: true })
   const first = open.data?.pages[0]
   const title = t(topicId ? 'workshop.reports' : 'moderation.notices')
-  const sorting = { sort: t(CONTENT_NOTICE_SORTS.find(({ value }) => value === sort)?.label ?? 'social.sortRecent'), onSort: () => setSortOpen(true) }
+  const sorting = { sort: t(MODERATION_QUEUE_SORTS.find(({ value }) => value === sort)?.label ?? 'social.sortRecent'), onSort: () => setSortOpen(true) }
   return (
     <Screen scroll={false} title={title} subtitle={first?.topic?.name} back={t(topicId ? 'workshop.topic' : 'moderation.title')} onBack={() => router.back()}>
       <TabsScrollView
@@ -150,7 +150,7 @@ export function ContentNoticesScreen() {
           { value: 'decided', label: t('moderation.noticeDecided'), content: <Notices list={decided} decided topicId={topicId} {...sorting} /> },
         ]}
       />
-      <SortSheet open={sortOpen} onClose={() => setSortOpen(false)} sorts={CONTENT_NOTICE_SORTS} value={sort} onChange={setSort} />
+      <SortSheet open={sortOpen} onClose={() => setSortOpen(false)} sorts={MODERATION_QUEUE_SORTS} value={sort} onChange={setSort} />
     </Screen>
   )
 }

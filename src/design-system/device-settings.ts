@@ -3,7 +3,7 @@ import { createJSONStorage, persist } from 'zustand/middleware'
 import { safeStorage } from './theme/theme-store'
 
 /**
- * Réglages propres à l'appareil (`reglages.md` § 6) : sons, vibrations, détails des réponses, liste d'attente Premium.
+ * Réglages propres à l'appareil (`reglages.md` § 7) : sons, vibrations, détails des réponses, liste d'attente Premium.
  * Les notifications sont des préférences serveur (lecture `notification-preferences`).
  */
 interface DeviceSettings {

@@ -21,6 +21,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useWindowDimensions, View } from 'react-native'
 import { useSharedValue } from 'react-native-reanimated'
 import {
+  BottomActions,
   Button,
   DragToLoadMore,
   EmptyState,
@@ -197,11 +198,11 @@ export function ModerationMediaScreen() {
       }}
       bottomBar={
         purgeable > 0 ? (
-          <View style={{ paddingHorizontal: tokens.space[5], paddingVertical: tokens.space[3] }}>
+          <BottomActions>
             <Button full size="L" variant="tinted" tone="destructive" icon={TrashIcon} loading={purge.isPending} onPress={confirmPurge}>
               {purging.action}
             </Button>
-          </View>
+          </BottomActions>
         ) : undefined
       }
       overlay={

@@ -1,3 +1,5 @@
+export { BugReportScreen } from './components/bug-report-screen'
+export { BugReportsScreen } from './components/bug-reports-screen'
 export { ContentNoticeScreen } from './components/content-notice-screen'
 export { ContentNoticesScreen } from './components/content-notices-screen'
 export { DecideNoticeScreen } from './components/decide-notice-screen'

@@ -9,6 +9,15 @@ export const PIN_CYCLE_MS = PIN_SLOTS * PIN_STAGGER_MS
 
 /** Bande de latitudes où une épingle reste sous la barre du haut et au-dessus des actions du bas. */
 export const PIN_LATITUDES = { min: -32, max: 52 }
+/**
+ * Latitudes où l'épingle de l'adversaire et son nom restent entre la barre du haut et sa carte. Plus au nord ou plus au sud, la
+ * carte du monde se décale pour l'y ramener.
+ */
+export const FOUND_LATITUDES = { min: -15, max: 52 }
+
+/** Où se lit cette latitude une fois la carte décalée. */
+export const foundLatitude = (lat: number) => Math.min(FOUND_LATITUDES.max, Math.max(FOUND_LATITUDES.min, lat))
+
 /** Écart minimal entre deux épingles, en degrés. */
 const MIN_GAP = 14
 

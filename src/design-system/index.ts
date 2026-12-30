@@ -152,6 +152,7 @@ export * from './organisms/title-unlock'
 export * from './organisms/unlock-content'
 export * from './templates/unlock-sequence'
 export * from './organisms/morphing-header'
+export * from './organisms/bottom-bar'
 
 // templates
 export * from './templates/form-screen'

@@ -14,7 +14,6 @@ import { Notice, Button, DialogHost, ThemeProvider, ToastHost, tokens, useJoutio
 import { LaunchScreen, SessionRuntime, SignInActions, useLogout, useSessionStore } from '@/features/auth'
 import { useLanguageSync } from '@/features/me'
 import { ExpoPushRuntime } from '@/features/notifications/components/expo-push-runtime'
-import { useCatalogAccess } from '@/features/auth/hooks/use-catalog-access'
 import { api } from '@/lib/api'
 import { useAppVisible, useScreenVisible } from '@/lib/visibility'
 import { realtime } from '@/lib/realtime'
@@ -80,13 +79,12 @@ function SignedInNavigation() {
   useRealtime()
   const session = useSessionScreen()
   useLanguageSync(session.data?.language)
-  const catalogAccess = useCatalogAccess()
 
   if (!session.data) return session.isError ? <BootError error={session.error} onRetry={() => void session.refetch()} /> : <LaunchScreen />
-  return <Routes authenticated catalogAccess={catalogAccess} />
+  return <Routes authenticated />
 }
 
-function Routes({ authenticated, catalogAccess = false }: { authenticated: boolean; catalogAccess?: boolean }) {
+function Routes({ authenticated }: { authenticated: boolean }) {
   const { colors } = useTheme()
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
@@ -103,9 +101,6 @@ function Routes({ authenticated, catalogAccess = false }: { authenticated: boole
       <Stack.Screen name="p/[id]" />
       <Stack.Screen name="t/[id]" />
       <Stack.Screen name="j/[id]" />
-      <Stack.Protected guard={authenticated && catalogAccess}>
-        <Stack.Screen name="(dev)" />
-      </Stack.Protected>
     </Stack>
   )
 }

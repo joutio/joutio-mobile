@@ -39,8 +39,6 @@ export interface ListRowProps {
   onPress?: () => void
   /** Requis avec `toggle`, `check` et `radio` : toute la ligne pilote l'état. */
   onToggle?: (on: boolean) => void
-  /** Force l'état pressé (catalogue). */
-  forcePressed?: boolean
   style?: StyleProp<ViewStyle>
 }
 
@@ -68,7 +66,6 @@ export function ListRow({
   loading = false,
   onPress,
   onToggle,
-  forcePressed,
   style,
 }: ListRowProps) {
   const t = useT()
@@ -90,7 +87,6 @@ export function ListRow({
       pressedScale={1}
       ripple
       haptic={stateRole ? 'selection' : undefined}
-      forcePressed={forcePressed}
       onPress={stateRole ? () => onToggle?.(control === 'radio' ? true : !on) : onPress}
       style={({ pressed }) => [
         {

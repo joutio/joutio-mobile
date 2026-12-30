@@ -23,7 +23,7 @@ import {
 } from '@/design-system'
 import type { BotDifficulty } from '@joutio/client/game'
 import { contentOfPages } from '@joutio/client/core'
-import { useSocialScreen, type PlayerRowItem, type SocialTab } from '@joutio/client/player'
+import { presenceDot, presenceSub, useSocialScreen, type PlayerRowItem, type SocialTab } from '@joutio/client/player'
 import {
   useBotDifficulty,
   useChallengePlayer,
@@ -32,7 +32,6 @@ import {
   useStartTraining,
   type PlayTopic,
 } from '@/features/play/hooks/use-play'
-import { presenceOf, presenceSub } from '@/features/social/lib/presence'
 import { t, useT } from '@/lib/i18n'
 import { playerAvatar } from '@/shared/utils/avatar'
 import { feedFooterProps, loadMoreOptions, pagedQuery } from '@/shared/utils/paging'
@@ -61,7 +60,7 @@ const CONTACTS = () =>
 
 /** Un contact de la feuille ; le toucher envoie le défi. */
 function PickerRow({
-  row: { player, presence },
+  row,
   last,
   loading,
   disabled,
@@ -73,6 +72,8 @@ function PickerRow({
   disabled: boolean
   onPick: () => void
 }) {
+  const t = useT()
+  const { player, presence } = row
   return (
     <PlayerRow
       loading={loading}
@@ -80,8 +81,8 @@ function PickerRow({
       name={player.pseudonym}
       premium={player.premium}
       src={playerAvatar(player)}
-      presence={presenceOf(presence)}
-      sub={presenceSub(presence)}
+      presence={presenceDot(presence)}
+      sub={presenceSub(row, t)}
       chevron
       last={last}
       onPress={onPick}
@@ -108,7 +109,7 @@ export function ContactPickerSheet({
   const [contacts, setContacts] = useState<SocialTab>('FOLLOWING')
   // La lecture attend que la feuille soit arrivée : l'animation passe avant le réseau.
   const [presented, setPresented] = useState(false)
-  const list = useSocialScreen(contacts, { enabled: presented })
+  const list = useSocialScreen(contacts, { sort: 'RECENT', enabled: presented })
   const players = contentOfPages(list.data?.pages, (page) => page.players)
   const paged = pagedQuery(list)
 

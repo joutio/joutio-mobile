@@ -365,10 +365,6 @@ function pushRuntime() {
       state.authenticated = true
       h.render()
     },
-    catalog: () => {
-      segments = ['(dev)', 'catalog']
-      h.render()
-    },
     inApp: () => {
       segments = ['(app)', '(tabs)', 'home']
       h.render()
@@ -494,15 +490,6 @@ test('notification toasts are announced only in the foreground and outside the d
   assert.equal(visible, false) // arrière-plan
 })
 
-test('push click exits the admin catalog, then opens once in the app', async () => {
-  const r = pushRuntime()
-  r.enter()
-  r.catalog()
-  r.emit(notice)
-  await r.flush()
-  assert.equal(r.opened.length, 1)
-})
-
 test('a delayed native last response cannot restore a click cleared by logout', async () => {
   const r = pushRuntime()
   await r.beforeClear()
@@ -511,20 +498,4 @@ test('a delayed native last response cannot restore a click cleared by logout', 
   r.inApp()
   await r.flush()
   assert.equal(r.opened.length, 0)
-})
-
-test('catalog requires both a staff session and the feature flag, including release builds', () => {
-  const session = { data: undefined }
-  const config = { catalogEnabled: true }
-  const hook = load('src/features/auth/hooks/use-catalog-access.ts', {
-    '@joutio/client/account': { useSessionScreen: () => session },
-    '@/lib/config': { config },
-  })
-  assert.equal(hook.useCatalogAccess(), false)
-  session.data = { staff: false }
-  assert.equal(hook.useCatalogAccess(), false)
-  session.data = { staff: true }
-  assert.equal(hook.useCatalogAccess(), true) // no __DEV__ restriction
-  config.catalogEnabled = false
-  assert.equal(hook.useCatalogAccess(), false)
 })

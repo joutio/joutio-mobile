@@ -16,6 +16,7 @@ import { router } from '@/shared/navigation/router'
 import { useState } from 'react'
 import { View } from 'react-native'
 import {
+  BottomActions,
   Button,
   FileDashedIcon,
   TrashIcon,
@@ -118,6 +119,82 @@ export function MyTopicScreen() {
         <Button onPress={() => void screen.refetch()}>{t('callback.retry')}</Button>
       </Screen>
     )
+  // Un rédacteur n'a qu'une action sur le sujet : le quitter.
+  const actions =
+    writer && can('LEAVE') ? (
+      <LeaveTopicButton topicId={topicId} name={name} />
+    ) : !manager ? undefined : draft ? (
+      <View style={{ gap: tokens.space[2] }}>
+        {/* Tant qu'il manque quelque chose, ce qui manque remplace un bouton Publier inactif. */}
+        {ready ? (
+          <Button full size="L" loading={publish.pending} disabled={!can('PUBLISH')} onPress={() => publish.run(() => publishTopic.mutateAsync({ path }))}>
+            {t('workshop.publish')}
+          </Button>
+        ) : !onlyQuestions ? (
+          <Text variant="caption" color="muted" style={{ paddingVertical: tokens.space[3], textAlign: 'center' }}>
+            {t('workshop.missing', { items: missing.join(', ') })}
+          </Text>
+        ) : (
+          <ProgressBar
+            style={{ paddingVertical: tokens.space[3] }}
+            label={t('workshop.minimum', { count: playable.count, min: playable.minimum })}
+            value={playable.minimum > 0 ? Math.min(100, (playable.count * 100) / playable.minimum) : 0}
+          />
+        )}
+        {can('DELETE') && (
+          <Button
+            full
+            variant="plain"
+            tone="destructive"
+            size="M"
+            icon={TrashIcon}
+            loading={remove.pending}
+            onPress={() =>
+              showDialog({
+                title: t('workshop.deleteTitle', { name }),
+                message: (data?.questions.count ?? 0) > 1 ? t('workshop.deleteTextMany', { count: data?.questions.count ?? 0 }) : t('workshop.deleteTextOne'),
+                tone: 'danger',
+                icon: TrashIcon,
+                actions: [
+                  {
+                    label: t('workshop.delete'),
+                    tone: 'destructive',
+                    // Le dialog attend la réponse, puis l'écran se ferme.
+                    onPress: () => remove.leave(() => deleteTopic.mutateAsync({ path }), router.back),
+                  },
+                  { label: t('topic.cancel'), variant: 'plain' },
+                ],
+              })
+            }
+          >
+            {t('workshop.deleteDraft')}
+          </Button>
+        )}
+      </View>
+    ) : !can('UNPUBLISH') ? undefined : (
+      <Button
+        full
+        size="L"
+        icon={FileDashedIcon}
+        loading={unpublish.pending}
+        variant="gray"
+        tone="neutral"
+        onPress={() =>
+          showDialog({
+            title: t('workshop.unpublishTitle'),
+            message: t('workshop.unpublishText'),
+            icon: FileDashedIcon,
+            actions: [
+              { label: t('workshop.unpublish'), onPress: () => unpublish.run(() => unpublishTopic.mutateAsync({ path })) },
+              { label: t('topic.cancel'), variant: 'plain' },
+            ],
+          })
+        }
+      >
+        {t('workshop.unpublish')}
+      </Button>
+    )
+
   return (
     <View style={{ flex: 1 }}>
       <ParallaxScreen
@@ -136,86 +213,18 @@ export function MyTopicScreen() {
         // Zone d'actions du sujet, selon le rôle : publier ou supprimer le brouillon, repasser le publié en brouillon,
         // quitter le sujet (rédacteur).
         // Chaque action qui retire ou supprime passe par une confirmation.
-        bottomBar={
-          // Un rédacteur n'a qu'une action sur le sujet : le quitter.
-          writer && can('LEAVE') ? (
-            <LeaveTopicButton topicId={topicId} name={name} />
-          ) : !manager ? undefined : draft ? (
-            <View style={{ gap: tokens.space[1] }}>
-              {/* Tant qu'il manque quelque chose, ce qui manque remplace un bouton Publier inactif. */}
-              {ready ? (
-                <Button full size="L" loading={publish.pending} disabled={!can('PUBLISH')} onPress={() => publish.run(() => publishTopic.mutateAsync({ path }))}>
-                  {t('workshop.publish')}
-                </Button>
-              ) : !onlyQuestions ? (
-                <Text variant="caption" color="muted" style={{ paddingVertical: tokens.space[2], textAlign: 'center' }}>
-                  {t('workshop.missing', { items: missing.join(', ') })}
-                </Text>
-              ) : (
-                <ProgressBar
-                  style={{ paddingVertical: tokens.space[2] }}
-                  label={t('workshop.minimum', { count: playable.count, min: playable.minimum })}
-                  value={playable.minimum > 0 ? Math.min(100, (playable.count * 100) / playable.minimum) : 0}
-                />
-              )}
-              {can('DELETE') && (
-                <Button
-                  full
-                  variant="plain"
-                  tone="destructive"
-                  icon={TrashIcon}
-                  loading={remove.pending}
-                  onPress={() =>
-                    showDialog({
-                      title: t('workshop.deleteTitle', { name }),
-                      message:
-                        (data?.questions.count ?? 0) > 1 ? t('workshop.deleteTextMany', { count: data?.questions.count ?? 0 }) : t('workshop.deleteTextOne'),
-                      tone: 'danger',
-                      icon: TrashIcon,
-                      actions: [
-                        {
-                          label: t('workshop.delete'),
-                          tone: 'destructive',
-                          // Le dialog attend la réponse, puis l'écran se ferme.
-                          onPress: () => remove.leave(() => deleteTopic.mutateAsync({ path }), router.back),
-                        },
-                        { label: t('topic.cancel'), variant: 'plain' },
-                      ],
-                    })
-                  }
-                >
-                  {t('workshop.deleteDraft')}
-                </Button>
-              )}
-            </View>
-          ) : !can('UNPUBLISH') ? undefined : (
-            <Button
-              full
-              size="L"
-              icon={FileDashedIcon}
-              loading={unpublish.pending}
-              variant="gray"
-              tone="neutral"
-              onPress={() =>
-                showDialog({
-                  title: t('workshop.unpublishTitle'),
-                  message: t('workshop.unpublishText'),
-                  icon: FileDashedIcon,
-                  actions: [
-                    { label: t('workshop.unpublish'), onPress: () => unpublish.run(() => unpublishTopic.mutateAsync({ path })) },
-                    { label: t('topic.cancel'), variant: 'plain' },
-                  ],
-                })
-              }
-            >
-              {t('workshop.unpublish')}
-            </Button>
-          )
-        }
+        bottomBar={actions && <BottomActions>{actions}</BottomActions>}
       >
         <View style={{ gap: tokens.space[6], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[2], paddingBottom: tokens.space[7] }}>
           {data?.frozen && quota && <FrozenNotice quota={quota} />}
-          {data?.closed && <Notice tone="error" icon={LockSimpleIcon} title={t('workshop.closedTitle')} message={t('workshop.closedText', { reason: data.closedReason || '—' })} />}
+          {data?.closed && (
+            <Notice
+              tone="error"
+              icon={LockSimpleIcon}
+              title={t('workshop.closedTitle')}
+              message={t('workshop.closedText', { reason: data.closedReason || '—' })}
+            />
+          )}
           {writer && (
             <Text variant="callout" color="muted">
               {t('workshop.writerHint')}

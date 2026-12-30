@@ -20,8 +20,6 @@ export interface FieldProps extends Omit<TextInputProps, 'style' | 'editable'> {
   /** Affiche le bouton d'effacement quand le champ a une valeur. */
   onClear?: () => void
   disabled?: boolean
-  /** Force le focus (catalogue). */
-  forceFocus?: boolean
   style?: StyleProp<ViewStyle>
 }
 
@@ -40,7 +38,6 @@ export function Field({
   multiline = false,
   onClear,
   disabled = false,
-  forceFocus = false,
   value,
   style,
   onFocus,
@@ -55,7 +52,7 @@ export function Field({
   const reveal = useFieldReveal()
   useAnnounce(error)
 
-  const ring = error ? `inset 0 0 0 2px ${colors.wrong}` : focused || forceFocus ? `inset 0 0 0 2px ${colors.accent}` : hairlineRing(colors.border)
+  const ring = error ? `inset 0 0 0 2px ${colors.wrong}` : focused ? `inset 0 0 0 2px ${colors.accent}` : hairlineRing(colors.border)
   const message = error ?? hint
 
   return (

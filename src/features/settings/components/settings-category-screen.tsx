@@ -4,6 +4,7 @@ import * as WebBrowser from 'expo-web-browser'
 import { Linking } from 'react-native'
 import {
   ArrowCounterClockwiseIcon,
+  BugIcon,
   CakeIcon,
   CheckCircleIcon,
   CrownSimpleIcon,
@@ -11,12 +12,14 @@ import {
   EnvelopeSimpleIcon,
   FileTextIcon,
   FlagIcon,
+  HardDrivesIcon,
   InfoIcon,
   LifebuoyIcon,
   LightningIcon,
   LinkSimpleIcon,
   ListGroup,
   ListRow,
+  PackageIcon,
   ProhibitIcon,
   RobotIcon,
   ShieldCheckIcon,
@@ -39,7 +42,7 @@ import { PushPermissionRow } from '@/features/notifications/components/push-perm
 import { useAutoTrain } from '@/features/play/hooks/use-play'
 import { usePremiumSheet } from '@/features/premium/premium-store'
 import { config } from '@/lib/config'
-import { appVersion } from '@/shared/utils/app-info'
+import { appVersion, clientVersion } from '@/shared/utils/app-info'
 import { shortDate } from '../lib/settings-options'
 import { Group, SettingsFrame, type SettingsPage } from './settings-frame'
 import { useT } from '@/lib/i18n'
@@ -204,15 +207,19 @@ function GamePage() {
 
 function HelpPage() {
   const t = useT()
+  const server = useSettingsScreen().data?.serverVersion
   return (
     <SettingsFrame title={t('settings.help')}>
       <Group>
-        <ListRow icon={LifebuoyIcon} label={t('tooYoung.support')} control="chevron" onPress={() => void Linking.openURL(SUPPORT).catch(() => undefined)} />
+        <ListRow icon={BugIcon} label={t('help.reportBug')} control="chevron" onPress={() => router.push('/report/bug')} />
+        <ListRow icon={LifebuoyIcon} label={t('help.support')} control="chevron" onPress={() => void Linking.openURL(SUPPORT).catch(() => undefined)} />
         <ListRow icon={FileTextIcon} label={t('settings.terms')} control="chevron" onPress={openPage('/terms')} />
         <ListRow icon={ShieldCheckIcon} label={t('privacy.policy')} control="chevron" onPress={openPage('/privacy')} last />
       </Group>
-      <Group>
-        <ListRow icon={InfoIcon} label={t('help.version')} value={appVersion} control="value" last />
+      <Group title={t('help.versions')}>
+        <ListRow icon={InfoIcon} label={t('help.appVersion')} value={appVersion} control="value" />
+        <ListRow icon={PackageIcon} label={t('help.clientVersion')} value={clientVersion} control="value" />
+        <ListRow icon={HardDrivesIcon} label={t('help.serverVersion')} value={server} control="value" last />
       </Group>
     </SettingsFrame>
   )

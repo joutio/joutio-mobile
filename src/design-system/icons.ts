@@ -23,6 +23,8 @@ export { GlobeHemisphereWestIcon } from 'phosphor-react-native/src/icons/GlobeHe
 export { GraduationCapIcon } from 'phosphor-react-native/src/icons/GraduationCap'
 export { HeadphonesIcon } from 'phosphor-react-native/src/icons/Headphones'
 export { HouseIcon } from 'phosphor-react-native/src/icons/House'
+export { BugIcon } from 'phosphor-react-native/src/icons/Bug'
+export { PackageIcon } from 'phosphor-react-native/src/icons/Package'
 export { InfoIcon } from 'phosphor-react-native/src/icons/Info'
 export { LeafIcon } from 'phosphor-react-native/src/icons/Leaf'
 export { LightbulbIcon } from 'phosphor-react-native/src/icons/Lightbulb'

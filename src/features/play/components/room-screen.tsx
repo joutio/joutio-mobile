@@ -21,6 +21,7 @@ import { useIsFocused, useLocalSearchParams } from 'expo-router'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { View } from 'react-native'
 import {
+  BottomActions,
   Button,
   EmptyState,
   haptic,
@@ -186,7 +187,7 @@ function Salon({
       footer={
         <>
           {refusal && (
-            <View style={{ gap: tokens.space[2] }}>
+            <View style={{ gap: tokens.space[3] }}>
               <Text variant="caption" color="muted" align="center">
                 {roomRefusalText(refusal, t)}
               </Text>
@@ -266,7 +267,7 @@ function Frame({ footer, children }: { footer?: ReactNode; children: ReactNode }
       onBack={() => router.back()}
       scroll={footer !== undefined}
       contentStyle={footer ? { gap: tokens.space[6], padding: tokens.space[5] } : undefined}
-      bottomBar={footer ? <View style={{ gap: tokens.space[3], padding: tokens.space[5] }}>{footer}</View> : undefined}
+      bottomBar={footer ? <BottomActions>{footer}</BottomActions> : undefined}
     >
       {/* Sans pied, l'écran ne défile pas : la place du grand titre se réserve ici. */}
       {footer === undefined && <LargeTitleSpacer />}

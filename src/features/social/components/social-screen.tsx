@@ -23,27 +23,21 @@ import {
   WarningCircleIcon,
 } from '@/design-system'
 import { contentOfPages } from '@joutio/client/core'
-import { MIN_SEARCH_LENGTH, useSocialScreen, type PlayerCard, type PlayerRowItem, type SocialSort, type SocialTab } from '@joutio/client/player'
+import { presenceDot, presenceSub, DEFAULT_SOCIAL_SORT, MIN_SEARCH_LENGTH, SOCIAL_SORTS, useSocialScreen, type PlayerCard, type PlayerRowItem, type SocialSort, type SocialTab } from '@joutio/client/player'
 import { formatNumber } from '@/features/topic/lib/format'
-import { presenceOf, presenceSub } from '../lib/presence'
 import { ChallengePlayerSheet } from './challenge-player-sheet'
 import { playerAvatar } from '@/shared/utils/avatar'
 import { feedFooterProps, pagedQuery } from '@/shared/utils/paging'
-import { SortSheet, type SortOption } from '@/shared/components/sort-sheet'
+import { SortSheet } from '@/shared/components/sort-sheet'
 import { useT } from '@/lib/i18n'
 import { useDebounced } from '@/shared/hooks/use-debounced'
 import { errorText } from '@/lib/errors'
 
 const GUTTER = tokens.space[5]
 
-const SORTS: readonly SortOption<SocialSort>[] = [
-  { value: 'RECENT', label: 'social.sortRecent' },
-  { value: 'OLDEST', label: 'social.sortOldest' },
-]
-
 /** Ligne de contact (`PlayerRowItem`) : la ligne ouvre la fiche, l'épée ouvre le choix du sujet. */
 function ContactRow({
-  row: { player, presence },
+  row,
   last,
   onOpen,
   onChallenge,
@@ -54,13 +48,14 @@ function ContactRow({
   onChallenge: (player: PlayerCard) => void
 }) {
   const t = useT()
+  const { player, presence } = row
   return (
     <PlayerRow
       name={player.pseudonym}
       premium={player.premium}
       src={playerAvatar(player)}
-      presence={presenceOf(presence)}
-      sub={presenceSub(presence)}
+      presence={presenceDot(presence)}
+      sub={presenceSub(row, t)}
       last={last}
       ctaIcon={{ icon: SwordIcon, label: t('player.challenge'), onPress: () => onChallenge(player) }}
       onPress={() => onOpen(player)}
@@ -179,13 +174,13 @@ function PeopleList({
 }
 
 /**
- * Annuaire Social (`social.md`) : abonnements / abonnés, les plus récemment suivis d'abord ou l'inverse, recherche par pseudonyme dans les deux, et défi. La
+ * Annuaire Social (`social.md`) : abonnements / abonnés, en ligne d'abord ou par date d'abonnement, recherche par pseudonyme dans les deux, et défi. La
  * ligne ouvre la fiche du joueur, l'épée ouvre le choix du sujet ; on suit depuis la fiche, pas depuis la liste.
  */
 export function SocialScreen() {
   const t = useT()
   const [challenged, setChallenged] = useState<PlayerCard | null>(null)
-  const [sort, setSort] = useState<SocialSort>('RECENT')
+  const [sort, setSort] = useState<SocialSort>(DEFAULT_SOCIAL_SORT)
   const [sortOpen, setSortOpen] = useState(false)
   const [query, setQuery] = useState('')
   const search = useDebounced(query.trim())
@@ -193,7 +188,9 @@ export function SocialScreen() {
   const followers = useSocialScreen('FOLLOWERS', { q: search, sort })
   const sorting = {
     search,
-    sort: t(sort === 'OLDEST' ? 'social.sortOldest' : 'social.sortRecent'), onSort: () => setSortOpen(true) }
+    sort: t(SOCIAL_SORTS.find(({ value }) => value === sort)?.label ?? 'social.sortPresence'),
+    onSort: () => setSortOpen(true),
+  }
 
   const openPlayer = (player: PlayerCard) => {
     router.push({ pathname: '/social/player/[id]', params: { id: player.playerId } })
@@ -218,7 +215,7 @@ export function SocialScreen() {
           },
         ]}
       />
-      <SortSheet open={sortOpen} onClose={() => setSortOpen(false)} sorts={SORTS} value={sort} onChange={setSort} />
+      <SortSheet open={sortOpen} onClose={() => setSortOpen(false)} sorts={SOCIAL_SORTS} value={sort} onChange={setSort} />
       <ChallengePlayerSheet player={challenged} onClose={() => setChallenged(null)} />
     </Screen>
   )

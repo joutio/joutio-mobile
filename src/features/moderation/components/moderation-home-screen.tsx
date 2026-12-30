@@ -1,5 +1,5 @@
 import { staffMediaPurgeable, useModerationHomeScreen, useStaffMediaStats } from '@joutio/client/moderation'
-import { FlagIcon, HardDrivesIcon, ImagesIcon, ListGroup, ListRow, Screen, tokens, UsersIcon } from '@/design-system'
+import { BugIcon, FlagIcon, HardDrivesIcon, ImagesIcon, ListGroup, ListRow, Screen, tokens, UsersIcon } from '@/design-system'
 import { useLocalSearchParams } from 'expo-router'
 import { useT } from '@/lib/i18n'
 import { router } from '@/shared/navigation/router'
@@ -26,6 +26,7 @@ export function ModerationHomeScreen() {
           reports={waiting?.notices}
           onPress={() => router.push('/moderation/notices')}
         />
+        <ListRow icon={BugIcon} label={t('moderation.bugs')} control="chevron" reports={waiting?.bugs} onPress={() => router.push('/moderation/bugs')} />
         <ListRow
           icon={ImagesIcon}
           label={t('moderation.media')}

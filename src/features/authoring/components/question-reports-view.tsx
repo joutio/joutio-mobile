@@ -443,7 +443,7 @@ export function QuestionReportsView({ back, name, current, onSelect, dossier, qu
           }
           footer={
             open > 0 ? (
-              <View style={{ flexDirection: 'row', gap: tokens.space[2] }}>
+              <View style={{ flexDirection: 'row', gap: tokens.space[3] }}>
                 <Button style={{ flex: 1 }} full variant="gray" tone="neutral" loading={close.pending} disabled={pending} onPress={confirmClose}>
                   {t('workshop.close')}
                 </Button>

@@ -1,7 +1,7 @@
 import { createTopicRequest, useCreateTopic, useNewTopic, workshopTopicName } from '@joutio/client/workshop'
 import { useState } from 'react'
 import { View } from 'react-native'
-import { Button, ListChecksIcon, ListGroup, ListRow, ParallaxScreen, Pill, SectionHeader, tokens, UsersThreeIcon } from '@/design-system'
+import { BottomActions, Button, ListChecksIcon, ListGroup, ListRow, ParallaxScreen, Pill, SectionHeader, tokens, UsersThreeIcon } from '@/design-system'
 import { useLanguage, useT } from '@/lib/i18n'
 import { router } from '@/shared/navigation/router'
 import { useWorkshopCommand } from '../hooks/use-authoring'
@@ -50,9 +50,11 @@ export function NewTopicScreen() {
           </View>
         }
         bottomBar={
-          <Button full size="L" loading={save.pending} onPress={submit}>
-            {t('workshop.saveDraft')}
-          </Button>
+          <BottomActions>
+            <Button full size="L" loading={save.pending} onPress={submit}>
+              {t('workshop.saveDraft')}
+            </Button>
+          </BottomActions>
         }
       >
         <View style={{ gap: tokens.space[6], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[2], paddingBottom: tokens.space[7] }}>

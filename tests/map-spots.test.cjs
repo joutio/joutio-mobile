@@ -17,7 +17,7 @@ function load(name, requires = {}) {
 }
 
 const land = load('map-land')
-const { pickSpots, PIN_SLOTS, PIN_LATITUDES } = load('map-spots', { './map-land': land })
+const { foundLatitude, pickSpots, PIN_SLOTS, PIN_LATITUDES } = load('map-spots', { './map-land': land })
 
 const rings = readFileSync(join(ROOT, 'assets/brand/world-map.svg'), 'utf8')
   .match(/ d="([^"]+)"/)[1]
@@ -61,4 +61,10 @@ test('pins are drawn on land, between the top bar and the bottom actions, withou
     }
     assert.equal(new Set(spots.map((spot) => `${spot.lon},${spot.lat}`)).size, PIN_SLOTS)
   }
+})
+
+test('a country too far north or south is brought back between the top bar and the opponent card', () => {
+  assert.equal(foundLatitude(46.6), 46.6)
+  assert.equal(foundLatitude(64.5), 52)
+  assert.equal(foundLatitude(-34.6), -15)
 })

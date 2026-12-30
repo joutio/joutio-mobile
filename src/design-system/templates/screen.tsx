@@ -1,4 +1,4 @@
-import { GlassBackground } from '../atoms/glass'
+import { BottomBar } from '../organisms/bottom-bar'
 import { TopBannerFrame, useScreenTopInset } from '../organisms/top-banner'
 import { useBottomInset, withBottomInset } from '../lib/tab-bar-inset'
 import { FloatingSlot, ReservedBottomContext, useFloatingInset } from '../atoms/floating-slot'
@@ -21,9 +21,7 @@ import {
 import { KeyboardAwareScrollView, KeyboardStickyView, useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller'
 import Animated, { useAnimatedStyle, useDerivedValue, useSharedValue, type SharedValue } from 'react-native-reanimated'
 import { useTheme } from '../theme/theme-provider'
-import { HAIRLINE } from '../theme/hairline'
 import { FLOATING_CLEARANCE } from '../atoms/floating-button'
-import { tokens } from '../tokens.generated'
 import { assignRef } from '../lib/assign-ref'
 import { DragToLoadMore, LoadMoreScrollView, type LoadMoreOptions } from '../organisms/drag-to-load-more'
 import {
@@ -239,15 +237,7 @@ export function Screen({
     </PullToRefresh>
   )
   const bar = bottomBar && (
-    <View
-      // Filet haut permanent (2026-11-19), défilement ou non.
-      // 16 pt de plus que la zone sûre : le dernier bouton reste à portée de pouce.
-      style={{ paddingBottom: safeBottom + tokens.space[5], borderTopWidth: HAIRLINE, borderTopColor: colors.border }}
-      onLayout={stickyBottomBar ? (event) => setStickyHeight(event.nativeEvent.layout.height - safeBottom) : undefined}
-    >
-      <GlassBackground />
-      {bottomBar}
-    </View>
+    <BottomBar onLayout={stickyBottomBar ? (event) => setStickyHeight(event.nativeEvent.layout.height - safeBottom) : undefined}>{bottomBar}</BottomBar>
   )
   const extras = (
     <>

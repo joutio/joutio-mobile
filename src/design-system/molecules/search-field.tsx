@@ -18,8 +18,6 @@ export interface SearchFieldProps {
   onFocus?: () => void
   onBlur?: () => void
   inputRef?: RefObject<TextInputInstance | null>
-  /** Force l'état actif (catalogue). */
-  active?: boolean
   autoFocus?: boolean
   /** De la loupe d'un bouton rond (0) au champ ouvert (1) : `SearchBar`, qui découpe la pilule. */
   expansion?: SharedValue<number>
@@ -45,7 +43,6 @@ export function SearchField({
   onFocus,
   onBlur,
   inputRef,
-  active = false,
   autoFocus,
   expansion,
   hidden = 0,
@@ -124,7 +121,7 @@ export function SearchField({
           </PressableScale>
         )}
       </Animated.View>
-      {(active || focused) && (
+      {focused && (
         <>
           <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, ring, ringStyle]} />
           {expansion && (

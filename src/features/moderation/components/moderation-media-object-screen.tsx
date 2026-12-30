@@ -17,6 +17,7 @@ import { useState } from 'react'
 import { useWindowDimensions, View } from 'react-native'
 import {
   Avatar,
+  BottomActions,
   Button,
   EmptyState,
   ListGroup,
@@ -177,11 +178,11 @@ export function ModerationMediaObjectScreen() {
       onBack={() => router.back()}
       bottomBar={
         image ? (
-          <View style={{ paddingHorizontal: tokens.space[5], paddingVertical: tokens.space[3] }}>
+          <BottomActions>
             <Button full size="L" variant="tinted" tone="destructive" icon={TrashIcon} onPress={() => confirm(image.places.length)}>
               {t('moderation.mediaDelete')}
             </Button>
-          </View>
+          </BottomActions>
         ) : undefined
       }
       contentStyle={{ flexGrow: 1, gap: tokens.space[7], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[3], paddingBottom: tokens.space[7] }}

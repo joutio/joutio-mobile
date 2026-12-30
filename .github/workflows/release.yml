@@ -30,9 +30,7 @@ jobs:
       EXPO_PUBLIC_OIDC_AUTHORITY: https://identity.joutio.com
       EXPO_PUBLIC_OIDC_CLIENT_ID: mobile
       EXPO_PUBLIC_SITE_URL: https://joutio.com
-      # Phase de construction : le catalogue des composants reste la première page.
       EXPO_PUBLIC_EAS_PROJECT_ID: ${{ vars.EXPO_PUBLIC_EAS_PROJECT_ID }}
-      EXPO_PUBLIC_CATALOG: 'true'
     steps:
       - uses: actions/checkout@v5
         with:

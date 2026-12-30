@@ -1,5 +1,5 @@
 import { collapseScale, collapseWidth, easeOutQuad, heroHold, heroImageTransform, heroScroll } from '../lib/hero-transform'
-import { GlassBackground } from '../atoms/glass'
+import { BottomBar } from '../organisms/bottom-bar'
 import { TopBannerFrame, useScreenTopInset } from '../organisms/top-banner'
 import { PullIndicator, PullToRefresh, usePullRefresh, useRefreshHold, type PullScrollProps } from '../organisms/pull-to-refresh'
 import { useBottomInset } from '../lib/tab-bar-inset'
@@ -28,7 +28,6 @@ import { useTheme } from '../theme/theme-provider'
 import { tokens } from '../tokens.generated'
 import { TOP_BAR_HEIGHT } from '../lib/top-bar'
 import { OfficialBadge } from '../atoms/premium-badge'
-import { HAIRLINE } from '../theme/hairline'
 import { Skeleton } from '../atoms/skeleton'
 import { useTransitionDone } from '../lib/use-transition-done'
 import { useT } from '@/lib/i18n'
@@ -519,21 +518,7 @@ export function ParallaxScreen({
 
           <MorphingHeroTitle scroll={shown} handoff={handoff} back={back} rightWidth={rightWidth} title={title} premium={premium} official={official} centered={centered} />
 
-          {bottomBar && (
-            <View
-              onLayout={(event) => setBottomHeight(event.nativeEvent.layout.height)}
-              style={{
-                borderTopWidth: HAIRLINE,
-                borderTopColor: colors.border,
-                paddingHorizontal: tokens.space[5],
-                paddingTop: tokens.space[3],
-                paddingBottom: tokens.space[6] + safeBottom,
-              }}
-            >
-              <GlassBackground />
-              {bottomBar}
-            </View>
-          )}
+          {bottomBar && <BottomBar onLayout={(event) => setBottomHeight(event.nativeEvent.layout.height)}>{bottomBar}</BottomBar>}
         </View>
       </TopBannerFrame>
     </BarProgressProvider>

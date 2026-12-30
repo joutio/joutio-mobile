@@ -1,5 +1,5 @@
 import { Linking, View } from 'react-native'
-import { Button, Screen, ScrollIcon, Text, tokens, useTheme } from '@/design-system'
+import { BottomActions, Button, Screen, ScrollIcon, Text, tokens, useTheme } from '@/design-system'
 import { config } from '@/lib/config'
 import { useT } from '@/lib/i18n'
 import { useAcceptTerms } from '../hooks/use-login'
@@ -23,7 +23,7 @@ export function TermsScreen({ signInId, version }: { signInId: string; version: 
     <Screen
       contentStyle={{ gap: tokens.space[6], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[7], paddingBottom: tokens.space[5] }}
       bottomBar={
-        <View style={{ paddingHorizontal: tokens.space[5], paddingTop: tokens.space[3] }}>
+        <BottomActions>
           <Button
             full
             loading={accept.isPending || Boolean(accept.data)}
@@ -37,7 +37,7 @@ export function TermsScreen({ signInId, version }: { signInId: string; version: 
           >
             {t('terms.accept')}
           </Button>
-        </View>
+        </BottomActions>
       }
     >
       <View style={{ gap: tokens.space[3] }}>

@@ -23,8 +23,6 @@ export interface PressableScaleProps extends Omit<PressableProps, 'style' | 'chi
   /** Échelle à la pression : `.98` (bouton), `.94` (icône, onglet), `1` sans échelle. */
   pressedScale?: number
   haptic?: HapticName
-  /** Force l'état pressé (catalogue : `data-state="pressed"` du lab). */
-  forcePressed?: boolean
   /** Ligne de liste : ripple Material sur Android, à la place du fond pressé. */
   ripple?: boolean
   /** Cible du focus du lecteur d'écran (menu, feuille). */
@@ -83,7 +81,6 @@ function splitForClip(style: ViewStyle): { outer: ViewStyle; inner: ViewStyle } 
 export function PressableScale({
   pressedScale = 0.98,
   haptic,
-  forcePressed = false,
   ripple = false,
   ref,
   style,
@@ -97,10 +94,10 @@ export function PressableScale({
   const reduced = useReducedMotion()
   const { colors } = useTheme()
   const scale = useSharedValue(1)
-  const [pressedState, setPressed] = useState(false)
+  const [touched, setPressed] = useState(false)
   // Avec le ripple Android, la ligne ne prend pas en plus le fond pressé.
   const nativeRipple = ripple && Platform.OS === 'android'
-  const pressed = forcePressed || (pressedState && !nativeRipple)
+  const pressed = touched && !nativeRipple
   const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }))
 
   const resolvedStyle = typeof style === 'function' ? style({ pressed }) : style
@@ -123,7 +120,6 @@ export function PressableScale({
       onPress?.(event)
     },
   }
-  const scaleStyle = forcePressed && pressedScale !== 1 ? { transform: [{ scale: pressedScale }] } : animated
 
   // Android : le masque du ripple est rectangulaire et `overflow: hidden` ne découpe que les enfants d'une vue, pas
   // son propre fond. Une carte arrondie qui porte le ripple passe donc par une enveloppe qui découpe ses coins.
@@ -131,7 +127,7 @@ export function PressableScale({
   if (flat && RADIUS_KEYS.some((key) => flat[key] !== undefined && flat[key] !== 0)) {
     const { outer, inner } = splitForClip(flat)
     return (
-      <Animated.View style={[outer, { overflow: 'hidden' }, scaleStyle]}>
+      <Animated.View style={[outer, { overflow: 'hidden' }, animated]}>
         <Pressable
           ref={ref}
           {...props}
@@ -155,7 +151,7 @@ export function PressableScale({
       android_ripple={ripplePress}
       accessibilityState={{ disabled: Boolean(disabled), ...props.accessibilityState }}
       {...handlers}
-      style={[resolvedStyle, scaleStyle]}
+      style={[resolvedStyle, animated]}
     >
       {typeof children === 'function' ? children({ pressed }) : children}
     </AnimatedPressable>

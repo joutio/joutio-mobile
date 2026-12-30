@@ -88,7 +88,7 @@ function PendingPush({ pending, onOpened }: { pending: PushNotice; onOpened: () 
   const navigation = useRootNavigationState()
   const segments = useSegments() as string[]
   const inApp = segments[0] === '(app)'
-  const outsidePlayerFlow = segments[0] === '(dev)' || segments[0] === 'join'
+  const outsidePlayerFlow = segments[0] === 'join'
   const open = useOpenNotification()
 
   useEffect(() => {

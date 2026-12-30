@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { birthDateSchema, BIRTH_DATE_PROBLEMS, isoDay } from '@joutio/client/account'
 import { Controller, useForm } from 'react-hook-form'
 import { View } from 'react-native'
-import { Button, CakeIcon, Notice, ProhibitIcon, Screen, Text, tokens, useTheme } from '@/design-system'
+import { BottomActions, Button, CakeIcon, Notice, ProhibitIcon, Screen, Text, tokens, useTheme } from '@/design-system'
 import { BirthDatePicker } from '@/shared/components/birth-date-picker'
 import { useT } from '@/lib/i18n'
 import { useCompleteBirthDate } from '../hooks/use-login'
@@ -37,11 +37,11 @@ export function BirthDateScreen({ signInId }: { signInId: string }) {
       contentStyle={{ gap: tokens.space[6], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[7], paddingBottom: tokens.space[5] }}
       scrollProps={{ keyboardShouldPersistTaps: 'handled' }}
       bottomBar={
-        <View style={{ paddingHorizontal: tokens.space[5], paddingTop: tokens.space[3] }}>
+        <BottomActions>
           <Button full disabled={!form.formState.isValid} loading={save.isPending || Boolean(save.data)} onPress={() => void submit()}>
             {t('common.continue')}
           </Button>
-        </View>
+        </BottomActions>
       }
     >
       <View style={{ gap: tokens.space[3] }}>

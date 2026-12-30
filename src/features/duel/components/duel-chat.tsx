@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { View, type ScrollViewInstance } from 'react-native'
-import { Composer, Message, Pill, Screen, tokens } from '@/design-system'
+import { type ScrollViewInstance } from 'react-native'
+import { BottomActions, Composer, Message, Pill, Screen, tokens } from '@/design-system'
 import { t, useT } from '@/lib/i18n'
 
 /** Réponses rapides du chat d'après-duel. */
@@ -48,9 +48,9 @@ export function DuelChat({ gameId, opponentName, recap, onBack }: { gameId: stri
       contentStyle={{ gap: tokens.space[3], paddingHorizontal: tokens.space[5], paddingVertical: tokens.space[3] }}
       stickyBottomBar
       bottomBar={
-        <View style={{ paddingHorizontal: tokens.space[5], paddingVertical: tokens.space[3] }}>
+        <BottomActions>
           <Composer value={draft} onChange={setDraft} onSend={send} placeholder={t('mobile.chat.message')} suggestions={SUGGESTIONS()} onSuggestion={send} />
-        </View>
+        </BottomActions>
       }
     >
       <Pill style={{ alignSelf: 'center' }}>{recap}</Pill>

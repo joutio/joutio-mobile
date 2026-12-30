@@ -21,7 +21,7 @@ import { alpha } from '../theme/color'
 import { useTheme } from '../theme/theme-provider'
 import { keyframe } from '../timeline'
 import { tokens, type TierCode } from '../tokens.generated'
-import { PIN_CYCLE_MS, PIN_SLOTS, PIN_STAGGER_MS, pickSpot, pickSpots, type MapSpot } from '../lib/map-spots'
+import { foundLatitude, PIN_CYCLE_MS, PIN_SLOTS, PIN_STAGGER_MS, pickSpot, pickSpots, type MapSpot } from '../lib/map-spots'
 import { useT } from '@/lib/i18n'
 
 export interface MapPlayer {
@@ -201,11 +201,14 @@ export function MatchmakingMap({ state = 'search', pins = [], opponent, speed = 
   const mapWidth = height * 2
   const found = state === 'found' && opponent
   const offset = useSharedValue(-START * mapWidth)
+  const lift = useSharedValue(0)
   const [spots, setSpots] = useState(() => pickSpots(PIN_SLOTS))
   const move = useCallback((index: number) => setSpots((current) => current.map((spot, at) => (at === index ? pickSpot(current) : spot))), [])
 
-  // La longitude seule relance le trajet : l'objet `opponent` change à chaque rendu.
+  // La place seule relance le trajet : l'objet `opponent` change à chaque rendu.
   const target = found ? opponent.lon : undefined
+  // Ce dont la carte descend (ou monte) pour montrer un pays trop au nord ou trop au sud.
+  const rise = found ? (latitude(foundLatitude(opponent.lat)) - latitude(opponent.lat)) * height : 0
   const [arrived, setArrived] = useState(false)
   if (target === undefined && arrived) setArrived(false)
   const notify = useRef(onArrive)
@@ -219,16 +222,19 @@ export function MatchmakingMap({ state = 'search', pins = [], opponent, speed = 
 
   useEffect(() => {
     if (target !== undefined) {
+      const travel = { duration: reduced ? 0 : tokens.motion.travel.duration, easing: TRAVEL, reduceMotion: ReduceMotion.Never }
+      lift.value = withTiming(rise, travel)
       // Depuis l'endroit où le défilement en est, toujours dans son sens.
       offset.value = withTiming(
         travelTarget(offset.value, width / 2, longitude(target), mapWidth),
-        { duration: reduced ? 0 : tokens.motion.travel.duration, easing: TRAVEL, reduceMotion: ReduceMotion.Never },
+        travel,
         (finished) => {
           if (finished) scheduleOnRN(arrive)
         },
       )
       return
     }
+    lift.value = 0
     if (reduced) return
     const duration = LOOP_MS / speed
     offset.value = -START * mapWidth
@@ -237,9 +243,9 @@ export function MatchmakingMap({ state = 'search', pins = [], opponent, speed = 
       -1,
       false,
     )
-  }, [target, mapWidth, width, speed, reduced, offset, arrive])
+  }, [target, rise, mapWidth, width, speed, reduced, offset, lift, arrive])
 
-  const strip = useAnimatedStyle(() => ({ transform: [{ translateX: offset.value }] }))
+  const strip = useAnimatedStyle(() => ({ transform: [{ translateX: offset.value }, { translateY: lift.value }] }))
 
   return (
     <View
@@ -285,7 +291,7 @@ export function MatchmakingMap({ state = 'search', pins = [], opponent, speed = 
         <Animated.View
           entering={reduced ? undefined : LABEL_IN}
           pointerEvents="none"
-          style={{ position: 'absolute', left: 0, right: 0, top: latitude(opponent.lat) * height + tokens.space[3], alignItems: 'center' }}
+          style={{ position: 'absolute', left: 0, right: 0, top: latitude(foundLatitude(opponent.lat)) * height + tokens.space[3], alignItems: 'center' }}
         >
           <View style={{ paddingHorizontal: tokens.space[3], paddingVertical: tokens.space[1], borderRadius: radius.sm, backgroundColor: colors.text }}>
             <Text variant="caption" weight="600" color="bg">

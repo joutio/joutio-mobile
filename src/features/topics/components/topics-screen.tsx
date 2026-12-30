@@ -45,8 +45,10 @@ import { contentOfPages } from '@joutio/client/core'
 import {
   NO_STAFF_TOPIC_FILTER,
   STAFF_TOPIC_STATES,
+  DEFAULT_TOPIC_SORT,
   staffTopicFilterCount,
   staffTopicQuery,
+  TOPIC_SORTS,
   useStaffTopicsScreen,
   useTopicsScreen,
   type StaffTopicFilter,
@@ -65,12 +67,6 @@ import { categoryKey, t, useT } from '@/lib/i18n'
 import { errorText } from '@/lib/errors'
 import { router } from '@/shared/navigation/router'
 
-const SORTS = (): { value: TopicSort; label: string }[] => [
-  { value: 'POPULAR', label: t('topics.sortPopular') },
-  { value: 'MOST_PLAYED', label: t('topics.sortPlayed') },
-  { value: 'RECENT', label: t('topics.sortRecent') },
-]
-const DEFAULT_SORT: TopicSort = 'POPULAR'
 /** « Mes thèmes » (`sujets.md` § 2, 2026-11-13, remplace « Masquer les sujets suivis »). */
 const SCOPES = (): { value: TopicScope; label: string; icon: NonNullable<ListRowProps['icon']> }[] => [
   { value: 'ALL', label: t('topics.scopeAll'), icon: SquaresFourIcon },
@@ -147,7 +143,7 @@ export function TopicsScreen() {
 
   const [query, setQuery] = useState('')
   const [categories, setCategories] = useState<TopicCategory[]>([])
-  const [sort, setSort] = useState<TopicSort>(DEFAULT_SORT)
+  const [sort, setSort] = useState<TopicSort>(DEFAULT_TOPIC_SORT)
   const [scope, setScope] = useState<TopicScope>('ALL')
   const staff = useSessionScreen().data?.staff ?? false
   const [staffFilter, setStaffFilter] = useState(NO_STAFF_TOPIC_FILTER)
@@ -196,7 +192,7 @@ export function TopicsScreen() {
   const activeFilters = categories.length + Number(scope !== 'ALL') + (staff ? staffTopicFilterCount(staffFilter) : 0)
   const reset = () => {
     setCategories([])
-    setSort(DEFAULT_SORT)
+    setSort(DEFAULT_TOPIC_SORT)
     setScope('ALL')
     setStaffFilter(NO_STAFF_TOPIC_FILTER)
   }
@@ -205,7 +201,7 @@ export function TopicsScreen() {
 
   const remaining = first ? count - items.length : 0
   const remainingLabel = remaining > 0 ? `${remaining} ${remaining > 1 ? 'autres sujets' : 'autre sujet'}` : undefined
-  const sortLabel = SORTS().find((option) => option.value === sort)?.label ?? ''
+  const sortLabel = t(TOPIC_SORTS.find((option) => option.value === sort)?.label ?? 'topics.sortPlayed')
 
   // La recherche de l'écran s'arrête aux sujets : le pont vers la recherche globale, une fois tout parcouru.
   const bridge = search.length >= MIN_SEARCH_LENGTH && (
@@ -299,14 +295,14 @@ export function TopicsScreen() {
               <SectionHeader title={t('topics.sortBy')} />
               <ListGroup>
                 <RadioGroup label={t('topics.sortBy')}>
-                  {SORTS().map((option, index) => (
+                  {TOPIC_SORTS.map((option, index) => (
                     <ListRow
                       key={option.value}
-                      label={option.label}
+                      label={t(option.label)}
                       control="radio"
                       on={sort === option.value}
                       onToggle={() => setSort(option.value)}
-                      last={index === SORTS().length - 1}
+                      last={index === TOPIC_SORTS.length - 1}
                     />
                   ))}
                 </RadioGroup>

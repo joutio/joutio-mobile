@@ -16,12 +16,10 @@ import {
   ShieldCheckIcon,
   showDialog,
   SignOutIcon,
-  SquaresFourIcon,
   UserCircleIcon,
   useThemeStore,
 } from '@/design-system'
 import { useLogout } from '@/features/auth'
-import { useCatalogAccess } from '@/features/auth/hooks/use-catalog-access'
 import { useSessionScreen, useUpdateLanguage } from '@joutio/client/account'
 import { useModerationHomeScreen } from '@joutio/client/moderation'
 import { usePremiumSheet } from '@/features/premium/premium-store'
@@ -45,7 +43,6 @@ function ModerationRow() {
  */
 export function SettingsScreen() {
   const t = useT()
-  const catalogAccess = useCatalogAccess()
   const session = useSessionScreen().data
   const player = session?.player
   const saveLanguage = useUpdateLanguage()
@@ -176,11 +173,6 @@ export function SettingsScreen() {
       <Group>
         <ListRow icon={SignOutIcon} label={t('onboarding.ended.logout')} control="none" destructive onPress={confirmLogout} last />
       </Group>
-      {catalogAccess && (
-        <Group title="Dev">
-          <ListRow icon={SquaresFourIcon} label={t('mobile.settings.catalog')} control="chevron" onPress={() => router.push('/catalog')} last />
-        </Group>
-      )}
     </SettingsFrame>
   )
 }

@@ -23,9 +23,4 @@ export const config = {
   facebookAppId: process.env.EXPO_PUBLIC_FACEBOOK_APP_ID ?? '2122240041993058',
   /** Client Token **public** du SDK Facebook (embarqué dans toute app Facebook ; à rotationner chez Meta si besoin). */
   facebookClientToken: process.env.EXPO_PUBLIC_FACEBOOK_CLIENT_TOKEN ?? 'f738cf848ac1e463102db9d39f455872',
-  /**
-   * Catalogue des composants et aperçus, **première page** au lancement (phase de construction, 2026-11-04).
-   * `false` pour un build de production : l'app s'ouvre alors directement sur son parcours.
-   */
-  catalogEnabled: process.env.EXPO_PUBLIC_CATALOG !== 'false',
 } as const

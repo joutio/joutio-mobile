@@ -34,7 +34,7 @@ import {
   useTheme,
   WarningCircleIcon,
 } from '@/design-system'
-import { usePlayerScreen } from '@joutio/client/player'
+import { presenceLine, usePlayerScreen } from '@joutio/client/player'
 import { useSessionUserId } from '@/features/auth'
 import { titleLabel } from '@/features/profile/lib/format'
 import { dayLabel, formatNumber, tierLabel } from '@/features/topic/lib/format'
@@ -43,7 +43,6 @@ import { finishedMatches, matchOutcome, matchScore, openMatchResult } from '@/sh
 import { tierOf } from '@/shared/utils/tier'
 import { useBlockPlayer, useFollowPlayer } from '../hooks/use-social'
 import { confirmUnfollow } from '../lib/confirm-unfollow'
-import { presenceLine } from '../lib/presence'
 import { BlockPlayerDialog } from './block-player-dialog'
 import { ChallengePlayerSheet } from './challenge-player-sheet'
 import { useLanguage, useT } from '@/lib/i18n'
@@ -93,7 +92,7 @@ export function PlayerProfileScreen() {
   const openHistory = () =>
     router.push({ pathname: '/social/history', params: { opponentId: id, opponentName: player?.pseudonym, backLabel: t('history.backPlayer') } })
 
-  const seen = data ? presenceLine(data.presence, data.lastSeenAt) : ''
+  const seen = data ? presenceLine(data, t) : ''
   const played = (head?.played ?? 0) > 0
 
   const toggleFollow = () => {

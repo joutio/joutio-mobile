@@ -15,8 +15,6 @@ export interface CodeInputProps {
   error?: boolean
   /** Nom accessible. */
   label?: string
-  /** Force le focus (catalogue). */
-  focused?: boolean
   /** Focus à l'ouverture de l'écran. */
   autoFocus?: boolean
   disabled?: boolean
@@ -48,7 +46,6 @@ export function CodeInput({
   length = 6,
   error = false,
   label = t('ds.codeLabel'),
-  focused = false,
   autoFocus = false,
   disabled = false,
   loading = false,
@@ -58,7 +55,7 @@ export function CodeInput({
   const { colors, radius } = useTheme()
   const input = useRef<TextInputInstance>(null)
   const [hasFocus, setHasFocus] = useState(false)
-  const showCaret = (focused || hasFocus) && !error
+  const showCaret = hasFocus && !error
 
   const cells = (
     <Pressable

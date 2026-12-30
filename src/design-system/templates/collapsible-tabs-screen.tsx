@@ -1,6 +1,6 @@
 import { BarProgressProvider } from '../lib/bar-progress'
 import { Image } from 'expo-image'
-import { GlassBackground } from '../atoms/glass'
+import { BottomBar } from '../organisms/bottom-bar'
 import { TopBannerFrame, useScreenTopInset } from '../organisms/top-banner'
 import { memo, useState, type ReactNode, type Ref } from 'react'
 import { Platform, SectionList, StyleSheet, View } from 'react-native'
@@ -15,7 +15,6 @@ import {
 import Animated, { useAnimatedStyle, useDerivedValue, useSharedValue, type SharedValue } from 'react-native-reanimated'
 import { useReducedMotion } from '../motion'
 import { Segmented } from '../atoms/segmented'
-import { HAIRLINE } from '../theme/hairline'
 import { useTheme } from '../theme/theme-provider'
 import { tokens } from '../tokens.generated'
 import { TOP_BAR_HEIGHT } from '../lib/top-bar'
@@ -424,21 +423,9 @@ export function CollapsibleTabsScreen<T extends string>({
 
       <FloatingSlot bottom={bottomInset + (bottomBarContent ? bottomBarHeight : 0)}>{floatingContent}</FloatingSlot>
       {bottomBarContent && (
-        <View
-          onLayout={(event) => setBottomBarHeight(event.nativeEvent.layout.height)}
-          style={{
-            position: 'absolute',
-            left: 0,
-            right: 0,
-            bottom: 0,
-            paddingBottom: bottomInset,
-            borderTopWidth: HAIRLINE,
-            borderTopColor: colors.border,
-          }}
-        >
-          <GlassBackground />
+        <BottomBar onLayout={(event) => setBottomBarHeight(event.nativeEvent.layout.height)} style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}>
           {bottomBarContent}
-        </View>
+        </BottomBar>
       )}
     </TopBannerFrame>
   )

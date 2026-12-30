@@ -5,6 +5,7 @@ import { useKeyboardState } from 'react-native-keyboard-controller'
 import { FieldRevealContext } from '../lib/field-reveal'
 import { KeyboardGapContext } from '../lib/keyboard-gap'
 import { withActivePageScrollsToTop } from '../lib/tab-page'
+import { BottomActions } from '../organisms/bottom-bar'
 import { TabsScrollView } from '../organisms/tabs-scroll-view'
 import { tokens } from '../tokens.generated'
 import { Screen } from './screen'
@@ -115,7 +116,7 @@ export function FormScreen<T extends string>({
       stickyBottomBar={!fieldToolbar}
       fieldToolbar={fieldToolbar}
       scroll={!tabs && !fill}
-      bottomBar={<View style={{ gap: tokens.space[3], paddingHorizontal: tokens.space[5], paddingVertical: tokens.space[3] }}>{footer}</View>}
+      bottomBar={<BottomActions>{footer}</BottomActions>}
       overlay={overlay}
       contentStyle={
         tabs || fill ? undefined : { gap: tokens.space[5], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[3], paddingBottom: tokens.space[7] }

@@ -25,15 +25,14 @@ un nouveau dev build.
 
 ```
 src/
-  app/            routes expo-router (couche mince) : (auth), (app) [(tabs) + tâches ciblées], (dev), j|p|t/[id], join/[roomId]
-  design-system/  traduction native du lab (sans import de app/ ni dev/), rangée comme lui : atoms/, molecules/,
+  app/            routes expo-router (couche mince) : (auth), (app) [(tabs) + tâches ciblées], j|p|t/[id], join/[roomId]
+  design-system/  traduction native du lab (sans import de app/), rangée comme lui : atoms/, molecules/,
                   organisms/ (MorphingHeader, JoTabBar, MobileSheet, ToastHost…), templates/ (Screen, FormScreen,
                   ParallaxScreen, CollapsibleTabsScreen), lib/, theme/, vendor/ (Reacticx), tokens.generated.*
   features/<f>/   components/ hooks/ lib/ index.ts
   lib/            config, endpoints, auth (jetons, refresh), api-client (`HttpClient` de la lib), i18n, realtime (horloge
                   serveur, `realtime` : `createRealtime` de la lib)
   shared/         navigation (router protégé), stores, hooks, avatar, utils
-  dev/            démos du catalogue (staff seulement)
 modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package (réappliqués au postinstall)
 ```
 
@@ -119,7 +118,8 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
   - Course ajoutée seulement à un contenu qui déborde de moins que le titre (`useTitleRoom`, patch des onglets) : un
     contenu qui tient, un état vide ou en échec ne défile pas et reste centré (`flexGrow: 1`, `EmptyState`). Le
     repli d'un titre est une seule courbe (`collapseScale`).
-- **Actions en bas d'écran** : toujours dans la barre basse (`Screen` `bottomBar`, `FormScreen` `footer`). Elle agit : ce qui ouvre un
+- **Actions en bas d'écran** : toujours dans la barre basse (`Screen` `bottomBar`, `FormScreen` `footer`), les boutons dans
+  `BottomActions`. Les trois gabarits posent la même `BottomBar` (filet, fond, zone sûre). Elle agit : ce qui ouvre un
   écran est une ligne de liste à chevron. Trois
   exceptions, celles du lab : Connexion, carte « Aucun adversaire trouvé », page 1 du Résultat.
 - **Onglets** (barre principale et onglets internes) : les écrans restent montés, une bascule ne rend que ce qui change.
@@ -250,8 +250,6 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
 - **Éditer le profil** (`(app)/edit-profile`, `index` et `avatar`) : une pile, un brouillon. Mon avatar **valide** son choix
   (`useAvatarDraft`), Éditer le profil enregistre tout.
 - Grilles de vignettes (Sujets, Médias) : `shared/utils/tile-grid.ts`, colonnes, décalage et pages en rangées pleines.
-- Le catalogue des composants est accessible depuis Réglages › Dev, pour un compte **staff**
-  seulement (`staff` de la session, `EXPO_PUBLIC_CATALOG`).
 - **Modération** (`(app)/moderation`) : protégée par `staff` de la session dans le layout `(app)`, sans barre d'onglets.
   Les Signalements d'une question sont un seul rendu, `QuestionReportsView`, pour l'équipe du sujet et pour le staff, qui n'en
   lisent pas le même dossier ; la fiche de l'auteur d'un signalement a sa route dans chacune des
@@ -261,7 +259,7 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
   (`players/[userId]/[past]`). Une décision a son écran (`players/[userId]/{suspension,reinstatement,closure}`, la dernière pour
   un signalement ou pour tous), ouvert selon les `actions` du dossier. Contenus signalés comme illicites : `notices[/[id][/decision]]`, avec `topicId`
   quand ils s'ouvrent depuis Mon sujet. Une alerte ouvre `reports/[reportId]`, remplacé par le dossier du joueur, ou le contenu signalé.
-  Images stockées : `media` et `media/object` (`key`) ; la place qu'elles prennent : `storage`.
+  Images stockées : `media` et `media/object` (`key`) ; la place qu'elles prennent : `storage`. Bugs signalés : `bugs[/[id]]` ; on les signale depuis Aide et à propos (`(app)/report/bug`).
   Premium s'y lit sans aucun bouton : le staff le donne et le retire sur le web seulement (`tests/staff-premium.test.cjs`).
 
 ## Configuration

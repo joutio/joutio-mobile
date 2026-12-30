@@ -5,6 +5,7 @@ import { useEffect } from 'react'
 import { View } from 'react-native'
 import {
   Avatar,
+  BottomActions,
   Button,
   EmptyState,
   LightningIcon,
@@ -123,33 +124,31 @@ function JoinContent({ roomId, signedIn }: { roomId: string; signedIn?: SignedIn
     )
 
   const actions = (
-    <View style={[COLUMN, { gap: tokens.space[3] }]}>
-      <Button full icon={LightningIcon} disabled={signedIn?.loading} onPress={join}>
-        {signedIn ? t('join.join') : t('join.signIn')}
-      </Button>
-      {!signedIn && (
-        <Text variant="caption" color="muted" align="center">
-          {t('join.noAccount')}
-        </Text>
-      )}
-      {countdown && (
-        <Text variant="caption" color="muted" align="center">
-          {t('join.expiresIn')}{' '}
-          <Text variant="caption" color="muted" mono>
-            {countdown}
+    <BottomActions>
+      <View style={[COLUMN, { gap: tokens.space[3] }]}>
+        <Button full icon={LightningIcon} disabled={signedIn?.loading} onPress={join}>
+          {signedIn ? t('join.join') : t('join.signIn')}
+        </Button>
+        {!signedIn && (
+          <Text variant="caption" color="muted" align="center">
+            {t('join.noAccount')}
           </Text>
-        </Text>
-      )}
-    </View>
+        )}
+        {countdown && (
+          <Text variant="caption" color="muted" align="center">
+            {t('join.expiresIn')}{' '}
+            <Text variant="caption" color="muted" mono>
+              {countdown}
+            </Text>
+          </Text>
+        )}
+      </View>
+    </BottomActions>
   )
 
   if (!signedIn)
     return (
-      <Screen
-        header={header}
-        contentStyle={{ flexGrow: 1, paddingHorizontal: tokens.space[5] }}
-        bottomBar={<View style={{ paddingHorizontal: tokens.space[5], paddingVertical: tokens.space[3] }}>{actions}</View>}
-      >
+      <Screen header={header} contentStyle={{ flexGrow: 1, paddingHorizontal: tokens.space[5] }} bottomBar={actions}>
         <EmptyState icon={LightningIcon} title={t('join.invited')} description={t('join.rules')} />
       </Screen>
     )
@@ -165,7 +164,13 @@ function JoinContent({ roomId, signedIn }: { roomId: string; signedIn?: SignedIn
         // 24 pt jusqu'au pseudonyme : le cadre de rang déborde de l'avatar.
         <View style={{ marginBottom: tokens.space[5] }}>
           {host ? (
-            <Avatar name={host.player.pseudonym} src={playerAvatar(host.player)} tier={host.rating != null ? tierOf(host.rating) : undefined} size="preview" decorative />
+            <Avatar
+              name={host.player.pseudonym}
+              src={playerAvatar(host.player)}
+              tier={host.rating != null ? tierOf(host.rating) : undefined}
+              size="preview"
+              decorative
+            />
           ) : (
             <Skeleton shape="circle" width={140} />
           )}
