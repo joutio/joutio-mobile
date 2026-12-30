@@ -1,3 +1,9 @@
+## [0.38.0](https://github.com/joutio/joutio-mobile/compare/v0.37.0...v0.38.0) (2026-12-30)
+
+### Features
+
+* expand the search from the top bar, rework profile and settings, add stored media ([fa9d9a3](https://github.com/joutio/joutio-mobile/commit/fa9d9a3754c250bc739d1bbda47220ac4837e301))
+
 ## [0.37.0](https://github.com/joutio/joutio-mobile/compare/v0.36.0...v0.37.0) (2026-12-29)
 
 ### Features
