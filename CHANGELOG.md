@@ -1,3 +1,9 @@
+## [0.39.0](https://github.com/joutio/joutio-mobile/compare/v0.38.0...v0.39.0) (2026-12-30)
+
+### Features
+
+* search the games and Social, and delete a player account ([94c2d1c](https://github.com/joutio/joutio-mobile/commit/94c2d1ce158263a84befd896a0264d2fe1e0fc53))
+
 ## [0.38.0](https://github.com/joutio/joutio-mobile/compare/v0.37.0...v0.38.0) (2026-12-30)
 
 ### Features
