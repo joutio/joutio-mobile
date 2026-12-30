@@ -1,3 +1,9 @@
+## [0.42.0](https://github.com/joutio/joutio-mobile/compare/v0.41.1...v0.42.0) (2026-12-30)
+
+### Features
+
+* sort the received challenges by expiry or by date ([36e76f9](https://github.com/joutio/joutio-mobile/commit/36e76f96c8ac1dedd9d8fe243a78a3988a3a6b89))
+
 ## [0.41.1](https://github.com/joutio/joutio-mobile/compare/v0.41.0...v0.41.1) (2026-12-30)
 
 ### Bug Fixes
