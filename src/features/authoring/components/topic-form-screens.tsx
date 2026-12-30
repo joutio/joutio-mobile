@@ -342,6 +342,7 @@ function TitlesForm({
       subtitle={topicName}
       back={t('pending.topic')}
       onBack={back}
+      fieldToolbar
       footer={
         <Button
           full

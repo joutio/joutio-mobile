@@ -34,7 +34,7 @@ export interface FormScreenProps<T extends string = string> {
   /** Nom de la page précédente : nom accessible du retour. */
   back: string
   onBack: () => void
-  /** Action d'envoi, en bas de l'écran et au-dessus du clavier. */
+  /** Action d'envoi, en bas de l'écran ; au-dessus du clavier quand l'écran n'a qu'un champ. */
   footer: ReactNode
   /** Feuilles de choix et dialogues. */
   overlay?: ReactNode
@@ -42,7 +42,7 @@ export interface FormScreenProps<T extends string = string> {
   tabs?: FormTabs<T>
   /** Les enfants occupent l’écran et gèrent leur défilement (onglets à pastilles). */
   fill?: boolean
-  /** Barre ‹ › OK au-dessus du clavier. */
+  /** Plusieurs champs : barre ‹ › OK au-dessus du clavier, qui couvre l'envoi le temps de la saisie. */
   fieldToolbar?: boolean
   children?: ReactNode
 }
@@ -89,7 +89,7 @@ function FormPage({ children }: { children: ReactNode }) {
 
 /**
  * Écran de formulaire (`formulaires.md` § FormScreen) : tout ce qui se saisit ou s'envoie a son écran, jamais une feuille.
- * Grand titre à chevron, champs qui défilent, envoi collé en bas et au-dessus du clavier, sans barre d'onglets. La saisie
+ * Grand titre à chevron, champs qui défilent, envoi collé en bas, sans barre d'onglets. La saisie
  * des onglets est tenue par le formulaire : elle est conservée d'une page à l'autre.
  */
 export function FormScreen<T extends string>({
@@ -101,7 +101,7 @@ export function FormScreen<T extends string>({
   overlay,
   tabs,
   fill = false,
-  fieldToolbar,
+  fieldToolbar = false,
   children,
 }: FormScreenProps<T>) {
   return (
@@ -112,7 +112,7 @@ export function FormScreen<T extends string>({
       onBack={onBack}
       // Contenu qui ne défile pas d'un bloc (aperçu fixe au-dessus d'onglets) : le titre reste dans la barre.
       compact={fill}
-      stickyBottomBar
+      stickyBottomBar={!fieldToolbar}
       fieldToolbar={fieldToolbar}
       scroll={!tabs && !fill}
       bottomBar={<View style={{ gap: tokens.space[3], paddingHorizontal: tokens.space[5], paddingVertical: tokens.space[3] }}>{footer}</View>}

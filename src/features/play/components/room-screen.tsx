@@ -103,7 +103,7 @@ export function RoomScreen() {
           title={t('room.presenceError')}
           description={errorText(screen.error)}
           action={
-            <Button style={{ alignSelf: 'center' }} loading={screen.isRefetching} onPress={() => void screen.refetch()}>
+            <Button loading={screen.isRefetching} onPress={() => void screen.refetch()}>
               {t('callback.retry')}
             </Button>
           }
@@ -287,7 +287,7 @@ function Ended({ title, description }: { title: string; description: string }) {
           title={title}
           description={description}
           action={
-            <Button style={{ alignSelf: 'center' }} onPress={() => router.back()}>
+            <Button onPress={() => router.back()}>
               {t('topic.back')}
             </Button>
           }

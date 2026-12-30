@@ -254,7 +254,7 @@ export function QuestionReportsView({ back, name, current, onSelect, dossier, qu
           title={t('workshop.allDone')}
           description={doneText}
           action={
-            <Button style={{ alignSelf: 'center' }} onPress={() => router.back()}>
+            <Button onPress={() => router.back()}>
               {t('topic.back')}
             </Button>
           }
@@ -269,7 +269,7 @@ export function QuestionReportsView({ back, name, current, onSelect, dossier, qu
           title={t('workshop.reportsUnavailable')}
           description={errorText(query.error)}
           action={
-            <Button style={{ alignSelf: 'center' }} onPress={() => void query.refetch()}>
+            <Button onPress={() => void query.refetch()}>
               {t('callback.retry')}
             </Button>
           }

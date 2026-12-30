@@ -37,11 +37,11 @@ const TITLE_PADDING = 11
 const FIT_AT = 0.3
 
 const GUTTER = tokens.space[5]
-const LEFT_EDGE = tokens.space[3]
+const LEFT_EDGE = tokens.space[4]
 const RIGHT_EDGE = tokens.space[4]
 const GAP = tokens.space[3]
 /** Écart entre l'action de gauche (retour) et le titre replié. */
-const TITLE_GAP = tokens.space[2]
+const TITLE_GAP = tokens.space[4]
 
 /** Côté d'un `BarButton`. */
 const BUTTON = 44
@@ -307,7 +307,16 @@ export function MorphingHeader({ title, subtitle, badge, scrollY, back, onBack, 
           onClose={opening.close}
           onFocus={opening.onFocus}
           onBlur={opening.onBlur}
-          filter={search.filter}
+          onSubmit={opening.hideKeyboard}
+          filter={
+            search.filter && {
+              ...search.filter,
+              onPress: () => {
+                opening.hideKeyboard()
+                search.filter?.onPress()
+              },
+            }
+          }
           placeholder={search.placeholder}
           label={search.label}
           inputRef={input}

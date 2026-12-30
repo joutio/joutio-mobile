@@ -53,7 +53,7 @@ export function StreakTab({ activity }: { activity: ReturnType<typeof useStreakS
           title={t('streak.error')}
           description={errorText(activity.error)}
           action={
-            <Button style={{ alignSelf: 'center' }} loading={activity.isRefetching} onPress={() => void activity.refetch()}>
+            <Button loading={activity.isRefetching} onPress={() => void activity.refetch()}>
               {t('callback.retry')}
             </Button>
           }

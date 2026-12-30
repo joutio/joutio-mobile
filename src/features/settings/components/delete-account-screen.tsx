@@ -38,7 +38,7 @@ export function DeleteAccountScreen() {
           title={t('deletion.done')}
           description={t('deletion.doneText')}
           action={
-            <Button style={{ alignSelf: 'center' }} loading={logout.isPending} onPress={() => logout.mutate()}>
+            <Button loading={logout.isPending} onPress={() => logout.mutate()}>
               {t('deletion.finish')}
             </Button>
           }

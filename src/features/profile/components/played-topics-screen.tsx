@@ -53,7 +53,7 @@ export function PlayedTopicsScreen() {
           title={t('profile.topicsError')}
           description={errorText(topics.error)}
           action={
-            <Button style={{ alignSelf: 'center' }} loading={topics.isRefetching} onPress={() => void topics.refetch()}>
+            <Button loading={topics.isRefetching} onPress={() => void topics.refetch()}>
               {t('callback.retry')}
             </Button>
           }

@@ -106,7 +106,7 @@ export function TitlesScreen() {
           title={t('profile.titlesError')}
           description={errorText(titles.error)}
           action={
-            <Button style={{ alignSelf: 'center' }} loading={titles.isRefetching} onPress={() => void titles.refetch()}>
+            <Button loading={titles.isRefetching} onPress={() => void titles.refetch()}>
               {t('callback.retry')}
             </Button>
           }
@@ -120,7 +120,6 @@ export function TitlesScreen() {
         description={t('titles.notFoundText')}
         action={
           <Button
-            style={{ alignSelf: 'center' }}
             onPress={() => {
               reset()
               setTyped('')

@@ -3,6 +3,7 @@ import { View, type StyleProp, type ViewStyle } from 'react-native'
 import type { Icon } from '../icons'
 import { useTheme } from '../theme/theme-provider'
 import { tokens } from '../tokens.generated'
+import { ButtonAlignContext } from '../atoms/button'
 import { Text } from '../atoms/text'
 
 export interface EmptyStateProps {
@@ -55,7 +56,11 @@ export function EmptyState({ icon: IconComponent, title, description, action, st
           {description}
         </Text>
       )}
-      {action && <View style={{ alignSelf: 'stretch', marginTop: tokens.space[3] }}>{action}</View>}
+      {action && (
+        <ButtonAlignContext.Provider value="center">
+          <View style={{ alignSelf: 'stretch', marginTop: tokens.space[3] }}>{action}</View>
+        </ButtonAlignContext.Provider>
+      )}
     </View>
   )
 }

@@ -183,6 +183,7 @@ export function EditProfileScreen() {
       title={t('profile.edit')}
       back={t(from === 'settings' ? 'profile.settings' : 'nav.profile')}
       onBack={() => router.back()}
+      fieldToolbar
       footer={
         <Button full size="L" loading={saving} disabled={!dirty || !pseudonymOk || !isValid || uploading || saving} onPress={() => void save()}>
           {t('settings.save')}

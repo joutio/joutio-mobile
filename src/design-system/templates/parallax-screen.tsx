@@ -168,8 +168,7 @@ export function CompactBarRow({ back = true, onBack, actions, onRightWidth }: Co
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        paddingLeft: tokens.space[3],
-        paddingRight: tokens.space[4],
+        paddingHorizontal: tokens.space[4],
       }}
     >
       <View>{back && <BarBackButton label={t('topic.back')} onPress={onBack} />}</View>
@@ -193,7 +192,7 @@ const HERO_FIT_AT = 0.5
  */
 function useHeroTitleRoom(back: boolean, rightWidth: number) {
   const { width: screen } = useWindowDimensions()
-  const collapsedX = back ? tokens.space[3] + 44 + tokens.space[2] : tokens.space[5]
+  const collapsedX = back ? tokens.space[4] + 44 + tokens.space[4] : tokens.space[5]
   const rightEdge = rightWidth > 0 ? rightWidth + tokens.space[4] + tokens.space[3] : tokens.space[5]
   const limit = screen - rightEdge
   return { collapsedX, limit, large: screen - 2 * tokens.space[5], room: limit - collapsedX }

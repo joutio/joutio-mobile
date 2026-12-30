@@ -30,9 +30,9 @@ import { useRecentSearches, useSuggestions } from './use-search'
 import { useT } from '@/lib/i18n'
 import { errorText } from '@/lib/errors'
 
-export type SearchStack = 'home' | 'topics'
+export type SearchStack = 'home' | 'topics' | 'social'
 
-const PLAYER_PATH = { home: '/home/player/[id]', topics: '/topics/player/[id]' } as const
+const PLAYER_PATH = { home: '/home/player/[id]', topics: '/topics/player/[id]', social: '/social/player/[id]' } as const
 
 /** Un sujet trouvé : la ligne ouvre sa fiche dans la pile de l'onglet. */
 function TopicResult({ topic, stack, last, onOpen }: { topic: TopicItem; stack: SearchStack; last: boolean; onOpen: (label: string) => void }) {
@@ -132,7 +132,7 @@ export function SearchScreen({ stack }: { stack: SearchStack }) {
           title={t('mobile.search.failed')}
           description={errorText(results.error)}
           action={
-            <Button style={{ alignSelf: 'center' }} loading={results.isRefetching} onPress={() => void results.refetch()}>
+            <Button loading={results.isRefetching} onPress={() => void results.refetch()}>
               {t('callback.retry')}
             </Button>
           }
@@ -173,7 +173,7 @@ export function SearchScreen({ stack }: { stack: SearchStack }) {
           value={query}
           onChange={setQuery}
           onClose={() => router.back()}
-          closeLabel={t('ds.backTo', { back: t(stack === 'home' ? 'nav.home' : 'nav.topics') })}
+          closeLabel={t('ds.backTo', { back: t(`nav.${stack}`) })}
           placeholder={t('search.placeholder')}
           label={t('search.label')}
           autoFocus={!q}

@@ -90,7 +90,7 @@ export function DuelResult({ gameId, celebrate = true }: DuelResultProps) {
           description={errorText(result.error)}
           action={
             <View style={{ gap: tokens.space[3], alignSelf: 'stretch' }}>
-              <Button style={{ alignSelf: 'center' }} loading={result.isRefetching} onPress={() => void result.refetch()}>
+              <Button loading={result.isRefetching} onPress={() => void result.refetch()}>
                 {t('callback.retry')}
               </Button>
               <Button variant="plain" tone="neutral" onPress={() => router.back()}>
@@ -187,9 +187,9 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
       <TopBannerFrame style={{ backgroundColor: colors.bg }}>
         <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: screenTop }}>
           <View
-            style={{ height: TOP_BAR_HEIGHT, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: tokens.space[3] }}
+            style={{ height: TOP_BAR_HEIGHT, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: tokens.space[4] }}
           >
-            <View style={{ flexDirection: 'row', gap: tokens.space[2] }}>
+            <View style={{ flexDirection: 'row', gap: tokens.space[3] }}>
               {!bot && !cancelled && (
                 <>
                   {RESULT_CHAT_ENABLED && (

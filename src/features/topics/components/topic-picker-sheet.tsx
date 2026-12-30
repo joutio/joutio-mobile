@@ -79,7 +79,7 @@ export function TopicPickerSheet({
           title={t('topics.errorTitle')}
           description={errorText(topics.error)}
           action={
-            <Button style={{ alignSelf: 'center' }} loading={topics.isRefetching} onPress={() => void topics.refetch()}>
+            <Button loading={topics.isRefetching} onPress={() => void topics.refetch()}>
               {t('callback.retry')}
             </Button>
           }

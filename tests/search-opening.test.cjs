@@ -141,6 +141,11 @@ function harness(text = 'Napoléon') {
       field.onBlur()
       return render()
     },
+    hideKeyboard() {
+      field.hideKeyboard()
+      if (!focused) field.onBlur()
+      return render()
+    },
     emit(name) {
       listeners.get(name)?.()
       return render()
@@ -214,6 +219,20 @@ test('sortir du champ referme une recherche vide, et garde un texte saisi', () =
   typed.blur()
   assert.equal(typed.flush().searching, true)
   assert.equal(typed.query, 'Napoléon')
+})
+
+test('Entrée et Filtres rangent le clavier et gardent la recherche ouverte, même vide', () => {
+  const h = harness('')
+  h.focus()
+  h.emit('keyboardDidShow')
+  h.hideKeyboard()
+  h.emit('keyboardDidHide')
+  assert.equal(h.flush().searching, true)
+  assert.equal(h.blurCount, 1)
+  // Le champ repris puis quitté la referme de nouveau.
+  h.focus()
+  h.blur()
+  assert.equal(h.flush().searching, false)
 })
 
 test('ranger le clavier de ce champ referme une recherche vide', () => {

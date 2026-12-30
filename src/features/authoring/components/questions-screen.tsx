@@ -23,6 +23,7 @@ import {
   tokens,
   WarningCircleIcon,
 } from '@/design-system'
+import { useSessionScreen } from '@joutio/client/account'
 import { contentOfPages } from '@joutio/client/core'
 import {
   useWorkshopQuestionsScreen,
@@ -45,6 +46,7 @@ const PAGE_SIZE = 10
 type QuestionSort = NonNullable<WorkshopQuestionFilters['sort']>
 type StatusFilter = 'ALL' | QuestionStatus
 type TranslationFilter = 'ALL' | 'TRANSLATED' | 'UNTRANSLATED'
+type ImageFilter = 'ALL' | 'WITH' | 'WITHOUT'
 
 const SORTS: readonly { value: QuestionSort; label: MessageKey }[] = [
   { value: 'RECENT', label: 'workshop.sortRecent' },
@@ -63,6 +65,11 @@ const STATUS_FILTERS: readonly { value: StatusFilter; label: MessageKey }[] = [
   { value: 'ARCHIVED', label: STATUS_LABEL.ARCHIVED },
 ]
 
+const IMAGE_FILTERS: readonly { value: ImageFilter; label: MessageKey }[] = [
+  { value: 'ALL', label: 'workshop.imageAll' },
+  { value: 'WITH', label: 'workshop.withImage' },
+  { value: 'WITHOUT', label: 'workshop.withoutImage' },
+]
 const TRANSLATION_FILTERS: readonly { value: TranslationFilter; label: MessageKey }[] = [
   { value: 'ALL', label: 'workshop.translationAll' },
   { value: 'TRANSLATED', label: 'workshop.translated' },
@@ -139,12 +146,14 @@ export function QuestionsScreen() {
   // Mon sujet ouvre la liste d'un rédacteur déjà filtrée sur un statut.
   const [status, setStatus] = useState<StatusFilter>(() => STATUS_FILTERS.find((option) => option.value === params.status)?.value ?? 'ALL')
   const [translation, setTranslation] = useState<TranslationFilter>('ALL')
+  const [image, setImage] = useState<ImageFilter>('ALL')
   const [sort, setSort] = useState<QuestionSort>('RECENT')
   const [filterOpen, setFilterOpen] = useState(false)
   const list = useWorkshopQuestionsScreen(topicId, {
     q: q || undefined,
     status: status === 'ALL' ? undefined : status,
     translated: translation === 'ALL' ? undefined : translation === 'TRANSLATED',
+    illustrated: image === 'ALL' ? undefined : image === 'WITH',
     sort,
     size: PAGE_SIZE,
   })
@@ -153,16 +162,18 @@ export function QuestionsScreen() {
   const total = first?.page.totalElements ?? 0
   const draft = (first?.status ?? 'DRAFT') === 'DRAFT'
   const ceiling = first?.questions ?? { count: 0, max: 0 }
-  // Au plafond de Premium, l'ajout se désactive ; sans Premium, le refus de theme ouvre la feuille Premium.
-  const atCeiling = quota?.premium === true && ceiling.count >= ceiling.max
+  const staff = useSessionScreen().data?.staff ?? false
+  // Au plafond de Premium, l'ajout se désactive ; sans Premium, le refus du serveur ouvre la feuille Premium. Le staff n'a pas de plafond.
+  const atCeiling = !staff && quota?.premium === true && ceiling.count >= ceiling.max
   const canAdd = first?.actions.includes('ADD_QUESTION') === true && !atCeiling
   const sorts = SORTS.filter((option) => !draft || option.value !== 'MOST_REPORTED')
-  const activeFilters = Number(status !== 'ALL') + Number(translation !== 'ALL')
+  const activeFilters = Number(status !== 'ALL') + Number(translation !== 'ALL') + Number(image !== 'ALL')
   const searching = q !== '' || activeFilters > 0
   const source = pagedQuery(list)
   const reset = () => {
     setStatus('ALL')
     setTranslation('ALL')
+    setImage('ALL')
     setSort('RECENT')
   }
   const add = () => openQuestionEditor(topicId)
@@ -183,7 +194,7 @@ export function QuestionsScreen() {
           title={t('workshop.questionsError')}
           description={errorText(list.error)}
           action={
-            <Button style={{ alignSelf: 'center' }} loading={list.isRefetching} onPress={() => void list.refetch()}>
+            <Button loading={list.isRefetching} onPress={() => void list.refetch()}>
               {t('callback.retry')}
             </Button>
           }
@@ -278,6 +289,12 @@ export function QuestionsScreen() {
               options={TRANSLATION_FILTERS.map((option) => ({ ...option, label: t(option.label) }))}
               value={translation}
               onChange={setTranslation}
+            />
+            <FilterOptions
+              label={t('workshop.image')}
+              options={IMAGE_FILTERS.map((option) => ({ ...option, label: t(option.label) }))}
+              value={image}
+              onChange={setImage}
             />
           </View>
         </MobileSheet>

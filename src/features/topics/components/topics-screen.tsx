@@ -231,7 +231,7 @@ export function TopicsScreen() {
         title={t('topics.errorTitle')}
         description={errorText(topics.error)}
         action={
-          <Button style={{ alignSelf: 'center' }} loading={topics.isRefetching} onPress={() => void topics.refetch()}>
+          <Button loading={topics.isRefetching} onPress={() => void topics.refetch()}>
             {t('callback.retry')}
           </Button>
         }
@@ -243,7 +243,6 @@ export function TopicsScreen() {
         description={t(nothingToDo ? (staffFilter.reported ? 'topics.reportedText' : 'topics.todoText') : 'topics.emptyText')}
         action={
           <Button
-            style={{ alignSelf: 'center' }}
             onPress={() => {
               reset()
               setQuery('')

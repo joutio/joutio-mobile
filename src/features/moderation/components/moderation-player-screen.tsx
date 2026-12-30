@@ -4,6 +4,7 @@ import {
   staffPlayerName,
   staffUntil,
   suspensionReason,
+  useDeletePlayer,
   useStaffPlayerScreen,
   type StaffPlayerScreen,
 } from '@joutio/client/moderation'
@@ -26,13 +27,16 @@ import {
   Screen,
   SectionHeader,
   ShieldCheckIcon,
+  showDialog,
   Skeleton,
   Text,
+  toast,
   tokens,
+  TrashIcon,
   UserIcon,
   WarningCircleIcon,
 } from '@/design-system'
-import { errorText } from '@/lib/errors'
+import { errorText, toastError } from '@/lib/errors'
 import { useLanguage, useT } from '@/lib/i18n'
 import { router } from '@/shared/navigation/router'
 import { playerAvatar } from '@/shared/utils/avatar'
@@ -170,7 +174,36 @@ export function ModerationPlayerScreen() {
   const language = useLanguage()
   const { userId, from } = useLocalSearchParams<{ userId: string; from?: 'player' | 'notifications' }>()
   const { data, isError, error, isRefetching, refetch } = useStaffPlayerScreen(userId)
+  const remove = useDeletePlayer(userId)
   const known = data && data.account.status !== 'DELETED' ? data : undefined
+  const name = known && staffPlayerName(known.account.status, known.profile?.player.pseudonym, t)
+  // La suppression quitte l'écran : le dialogue la porte.
+  const confirmDeletion = () =>
+    showDialog({
+      title: t('moderation.deletePlayerTitle', { name: name ?? '' }),
+      message: t('moderation.deletePlayerText'),
+      tone: 'danger',
+      icon: TrashIcon,
+      actions: [
+        {
+          label: t('moderation.deletePlayerConfirm'),
+          variant: 'filled',
+          tone: 'destructive',
+          onPress: () =>
+            remove().then(
+              () => {
+                toast.success(t('moderation.deletePlayerDone'))
+                router.back()
+              },
+              (failure: unknown) => {
+                toastError(failure, t('moderation.deletePlayerError'))
+                throw failure
+              },
+            ),
+        },
+        { label: t('common.cancel'), variant: 'plain', tone: 'neutral' },
+      ],
+    })
   const content = () => {
     if (!data)
       return isError ? (
@@ -179,7 +212,7 @@ export function ModerationPlayerScreen() {
           title={t('moderation.fileError')}
           description={errorText(error)}
           action={
-            <Button style={{ alignSelf: 'center' }} loading={isRefetching} onPress={() => void refetch()}>
+            <Button loading={isRefetching} onPress={() => void refetch()}>
               {t('common.retry')}
             </Button>
           }
@@ -202,12 +235,21 @@ export function ModerationPlayerScreen() {
   }
   return (
     <Screen
-      title={known ? staffPlayerName(known.account.status, known.profile?.player.pseudonym, t) : t('moderation.file')}
+      title={name ?? t('moderation.file')}
       subtitle={known?.account.email}
       badge={known?.profile?.player.premium ? <PremiumBadge size={22} /> : undefined}
       back={t(from === 'player' ? 'player.title' : from === 'notifications' ? 'home.notifications' : 'search.players')}
       onBack={() => router.back()}
       onRefresh={() => refetch()}
+      bottomBar={
+        known?.actions.includes('DELETE') ? (
+          <View style={{ paddingHorizontal: tokens.space[5], paddingVertical: tokens.space[3] }}>
+            <Button full size="L" variant="tinted" tone="destructive" icon={TrashIcon} onPress={confirmDeletion}>
+              {t('moderation.deletePlayer')}
+            </Button>
+          </View>
+        ) : undefined
+      }
       contentStyle={{ flexGrow: 1, gap: tokens.space[7], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[3], paddingBottom: tokens.space[7] }}
     >
       {content()}

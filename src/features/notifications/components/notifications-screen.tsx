@@ -117,7 +117,7 @@ export function NotificationsScreen() {
                     title={t('notifications.errorTitle')}
                     description={errorText(list.error)}
                     action={
-                      <Button style={{ alignSelf: 'center' }} loading={list.isRefetching} onPress={() => void list.refetch()}>
+                      <Button loading={list.isRefetching} onPress={() => void list.refetch()}>
                         {t('callback.retry')}
                       </Button>
                     }

@@ -82,7 +82,7 @@ export function ProfileScreen() {
           title={t('profile.error')}
           description={errorText(screen.error)}
           action={
-            <Button style={{ alignSelf: 'center' }} loading={screen.isRefetching} onPress={() => void screen.refetch()}>
+            <Button loading={screen.isRefetching} onPress={() => void screen.refetch()}>
               {t('callback.retry')}
             </Button>
           }

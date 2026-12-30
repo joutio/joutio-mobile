@@ -27,6 +27,8 @@ export interface SearchBarProps {
   closeLabel?: string
   onFocus?: () => void
   onBlur?: () => void
+  /** Entrée : le clavier se range. */
+  onSubmit?: () => void
   /** Filtres, à droite du champ. */
   filter?: SearchFilter
   placeholder?: string
@@ -40,7 +42,7 @@ export interface SearchBarProps {
 
 const BUTTON = 44
 /** Bords de la barre (`MorphingHeader`). */
-const LEFT = tokens.space[3]
+const LEFT = tokens.space[4]
 const RIGHT = tokens.space[4]
 const GAP = tokens.space[3]
 const FIELD_LEFT = LEFT + BUTTON + GAP
@@ -58,6 +60,7 @@ export function SearchBar({
   closeLabel,
   onFocus,
   onBlur,
+  onSubmit,
   filter,
   placeholder,
   label,
@@ -105,9 +108,11 @@ export function SearchBar({
             label={label}
             onFocus={onFocus}
             onBlur={onBlur}
+            onSubmit={onSubmit}
             inputRef={inputRef}
             autoFocus={autoFocus}
             expansion={progress}
+            hidden={pillShift}
           />
         </Animated.View>
       </Animated.View>

@@ -228,7 +228,7 @@ export function PlayerProfileScreen() {
               title={t('player.error')}
               description={errorText(screen.error)}
               action={
-                <Button style={{ alignSelf: 'center' }} loading={screen.isRefetching} onPress={() => void screen.refetch()}>
+                <Button loading={screen.isRefetching} onPress={() => void screen.refetch()}>
                   {t('callback.retry')}
                 </Button>
               }

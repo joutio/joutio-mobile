@@ -307,7 +307,7 @@ export function ChallengesScreen() {
               title={t('challenges.errorTitle')}
               description={errorText(screen.error)}
               action={
-                <Button style={{ alignSelf: 'center' }} loading={refreshing} onPress={refresh}>
+                <Button loading={refreshing} onPress={refresh}>
                   {t('callback.retry')}
                 </Button>
               }

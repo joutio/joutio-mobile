@@ -56,7 +56,7 @@ export function ModerationPlayerReportsScreen() {
           title={t('moderation.fileError')}
           description={errorText(list.error)}
           action={
-            <Button style={{ alignSelf: 'center' }} loading={list.isRefetching} onPress={() => void list.refetch()}>
+            <Button loading={list.isRefetching} onPress={() => void list.refetch()}>
               {t('common.retry')}
             </Button>
           }

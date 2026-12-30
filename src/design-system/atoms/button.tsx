@@ -1,4 +1,4 @@
-import type { ComponentType, ReactNode } from 'react'
+import { createContext, useContext, type ComponentType, type ReactNode } from 'react'
 import { View, type StyleProp, type ViewStyle } from 'react-native'
 import { useTheme } from '../theme/theme-provider'
 import { tokens } from '../tokens.generated'
@@ -37,6 +37,9 @@ export interface ButtonProps extends Omit<PressableScaleProps, 'children' | 'sty
   children: ReactNode
 }
 
+/** Place d'un bouton à sa largeur dans une colonne : à gauche, au centre dans un état vide. */
+export const ButtonAlignContext = createContext<'flex-start' | 'center'>('flex-start')
+
 export function Button({
   variant = 'filled',
   tone = 'accent',
@@ -57,6 +60,7 @@ export function Button({
   ...props
 }: ButtonProps) {
   const { colors, radius } = useTheme()
+  const align = useContext(ButtonAlignContext)
   const iconSize = size === 'S' ? 16 : 20
   const inactive = Boolean(disabled || loading)
   // Un bouton qui charge garde ses couleurs : seul un bouton indisponible prend les teintes désactivées.
@@ -87,7 +91,7 @@ export function Button({
             justifyContent: 'center',
             gap: tokens.space[3],
             // Ne s'étire pas dans une colonne ; dans une rangée, passer `alignSelf: 'center'` en `style`.
-            alignSelf: full ? 'stretch' : 'flex-start',
+            alignSelf: full ? 'stretch' : align,
           },
           underlay ? { overflow: 'hidden' } : undefined,
           style,

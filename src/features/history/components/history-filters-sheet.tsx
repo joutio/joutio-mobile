@@ -56,7 +56,7 @@ export function HistoryFiltersSheet({ open, onClose, filters, onChange, onReset,
     <MobileSheet
       open={open}
       onClose={onClose}
-      title={t('titles.filter')}
+      title={t('workshop.sortAndFilter')}
       action={
         <Button variant="plain" size="S" onPress={reset}>
           {t('topics.reset')}

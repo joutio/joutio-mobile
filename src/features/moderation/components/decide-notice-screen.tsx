@@ -125,7 +125,7 @@ export function DecideNoticeScreen() {
           title={t('moderation.noticeError')}
           description={errorText(error)}
           action={
-            <Button style={{ alignSelf: 'center' }} loading={isRefetching} onPress={() => void refetch()}>
+            <Button loading={isRefetching} onPress={() => void refetch()}>
               {t('common.retry')}
             </Button>
           }

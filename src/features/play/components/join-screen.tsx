@@ -101,7 +101,7 @@ function JoinContent({ roomId, signedIn }: { roomId: string; signedIn?: SignedIn
     router.replace({ pathname: '/room/[roomId]', params: { roomId } })
   }
   const header = (
-    <View style={{ height: TOP_BAR_HEIGHT, alignItems: 'flex-end', justifyContent: 'center', paddingHorizontal: tokens.space[3] }}>
+    <View style={{ height: TOP_BAR_HEIGHT, alignItems: 'flex-end', justifyContent: 'center', paddingHorizontal: tokens.space[4] }}>
       <BarButton icon={XIcon} label={t('join.close')} onPress={close} />
     </View>
   )

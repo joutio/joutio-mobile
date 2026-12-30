@@ -71,7 +71,7 @@ export function MyTopicsList({ workshop, gutter }: { workshop: ReturnType<typeof
           title={t('profile.topicsError')}
           description={errorText(workshop.error)}
           action={
-            <Button style={{ alignSelf: 'center' }} loading={workshop.isRefetching} onPress={() => void workshop.refetch()}>
+            <Button loading={workshop.isRefetching} onPress={() => void workshop.refetch()}>
               {t('callback.retry')}
             </Button>
           }

@@ -44,7 +44,7 @@ export function ModerationStorageScreen() {
           title={t('moderation.storageError')}
           description={errorText(failed.error)}
           action={
-            <Button style={{ alignSelf: 'center' }} loading={stats.isRefetching || usage.isRefetching} onPress={() => void refresh()}>
+            <Button loading={stats.isRefetching || usage.isRefetching} onPress={() => void refresh()}>
               {t('common.retry')}
             </Button>
           }

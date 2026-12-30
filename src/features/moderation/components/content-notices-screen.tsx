@@ -91,7 +91,7 @@ function Notices({
       title={t('moderation.noticesError')}
       description={errorText(list.error)}
       action={
-        <Button style={{ alignSelf: 'center' }} loading={list.isRefetching} onPress={() => void list.refetch()}>
+        <Button loading={list.isRefetching} onPress={() => void list.refetch()}>
           {t('common.retry')}
         </Button>
       }

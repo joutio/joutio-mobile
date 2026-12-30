@@ -111,7 +111,7 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
   - Recherche d'un écran : `search` de `Screen`. Une loupe s'étend sur toute la barre (`SearchBar`, transformations et opacités
     seules) ; « Trier et filtrer » n'apparaît que là, le total et le tri restent en tête de liste (`ListSummary`, avec le nombre de
     filtres actifs). Ouverture, focus, clavier et retour d'Android : `lib/search-opening.ts` (`tests/search-opening.test.cjs`).
-  - Recherche globale : loupe de l'Accueil, ou ligne « Chercher « … » partout » de Sujets (`/topics/search?q=`).
+  - Recherche globale : loupe de l'Accueil, ou ligne « Chercher « … » partout » de Sujets (`/topics/search?q=`) et de Social (`/social/search?q=`).
   - `TabsScrollView` (`intro` défile au-dessus des onglets) et `LoadMoreScrollView` se branchent seuls sur le grand titre ;
     une liste (`ListHeaderComponent`) ou un état hors défilement (squelette, erreur) pose `LargeTitleSpacer` en tête.
   - Sur une image, `ParallaxScreen` et `CollapsibleTabsScreen` font monter le nom dans la barre
@@ -188,7 +188,8 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
   - `Screen` défile dans un `KeyboardAwareScrollView` ;
   - **jamais de `KeyboardAwareScrollView` dans une page d'onglets** : il change à chaud la classe de la vue native que
     les onglets observent (KVO) et iOS plante (2026-12-25) ; `FormScreen` `tabs` réserve la hauteur du clavier lui-même ;
-  - formulaires à plusieurs champs : `FieldToolbar` et `returnKeyType="next"` ;
+  - formulaire à plusieurs champs : `fieldToolbar` (barre ‹ › OK, `returnKeyType="next"`), la barre basse reste derrière le clavier ;
+    à un seul champ : la barre basse monte au-dessus du clavier ;
   - le champ entier remonte au-dessus du clavier (`field-reveal`).
 - **Données** ([règle](../../docs/frontend/donnees-et-etat.md)) : l'app ne touche jamais au cache. Ni `useQueryClient`,
   ni `useQuery`/`useMutation`, ni clé, ni service de lecture ou d'écriture local : uniquement les hooks d'écran et

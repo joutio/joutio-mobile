@@ -264,7 +264,7 @@ function ErrorState({ error, retrying, onRetry }: { error: unknown; retrying: bo
       title={t('home.errorTitle')}
       description={errorText(error)}
       action={
-        <Button style={{ alignSelf: 'center' }} loading={retrying} onPress={onRetry}>
+        <Button loading={retrying} onPress={onRetry}>
           {t('callback.retry')}
         </Button>
       }
@@ -280,7 +280,7 @@ function ExploreState({ title, description }: { title: string; description: stri
       title={title}
       description={description}
       action={
-        <Button style={{ alignSelf: 'center' }} onPress={() => router.navigate('/topics')}>
+        <Button onPress={() => router.navigate('/topics')}>
           {t('home.explore')}
         </Button>
       }

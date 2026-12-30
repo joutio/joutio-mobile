@@ -74,7 +74,7 @@ export interface ScreenProps {
   bottomBar?: ReactNode
   /** La barre basse monte au-dessus du clavier (écrans de formulaire), et le champ actif reste au-dessus d'elle. */
   stickyBottomBar?: boolean
-  /** Barre ‹ › OK au-dessus du clavier (formulaire à plusieurs champs) ; la barre d’envoi se pose dessus. */
+  /** Formulaire à plusieurs champs : barre ‹ › OK au-dessus du clavier, la barre basse reste derrière lui. */
   fieldToolbar?: boolean
   /** `FloatingButton` : en bas à droite du contenu, à la hauteur qu'il a au-dessus de la barre d'onglets. */
   floating?: ReactNode
@@ -146,7 +146,7 @@ export function Screen({
   // Clavier ouvert sur un écran qui saisit : le titre reste replié, les champs gardent la place.
   const keyboard = useReanimatedKeyboardAnimation()
   // Une recherche n'est pas un formulaire : elle prend la barre, le titre ne bouge pas.
-  const followsKeyboard = (scroll || stickyBottomBar) && !hasSticky && !search
+  const followsKeyboard = (scroll || stickyBottomBar || fieldToolbar) && !hasSticky && !search
   const collapsed = useDerivedValue(() => (compact ? 1 : followsKeyboard ? keyboard.progress.value : 0), [compact, followsKeyboard])
   const titleState = useMemo<LargeTitleState | null>(
     () => (hasTitle ? { scrollY: titleOffset, height: titleHeight, collapsed } : null),

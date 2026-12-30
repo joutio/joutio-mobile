@@ -106,7 +106,7 @@ export function ModerationMediaObjectScreen() {
           title={t('moderation.mediaFileError')}
           description={errorText(read.error)}
           action={
-            <Button style={{ alignSelf: 'center' }} loading={read.isRefetching} onPress={() => void read.refetch()}>
+            <Button loading={read.isRefetching} onPress={() => void read.refetch()}>
               {t('common.retry')}
             </Button>
           }

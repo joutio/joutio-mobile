@@ -156,7 +156,7 @@ export function ModerationMediaScreen() {
       title={t('moderation.mediaError')}
       description={errorText(media.error)}
       action={
-        <Button style={{ alignSelf: 'center' }} loading={media.isRefetching} onPress={() => void media.refetch()}>
+        <Button loading={media.isRefetching} onPress={() => void media.refetch()}>
           {t('common.retry')}
         </Button>
       }
@@ -170,7 +170,6 @@ export function ModerationMediaScreen() {
       description={t('moderation.mediaNotFoundText')}
       action={
         <Button
-          style={{ alignSelf: 'center' }}
           onPress={() => {
             reset()
             setTyped('')

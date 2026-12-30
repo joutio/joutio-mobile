@@ -124,7 +124,7 @@ export function ModerationPlayersScreen() {
       title={t('moderation.playersError')}
       description={errorText(players.error)}
       action={
-        <Button style={{ alignSelf: 'center' }} loading={players.isRefetching} onPress={() => void players.refetch()}>
+        <Button loading={players.isRefetching} onPress={() => void players.refetch()}>
           {t('common.retry')}
         </Button>
       }
@@ -136,7 +136,6 @@ export function ModerationPlayersScreen() {
       description={t(nothingToDo ? 'moderation.playersTodoText' : 'moderation.playersNotFoundText')}
       action={
         <Button
-          style={{ alignSelf: 'center' }}
           onPress={() => {
             reset()
             setTyped('')
