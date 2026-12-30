@@ -1,3 +1,9 @@
+## [0.41.1](https://github.com/joutio/joutio-mobile/compare/v0.41.0...v0.41.1) (2026-12-30)
+
+### Bug Fixes
+
+* count the reported bugs in the moderation badges ([f35af9d](https://github.com/joutio/joutio-mobile/commit/f35af9df6c7db40a11e1e56da069faf898ab02cd))
+
 ## [0.41.0](https://github.com/joutio/joutio-mobile/compare/v0.40.0...v0.41.0) (2026-12-30)
 
 ### Features
