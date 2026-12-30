@@ -1,3 +1,9 @@
+## [0.43.0](https://github.com/joutio/joutio-mobile/compare/v0.42.0...v0.43.0) (2026-12-30)
+
+### Features
+
+* **result:** swipe rank and mastery and space the result blocks evenly ([eb81820](https://github.com/joutio/joutio-mobile/commit/eb81820b8caaa634b997c9adb7693be07d9ef287))
+
 ## [0.42.0](https://github.com/joutio/joutio-mobile/compare/v0.41.1...v0.42.0) (2026-12-30)
 
 ### Features
