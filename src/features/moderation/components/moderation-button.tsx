@@ -1,4 +1,4 @@
-import { useModerationHomeScreen } from '@joutio/client/moderation'
+import { moderationWaiting, useModerationHomeScreen } from '@joutio/client/moderation'
 import { BarButton, GavelIcon } from '@/design-system'
 import { useT } from '@/lib/i18n'
 import { router } from '@/shared/navigation/router'
@@ -11,7 +11,7 @@ export function ModerationButton() {
     <BarButton
       icon={GavelIcon}
       label={t('moderation.title')}
-      reports={waiting && waiting.players + waiting.notices}
+      reports={waiting && moderationWaiting(waiting)}
       onPress={() => router.push('/moderation')}
     />
   )

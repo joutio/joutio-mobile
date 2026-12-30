@@ -1,5 +1,5 @@
 import { useSessionScreen } from '@joutio/client/account'
-import { useModerationHomeScreen } from '@joutio/client/moderation'
+import { moderationWaiting, useModerationHomeScreen } from '@joutio/client/moderation'
 import { Tabs } from 'expo-router/js-tabs'
 import type { ComponentProps } from 'react'
 import { HouseIcon, JoTabBar, LightningIcon, SquaresFourIcon, UserIcon, UsersThreeIcon, type Icon, useTheme } from '@/design-system'
@@ -25,7 +25,7 @@ type TabBarProps = Omit<ComponentProps<typeof JoTabBar>, 'icons' | 'reports'>
 /** Barre du staff : ce qui attend dans Modération, sur Profil ; lu pour lui seul. */
 function StaffTabBar(props: TabBarProps) {
   const waiting = useModerationHomeScreen().data
-  return <JoTabBar {...props} icons={ICONS} reports={{ profile: waiting && waiting.players + waiting.notices }} />
+  return <JoTabBar {...props} icons={ICONS} reports={{ profile: waiting && moderationWaiting(waiting) }} />
 }
 
 /** Barre d'onglets Joutio (`JoTabBar`, `BottomNav` du lab), sur iOS comme sur Android. */

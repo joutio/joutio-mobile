@@ -21,7 +21,7 @@ import {
 } from '@/design-system'
 import { useLogout } from '@/features/auth'
 import { useSessionScreen, useUpdateLanguage } from '@joutio/client/account'
-import { useModerationHomeScreen } from '@joutio/client/moderation'
+import { moderationWaiting, useModerationHomeScreen } from '@joutio/client/moderation'
 import { usePremiumSheet } from '@/features/premium/premium-store'
 import { APPEARANCE, LANGUAGES } from '../lib/settings-options'
 import { Group, openSettingsPage, SettingsFrame, type SettingsPage } from './settings-frame'
@@ -34,7 +34,7 @@ import { useState } from 'react'
 function ModerationRow() {
   const t = useT()
   const waiting = useModerationHomeScreen().data
-  return <ListRow icon={GavelIcon} label={t('moderation.title')} control="chevron" reports={waiting && waiting.players + waiting.notices} onPress={() => router.push({ pathname: '/moderation', params: { from: 'settings' } })} last />
+  return <ListRow icon={GavelIcon} label={t('moderation.title')} control="chevron" reports={waiting && moderationWaiting(waiting)} onPress={() => router.push({ pathname: '/moderation', params: { from: 'settings' } })} last />
 }
 
 /**
