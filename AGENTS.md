@@ -217,7 +217,7 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
   - La coque (`useShellScreen`) porte la pastille des notifications, celle des défis reçus, la revanche reçue et les
     parties en cours. Les toasts de notification lisent `/user/queue/notifications` (`useNotificationToasts`,
     `NotificationsRuntime`) ; celui d'un joueur suivi qui arrive, `/user/queue/presence` (`useArrivalToasts`, `ArrivalsRuntime`).
-- **Défis** : écran `useChallengesScreen` (onglets Reçus, Envoyés, Salons ; pastilles sur Reçus et sur Salons, celle-ci pour les seuls défis acceptés). Accepter =
+- **Défis** : écran `useChallengesScreen` (onglets Reçus, Envoyés, Salons ; Reçus triés par `CHALLENGE_SORTS` ; pastilles sur Reçus et sur Salons, celle-ci pour les seuls défis acceptés). Accepter =
   `useAcceptChallenge` puis le salon que le serveur crée (`useAcceptedChallengeStore.follow`) ; Refuser, Annuler, Relancer
   = `useDeclineChallenge`, `useCancelChallenge`, `useRemindChallenge` ; Tout refuser attend chaque refus. Revanche :
   `useRematchRequest` (`useIssueChallenge`, puis `useSentChallenge` et `useAcceptedChallenge`, échéance du serveur) ;

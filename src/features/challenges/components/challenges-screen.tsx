@@ -1,12 +1,15 @@
 import { type ChallengesTab } from '@joutio/client/account'
 import { contentOfPages } from '@joutio/client/core'
 import {
+  CHALLENGE_SORTS,
+  DEFAULT_CHALLENGE_SORT,
   useAcceptChallenge,
   useCancelChallenge,
   useChallengesScreen,
   useDeclineChallenge,
   useRemindChallenge,
   type ChallengeItem,
+  type ChallengeSort,
   type RoomItem,
 } from '@joutio/client/game'
 import type { PlayerCard } from '@joutio/client/player'
@@ -24,6 +27,7 @@ import {
   LightningIcon,
   ListGroup,
   ListRow,
+  ListSummary,
   PlusIcon,
   Screen,
   SectionHeader,
@@ -47,6 +51,7 @@ import { ContactPickerSheet } from '@/features/topic/components/duel-sheet'
 import { TopicPickerSheet } from '@/features/topics/components/topic-picker-sheet'
 import { t, useT } from '@/lib/i18n'
 import { readServerNow } from '@/lib/realtime/server-clock'
+import { SortSheet } from '@/shared/components/sort-sheet'
 import { router } from '@/shared/navigation/router'
 import { playerAvatar } from '@/shared/utils/avatar'
 import { feedFooterProps, pagedQuery } from '@/shared/utils/paging'
@@ -188,7 +193,9 @@ function SalonRow({ room, last, now }: { room: RoomItem; last: boolean; now: num
  */
 export function ChallengesScreen() {
   const t = useT()
-  const screen = useChallengesScreen()
+  const [sort, setSort] = useState<ChallengeSort>(DEFAULT_CHALLENGE_SORT)
+  const [sortOpen, setSortOpen] = useState(false)
+  const screen = useChallengesScreen({ sort })
   const actions: ChallengeActions = { accept: useAcceptChallenge(), decline: useDeclineChallenge(), cancel: useCancelChallenge(), remind: useRemindChallenge() }
   const createRoom = useCreatePrivateRoom()
   // Onglet demandé par une notification : appliqué puis effacé, pour qu'une même demande rejoue plus tard. L'onglet vit
@@ -273,6 +280,7 @@ export function ChallengesScreen() {
 
   const overlay = (
     <>
+      <SortSheet open={sortOpen} onClose={() => setSortOpen(false)} sorts={CHALLENGE_SORTS} value={sort} onChange={setSort} />
       <TopicPickerSheet
         open={pickerOpen}
         onClose={() => setPickerOpen(false)}
@@ -343,12 +351,17 @@ export function ChallengesScreen() {
         ) : (
           <View style={{ gap: tokens.space[4] }}>
             <SectionHeader
-              title={t(counts.received > 1 ? 'challenges.receivedMany' : 'challenges.receivedOne', { count: counts.received })}
+              title={t('challenges.received')}
               action={
                 <Button variant="plain" tone="destructive" size="S" loading={decliningAll} onPress={refuseAll}>
                   {t('challenges.refuseAll')}
                 </Button>
               }
+            />
+            <ListSummary
+              count={t(counts.received > 1 ? 'challenges.receivedMany' : 'challenges.receivedOne', { count: counts.received })}
+              sort={t(CHALLENGE_SORTS.find(({ value }) => value === sort)?.label ?? 'challenges.sortExpiry')}
+              onSort={() => setSortOpen(true)}
             />
             <ListGroup surface="surface">{received.map((challenge, index) => row(challenge, 'received', index, received.length))}</ListGroup>
             <FeedFooter {...feedFooterProps(receivedSource)} endLabel={t('challenges.receivedEnd')} />
