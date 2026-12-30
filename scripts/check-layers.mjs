@@ -1,4 +1,6 @@
-// Atomic design (design-system/) : un niveau n'importe que le sien ou un niveau inférieur. Lancé par `npm run typecheck`.
+// Règles que les types ne portent pas. Lancé par `npm run typecheck`.
+// 1. Atomic design (src/design-system/) : un niveau n'importe que le sien ou un niveau inférieur.
+// 2. Barre du haut (design/specs/components/navigation.md § Boutons de la barre) : `actions` et `header` n'admettent que `BarButton`.
 import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -16,6 +18,24 @@ for (const level of Object.keys(RANK)) {
       if (rank(target) > RANK[level]) errors.push(`${level}/${file} importe ${target}`)
     }
   }
+}
+
+const features = resolve(root, '../features')
+const bars = []
+for (const file of readdirSync(features, { recursive: true })) {
+  if (!file.endsWith('.tsx')) continue
+  const source = readFileSync(join(features, file), 'utf8')
+  for (const match of source.matchAll(/\b(?:actions|header)=\{/g)) {
+    const start = match.index + match[0].length
+    let end = start
+    for (let depth = 1; depth > 0 && end < source.length; end++) depth += source[end] === '{' ? 1 : source[end] === '}' ? -1 : 0
+    if (/<IconButton\b/.test(source.slice(start, end))) bars.push(`${file}:${source.slice(0, match.index).split('\n').length}`)
+  }
+}
+
+if (bars.length) {
+  console.error(`IconButton dans une barre du haut, à remplacer par BarButton :\n  ${bars.join('\n  ')}`)
+  process.exit(1)
 }
 
 if (errors.length) {

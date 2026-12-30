@@ -11,7 +11,7 @@ import {
   EmptyState,
   LargeTitleSpacer,
   FeedFooter,
-  IconButton,
+  BarButton,
   LoadMoreScrollView,
   Podium,
   PlayerRow,
@@ -122,16 +122,7 @@ export function RankingsScreen() {
       subtitle={params.topicName}
       back={params.backLabel ?? t('pending.topic')}
       onBack={() => router.back()}
-      actions={
-        <IconButton
-          icon={SlidersHorizontalIcon}
-          label={t('titles.filter')}
-          variant="gray"
-          tone="neutral"
-          badge={active ? 'dot' : undefined}
-          onPress={() => setSheetOpen(true)}
-        />
-      }
+      actions={<BarButton icon={SlidersHorizontalIcon} label={t('titles.filter')} badge={active ? 'dot' : undefined} onPress={() => setSheetOpen(true)} />}
       overlay={
         <RankingsFiltersSheet
           open={sheetOpen}

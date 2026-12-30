@@ -10,7 +10,7 @@ import {
   ListRow,
   MagnifyingGlassIcon,
   PlayerRow,
-  SearchField,
+  SearchPageBar,
   SectionHeader,
   Skeleton,
   tokens,
@@ -30,9 +30,9 @@ import { useRecentSearches, useSuggestions } from './use-search'
 import { useT } from '@/lib/i18n'
 import { errorText } from '@/lib/errors'
 
-export type SearchStack = 'home' | 'social'
+export type SearchStack = 'home' | 'topics'
 
-const PLAYER_PATH = { home: '/home/player/[id]', social: '/social/player/[id]' } as const
+const PLAYER_PATH = { home: '/home/player/[id]', topics: '/topics/player/[id]' } as const
 
 /** Un sujet trouvé : la ligne ouvre sa fiche dans la pile de l'onglet. */
 function TopicResult({ topic, stack, last, onOpen }: { topic: TopicItem; stack: SearchStack; last: boolean; onOpen: (label: string) => void }) {
@@ -74,7 +74,7 @@ function PlayerResult({ row: { player }, stack, last, onOpen }: { row: PlayerRow
 /**
  * Recherche globale (`recherche.md`, 2026-11-07) : un champ (focus à l'ouverture), les recherches récentes tant qu'il
  * est vide, puis les sujets et les joueurs (`SearchScreen`). Un résultat entre dans les récentes et ouvre sa
- * fiche dans la pile de l'onglet (Accueil ou Social).
+ * fiche dans la pile de l'onglet (Accueil ou Sujets). Ouverte depuis Sujets, elle reprend le texte déjà saisi.
  */
 export function SearchScreen({ stack }: { stack: SearchStack }) {
   const t = useT()
@@ -169,16 +169,15 @@ export function SearchScreen({ stack }: { stack: SearchStack }) {
   return (
     <TopBannerFrame style={{ backgroundColor: colors.bg }}>
       <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: screenTop }}>
-        <View style={{ paddingHorizontal: tokens.space[5], paddingVertical: tokens.space[2] }}>
-          <SearchField
-            value={query}
-            onChange={setQuery}
-            placeholder={t('search.placeholder')}
-            label={t('search.label')}
-            autoFocus
-            onCancel={() => (query ? setQuery('') : router.back())}
-          />
-        </View>
+        <SearchPageBar
+          value={query}
+          onChange={setQuery}
+          onClose={() => router.back()}
+          closeLabel={t('ds.backTo', { back: t(stack === 'home' ? 'nav.home' : 'nav.topics') })}
+          placeholder={t('search.placeholder')}
+          label={t('search.label')}
+          autoFocus={!q}
+        />
         <ScrollView
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"

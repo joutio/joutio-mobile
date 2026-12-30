@@ -149,11 +149,11 @@ export function SearchFieldDemo() {
   const [query, setQuery] = useState('')
   return (
     <>
-      <Specimen label="Avec Annuler pendant la saisie">
-        <SearchField value={query} onChange={setQuery} onCancel={() => setQuery('')} placeholder="Rechercher un sujet" />
+      <Specimen label="Seule, en tête d'une feuille">
+        <SearchField value={query} onChange={setQuery} placeholder="Rechercher un sujet" />
       </Specimen>
       <Specimen label="Actif forcé">
-        <SearchField value="Napoléon" onChange={() => undefined} active onCancel={() => undefined} />
+        <SearchField value="Napoléon" onChange={() => undefined} active />
       </Specimen>
     </>
   )

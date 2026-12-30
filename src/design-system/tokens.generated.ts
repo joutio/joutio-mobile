@@ -424,6 +424,18 @@ export const tokens = {
         ]
       }
     },
+    "expand": {
+      "duration": 300,
+      "easing": {
+        "type": "bezier",
+        "points": [
+          0.32,
+          0.72,
+          0,
+          1
+        ]
+      }
+    },
     "exit": {
       "duration": 300,
       "easing": {

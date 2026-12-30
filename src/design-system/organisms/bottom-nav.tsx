@@ -20,6 +20,8 @@ export interface BottomNavItem<K extends string> {
   label: string
   icon: Icon
   badge?: number
+  /** Signalements à traiter, en rouge : staff seulement. Remplace `badge`. */
+  reports?: number
 }
 
 export interface BottomNavProps<K extends string> {
@@ -44,15 +46,21 @@ export function BottomNav<K extends string>({ items, active, onChange, style }: 
       ]}
     >
       <GlassBackground />
-      {items.map(({ key, label, icon: IconComponent, badge }) => {
+      {items.map(({ key, label, icon: IconComponent, badge = 0, reports = 0 }) => {
         const isActive = key === active
         const color = isActive ? colors.accentInk : colors.muted
-        const count = badge !== undefined && badge > 0 ? badge : undefined
+        const count = reports || badge
         return (
           <PressableScale
             key={key}
             accessibilityRole="tab"
-            accessibilityLabel={count ? t('ds.navNew', { label, count: count > 9 ? t('ds.moreThan9') : count }) : label}
+            accessibilityLabel={
+              reports > 0
+                ? `${label}, ${t('ds.toHandle', { count: reports })}`
+                : count
+                  ? t('ds.navNew', { label, count: count > 9 ? t('ds.moreThan9') : count })
+                  : label
+            }
             accessibilityState={{ selected: isActive }}
             pressedScale={0.94}
             haptic="selection"
@@ -63,7 +71,14 @@ export function BottomNav<K extends string>({ items, active, onChange, style }: 
             <Text variant="caption" weight={isActive ? '600' : undefined} color={color} numberOfLines={1}>
               {label}
             </Text>
-            {count && <CountBadge count={count} outlined style={{ position: 'absolute', top: BADGE_TOP, left: '50%', marginLeft: 2 }} />}
+            {count > 0 && (
+              <CountBadge
+                count={count}
+                tone={reports > 0 ? 'wrong' : 'accent'}
+                outlined
+                style={{ position: 'absolute', top: BADGE_TOP, left: '50%', marginLeft: 2 }}
+              />
+            )}
           </PressableScale>
         )
       })}
@@ -76,7 +91,14 @@ export function BottomNav<K extends string>({ items, active, onChange, style }: 
  * (clé : nom de route). Toucher l'onglet actif émet `tabPress`, ce qui
  * remonte la liste en haut (`useScrollToTop`).
  */
-export function JoTabBar({ state, descriptors, emitter, navigateToTab, icons }: BottomTabBarProps & { icons: Record<string, Icon> }) {
+export function JoTabBar({
+  state,
+  descriptors,
+  emitter,
+  navigateToTab,
+  icons,
+  reports,
+}: BottomTabBarProps & { icons: Record<string, Icon>; /** Signalements par onglet, pour le staff. */ reports?: Partial<Record<string, number>> }) {
   const items = state.routes.map((route) => {
     const options = descriptors[route.key]?.options
     const icon = icons[route.name]
@@ -86,6 +108,7 @@ export function JoTabBar({ state, descriptors, emitter, navigateToTab, icons }: 
       label: options?.title ?? route.name,
       icon,
       badge: typeof options?.tabBarBadge === 'number' ? options.tabBarBadge : undefined,
+      reports: reports?.[route.name],
     }
   })
   const active = state.routes[state.index]?.key ?? ''

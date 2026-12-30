@@ -16,15 +16,15 @@ import {
   type TabsScrollPage,
 } from '@/design-system'
 import { useSessionScreen } from '@joutio/client/account'
-import { useAvatarScreen, useWearAvatar, type PlayerAvatar } from '@joutio/client/player'
+import { useAvatarScreen, type PlayerAvatar } from '@joutio/client/player'
 import { usePremiumSheet } from '@/features/premium/premium-store'
 import { t as avatarT } from '@/shared/avatar/i18n'
 import { getAvatarStyle, humanizeVariant, NONE_LABEL_KEY, type AvatarStyleId, type AvatarStyleSection } from '@/shared/avatar/styles'
 import { playerAvatar } from '@/shared/utils/avatar'
+import { useAvatarDraft } from '../lib/avatar-draft'
 import { BASE_AVATAR, withStyle } from '../lib/avatar-preview'
 import { avatarStylesOf } from '../lib/avatar-styles'
 import { useT } from '@/lib/i18n'
-import { toastError } from '@/lib/errors'
 
 const PAGE = { gap: tokens.space[6], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[2], paddingBottom: tokens.space[7] }
 /** Grille adaptative : largeur minimale de vignette, 3 colonnes sur un téléphone, davantage sur un écran déplié. */
@@ -59,8 +59,8 @@ function Section({ title, children }: { title?: string; children: ReactNode }) {
  * Éditeur d'avatar (`avatar.md`), identique à `joutio-web` : onglet Style, puis **un onglet par partie** du style choisi
  * (yeux, sourcils, nez…, 2026-11-14), avec ses variantes (« Aucun » si l'élément est facultatif) et sa couleur. La barre
  * défile ; seuls l'onglet ouvert et ses voisins sont rendus (chaque vignette est un rendu DiceBear).
- * L'avatar de base est celui du Profil : les initiales, sans aucun réglage (seul l'onglet Style reste, 2026-11-12). Aperçu fixe de l'avatar seul, sans cadre de rang ; Enregistrer s'active au premier changement.
- * Le casier (`AvatarScreen.locker`) dit l'avatar porté et les styles accessibles ; Enregistrer le porte.
+ * L'avatar de base est celui du Profil : les initiales, sans aucun réglage (seul l'onglet Style reste, 2026-11-12). Aperçu fixe de l'avatar seul, sans cadre de rang ; Valider s'active au premier changement.
+ * Le casier (`AvatarScreen.locker`) dit l'avatar porté et les styles accessibles ; Valider rend le choix à Éditer le profil, qui l'enregistre.
  */
 export function AvatarEditorScreen() {
   const t = useT()
@@ -68,10 +68,10 @@ export function AvatarEditorScreen() {
   const tile = { width: tileWidth(screenWidth) }
   const pseudonym = useSessionScreen().data?.player?.pseudonym
   const screen = useAvatarScreen().data
-  const save = useWearAvatar()
+  const draft = useAvatarDraft()
   const showPremium = usePremiumSheet((state) => state.show)
-  const worn = screen?.locker.avatar ?? BASE_AVATAR
-  // Le choix part de l'avatar porté ; tant que le casier n'est pas lu, il reste vide.
+  const worn = draft.picked ?? screen?.locker.avatar ?? BASE_AVATAR
+  // Le choix part de l'avatar du brouillon, sinon de l'avatar porté ; tant que le casier n'est pas lu, il reste vide.
   const [picked, setChoice] = useState<PlayerAvatar | null>(null)
   const choice = picked ?? worn
   const [tab, setTab] = useState<string>('style')
@@ -178,13 +178,13 @@ export function AvatarEditorScreen() {
         <Button
           full
           size="L"
-          loading={save.isPending || save.isSuccess}
-          disabled={!changed || save.isPending || save.isSuccess}
+          disabled={!changed}
           onPress={() => {
-            save.mutate({ body: choice }, { onSuccess: () => router.back(), onError: (error) => toastError(error, t('settings.saveError')) })
+            draft.validate(choice)
+            router.back()
           }}
         >
-          {t('settings.save')}
+          {t('account.validate')}
         </Button>
       }
     >

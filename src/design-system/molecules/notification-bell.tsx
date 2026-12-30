@@ -1,5 +1,5 @@
 import { BellIcon } from '../icons'
-import { IconButton } from '../atoms/icon-button'
+import { BarButton } from '../atoms/bar-button'
 import { useT } from '@/lib/i18n'
 
 export interface NotificationBellProps {
@@ -9,5 +9,5 @@ export interface NotificationBellProps {
 /** One visual and accessible count convention for every application header. */
 export function NotificationBell({ count = 0, onPress }: NotificationBellProps) {
   const t = useT()
-  return <IconButton icon={BellIcon} label={t('home.notifications')} variant="plain" tone="neutral" badge={count > 0 ? count : undefined} onPress={onPress} />
+  return <BarButton icon={BellIcon} label={t('home.notifications')} badge={count > 0 ? count : undefined} onPress={onPress} />
 }

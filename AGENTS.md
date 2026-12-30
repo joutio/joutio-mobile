@@ -105,10 +105,15 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
   places, la largeur de l'écran puis celle de la barre entre retour et actions, et passe peu à peu de l'une à l'autre
   (`collapseWidth`).
   - La barre et le bloc collé ont le fond de l'écran, opaque : **aucun filet**, aucun flou, aucun voile dans l'app.
-  - Recherche sous le titre : `sticky` et `searching`, la barre, le champ et le contenu montent d'un bloc
-    (`useSearchLift`, deux `transform`). `TabsScrollView` (`intro` défile au-dessus des onglets) et `LoadMoreScrollView`
-    s'y branchent seuls ; une liste (`ListHeaderComponent`) ou un état hors défilement (squelette, erreur) pose
-    `LargeTitleSpacer` en tête.
+  - Tout bouton d'une barre est un `BarButton` (retour : `BarBackButton`), rond `raised` de 44 pt ; sur une image il part de
+    `mediaScrim` et devient `raised` avec le repli. `IconButton` dans `actions` ou `header` fait échouer `npm run typecheck`
+    (`scripts/check-layers.mjs`). Trois actions au plus, loupe comprise.
+  - Recherche d'un écran : `search` de `Screen`. Une loupe s'étend sur toute la barre (`SearchBar`, transformations et opacités
+    seules) ; « Trier et filtrer » n'apparaît que là, le total et le tri restent en tête de liste (`ListSummary`, avec le nombre de
+    filtres actifs). Ouverture, focus, clavier et retour d'Android : `lib/search-opening.ts` (`tests/search-opening.test.cjs`).
+  - Recherche globale : loupe de l'Accueil, ou ligne « Chercher « … » partout » de Sujets (`/topics/search?q=`).
+  - `TabsScrollView` (`intro` défile au-dessus des onglets) et `LoadMoreScrollView` se branchent seuls sur le grand titre ;
+    une liste (`ListHeaderComponent`) ou un état hors défilement (squelette, erreur) pose `LargeTitleSpacer` en tête.
   - Sur une image, `ParallaxScreen` et `CollapsibleTabsScreen` font monter le nom dans la barre
     (`design/specs/components/navigation.md`).
   - Course ajoutée seulement à un contenu qui déborde de moins que le titre (`useTitleRoom`, patch des onglets) : un
@@ -211,7 +216,7 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
   - La coque (`useShellScreen`) porte la pastille des notifications, celle des défis reçus, la revanche reçue et les
     parties en cours. Les toasts de notification lisent `/user/queue/notifications` (`useNotificationToasts`,
     `NotificationsRuntime`).
-- **Défis** : écran `useChallengesScreen` (onglets Reçus, Envoyés, Salons ; pastille sur Reçus). Accepter =
+- **Défis** : écran `useChallengesScreen` (onglets Reçus, Envoyés, Salons ; pastilles sur Reçus et sur Salons, celle-ci pour les seuls défis acceptés). Accepter =
   `useAcceptChallenge` puis le salon que la saga crée (`useAcceptedChallengeStore.follow`) ; Refuser, Annuler, Relancer
   = `useDeclineChallenge`, `useCancelChallenge`, `useRemindChallenge` ; Tout refuser attend chaque refus. Revanche :
   `useRematchRequest` (`useIssueChallenge`, puis `useSentChallenge` et `useAcceptedChallenge`, échéance du serveur) ;
@@ -239,6 +244,11 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
   (`PlayerName`, `player.premium`).
 - Réglages de l'appareil (vibrations, sons, détails du duel) : `useDeviceSettings`. Une seule
   feuille Premium : `usePremiumSheet().show()`.
+- **Réglages et Modération** s'ouvrent par la barre du Profil seulement (aucune autre roue dentée) ; le staff y a le marteau, ce qui
+  attend en rouge, repris sur l'onglet Profil. Aucune description sur les lignes ; la valeur en cours là où elle se lit d'un mot.
+- **Éditer le profil** (`(app)/edit-profile`, `index` et `avatar`) : une pile, un brouillon. Mon avatar **valide** son choix
+  (`useAvatarDraft`), Éditer le profil enregistre tout.
+- Grilles de vignettes (Sujets, Médias) : `shared/utils/tile-grid.ts`, colonnes, décalage et pages en rangées pleines.
 - Le catalogue des composants est accessible depuis Réglages › Dev, pour un compte **staff**
   seulement (`staff` de la session, `EXPO_PUBLIC_CATALOG`).
 - **Modération** (`(app)/moderation`) : protégée par `staff` de la session dans le layout `(app)`, sans barre d'onglets.
@@ -250,7 +260,7 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
   (`players/[userId]/[past]`). Une décision a son écran (`players/[userId]/{suspension,reinstatement,closure}`, la dernière pour
   un signalement ou pour tous), ouvert selon les `actions` du dossier. Contenus signalés comme illicites : `notices[/[id][/decision]]`, avec `topicId`
   quand ils s'ouvrent depuis Mon sujet. Une alerte ouvre `reports/[reportId]`, remplacé par le dossier du joueur, ou le contenu signalé.
-  Images stockées : `media` et `media/object` (`key`).
+  Images stockées : `media` et `media/object` (`key`) ; la place qu'elles prennent : `storage`.
   Premium s'y lit sans aucun bouton : le staff le donne et le retire sur le web seulement (`tests/staff-premium.test.cjs`).
 
 ## Configuration
@@ -273,7 +283,7 @@ npm run android:dev                # Android signé joutio-preview (Google et Fa
 npm start                          # Metro pour un dev build déjà installé
 npm run typecheck && npm run lint && npm test   # npm test : tous les tests node de tests/
 npm run doctor
-npm run test:refresh | test:refresh-haptic | test:push | test:search-header | test:api-client
+npm run test:refresh | test:refresh-haptic | test:push | test:search-opening | test:api-client
 npm run tokens:sync | tokens:check | assets:sync   # après « npm run tokens » dans design/
 npm run format
 ```

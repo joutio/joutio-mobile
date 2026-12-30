@@ -10,7 +10,7 @@ import {
   EmptyState,
   LargeTitleSpacer,
   FeedFooter,
-  IconButton,
+  BarButton,
   ListGroup,
   ListSummary,
   LoadMoreScrollView,
@@ -116,16 +116,7 @@ export function HistoryScreen() {
       subtitle={subtitle}
       back={backLabel}
       onBack={() => router.back()}
-      actions={
-        <IconButton
-          icon={SlidersHorizontalIcon}
-          label={t('titles.filter')}
-          variant="gray"
-          tone="neutral"
-          badge={active ? 'dot' : undefined}
-          onPress={() => setSheetOpen(true)}
-        />
-      }
+      actions={<BarButton icon={SlidersHorizontalIcon} label={t('titles.filter')} badge={active ? 'dot' : undefined} onPress={() => setSheetOpen(true)} />}
       overlay={
         <HistoryFiltersSheet
           open={sheetOpen}

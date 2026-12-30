@@ -1,3 +1,4 @@
+import { BarProgressProvider } from '../lib/bar-progress'
 import { Image } from 'expo-image'
 import { GlassBackground } from '../atoms/glass'
 import { TopBannerFrame, useScreenTopInset } from '../organisms/top-banner'
@@ -34,7 +35,6 @@ import {
   HeroEyebrow,
   HeroTitlePlaceholder,
   MorphingHeroTitle,
-  ParallaxProgressProvider,
   StatusBarScrim,
   useDocked,
   useTitleHandoff,
@@ -89,7 +89,7 @@ export interface CollapsibleTabsScreenProps<T extends string> {
   back?: boolean
   onBack?: () => void
   /**
-   * Actions de droite (`ParallaxIconButton`), visibles sur l'image comme sur la barre. En fonction, reçoit `docked` :
+   * Actions de droite (`BarButton`), visibles sur l'image comme sur la barre. En fonction, reçoit `docked` :
    * vrai quand les actions principales de l'intro (`dockAt`) sont passées sous la barre, qui prend leur relais.
    */
   actions?: ReactNode | ((docked: boolean) => ReactNode)
@@ -401,7 +401,7 @@ export function CollapsibleTabsScreen<T extends string>({
       <StatusBarScrim progress={progress} />
 
       {/* Barre compacte, hors de l'en-tête : fixe en haut de l'écran, elle s'opacifie quand le titre passe dessous. */}
-      <ParallaxProgressProvider progress={progress}>
+      <BarProgressProvider progress={progress}>
         <View
           collapsable={false}
           pointerEvents="box-none"
@@ -410,7 +410,7 @@ export function CollapsibleTabsScreen<T extends string>({
           <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.bg }, opaque]} />
           <CompactBarRow back={back} onBack={onBack} actions={actionsContent} onRightWidth={setRightWidth} />
         </View>
-      </ParallaxProgressProvider>
+      </BarProgressProvider>
       <MorphingHeroTitle
         scroll={shown}
         handoff={handoff}

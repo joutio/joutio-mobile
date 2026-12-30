@@ -60,8 +60,7 @@ export default function AppLayout() {
           <Stack.Screen name="result/[gameId]/rewards" options={{ animation: 'slide_from_right' }} />
           {/* Chat d'après-duel : écran poussé, le retour retrouve le résultat. */}
           <Stack.Screen name="result/[gameId]/chat" options={{ animation: 'slide_from_right' }} />
-          {/* Écrans de formulaire (`FormScreen`), sans barre d'onglets : avatar, profil, éditeur de question. */}
-          <Stack.Screen name="avatar" />
+          {/* Écrans de formulaire (`FormScreen`), sans barre d'onglets : profil et avatar, éditeur de question. */}
           <Stack.Screen name="edit-profile" />
           <Stack.Screen name="question-editor" />
         </Stack>

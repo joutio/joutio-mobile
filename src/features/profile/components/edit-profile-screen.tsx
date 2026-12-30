@@ -11,33 +11,40 @@ import {
   useUpdateBio,
   useUpdateCountry,
   useUpdatePseudonym,
+  useWearAvatar,
 } from '@joutio/client/player'
 import { countryFlag, countryName } from '@joutio/client/core/geo'
-import { useNavigation, usePreventRemove } from 'expo-router'
+import { useSessionScreen } from '@joutio/client/account'
+import { useLocalSearchParams, useNavigation, usePreventRemove } from 'expo-router'
 import { router } from '@/shared/navigation/router'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Controller, useForm, useFormState, useWatch } from 'react-hook-form'
 import { View } from 'react-native'
 import { z } from 'zod'
 import {
-  Avatar,
   Button,
-  Field,
-  GlobeHemisphereWestIcon,
-  ImagePicker,
+  FieldRow,
+  ImageIcon,
   ListGroup,
   ListRow,
   FormScreen,
+  ProfileCover,
+  ProgressBar,
   showDialog,
   toast,
+  Text,
   tokens,
+  TrashIcon,
+  useTheme,
   WarningIcon,
 } from '@/design-system'
-import { useMyAvatar } from '@/features/avatar/lib/avatar-preview'
+import { useAvatarDraft } from '@/features/avatar'
+import { BASE_AVATAR } from '@/features/avatar/lib/avatar-preview'
 import { pickImage, uploadImage } from '@/features/media/media-service'
 import { CountryPicker } from '@/features/settings/components/country-picker'
 import { pseudonymError, pseudonymHint } from '@/features/settings/lib/pseudonym-messages'
 import { profileSaveError, usePseudonymCheck } from '../hooks/use-profile'
+import { playerAvatar } from '@/shared/utils/avatar'
 import { currentLanguage, useT } from '@/lib/i18n'
 import { toastError } from '@/lib/errors'
 
@@ -52,17 +59,23 @@ const BANNER_ASPECT: [number, number] = [5, 4]
 const schema = profileSchema.extend({ pseudonym: z.string().trim(), bannerUrl: z.string().nullable() })
 
 /**
- * Éditer le profil (`design/specs/screens/editer-profil.md`) : page ouverte par le bouton du Profil, retour en
- * chevron, Enregistrer en barre basse. Bannière, avatar (éditeur existant), pseudonyme vérifié en direct, bio et pays, partis des valeurs
- * de `ProfileEditScreen` ; une action par champ modifié (un champ vidé s'efface), la page se ferme quand toutes ont
- * réussi. Quitter avec des modifications demande confirmation. La date de naissance est dans
+ * Éditer le profil (`design/specs/screens/editer-profil.md`) : page ouverte par le joueur en tête des Réglages ou
+ * par le bouton du Profil. L'en-tête montre le profil tel qu'il sera ; pseudonyme vérifié en direct, bio et pays dans une carte,
+ * partis des valeurs de `ProfileEditScreen`. Un seul « Enregistrer » : une action par champ modifié, avatar compris (un champ vidé
+ * s'efface), la page se ferme quand toutes ont réussi. Quitter avec des modifications demande confirmation. La date de naissance est dans
  * Réglages › Compte.
  */
 export function EditProfileScreen() {
   const t = useT()
+  const { colors, radius } = useTheme()
   const navigation = useNavigation()
   const me = useProfileEditScreen().data
-  const avatar = useMyAvatar()
+  const { from } = useLocalSearchParams<{ from?: string }>()
+  const player = useSessionScreen().data?.player
+  // Choix validé dans Mon avatar, enregistré avec le reste.
+  const { picked } = useAvatarDraft()
+  const worn = me?.avatar ?? BASE_AVATAR
+  const avatar = picked ?? worn
   const initial = useMemo(
     () => ({ pseudonym: me?.pseudonym ?? '', bio: me?.bio ?? '', country: me?.country ?? null, bannerUrl: me?.bannerUrl ?? null }),
     [me?.pseudonym, me?.bio, me?.country, me?.bannerUrl],
@@ -95,12 +108,14 @@ export function EditProfileScreen() {
   const clearCountry = useClearCountry()
   const saveBanner = useUpdateBanner()
   const clearBanner = useClearBanner()
+  const saveAvatar = useWearAvatar()
   const check = usePseudonymCheck(draft.pseudonym, me?.pseudonym)
   const changed = {
     pseudonym: draft.pseudonym.trim() !== initial.pseudonym,
     bio: draft.bio.trim() !== initial.bio,
     country: draft.country !== initial.country,
     bannerUrl: draft.bannerUrl !== initial.bannerUrl,
+    avatar: JSON.stringify(avatar) !== JSON.stringify(worn),
   }
   const dirty = Object.values(changed).some(Boolean)
   const pseudonymOk = !changed.pseudonym || check.state === 'available'
@@ -152,6 +167,7 @@ export function EditProfileScreen() {
       if (changed.country) commands.push(values.country ? saveCountry.mutateAsync({ body: { country: values.country } }) : clearCountry.mutateAsync(undefined))
       if (changed.bannerUrl)
         commands.push(values.bannerUrl ? saveBanner.mutateAsync({ body: { bannerUrl: values.bannerUrl } }) : clearBanner.mutateAsync(undefined))
+      if (changed.avatar) commands.push(saveAvatar.mutateAsync({ body: avatar }))
       await Promise.all(commands)
       toast.success(t('editProfile.saved'))
       router.back()
@@ -165,7 +181,7 @@ export function EditProfileScreen() {
   return (
     <FormScreen
       title={t('profile.edit')}
-      back={t('nav.profile')}
+      back={t(from === 'settings' ? 'profile.settings' : 'nav.profile')}
       onBack={() => router.back()}
       footer={
         <Button full size="L" loading={saving} disabled={!dirty || !pseudonymOk || !isValid || uploading || saving} onPress={() => void save()}>
@@ -174,28 +190,45 @@ export function EditProfileScreen() {
       }
       overlay={<CountryPicker open={countryOpen} onClose={() => setCountryOpen(false)} value={draft.country} onChange={setCountry} />}
     >
-      <ImagePicker
-        image={draft.bannerUrl ?? undefined}
-        hint={uploading ? t('media.uploadingPercent', { percent: progress }) : t('mobile.profile.bannerHint')}
-        progress={progress}
-        onPick={() => void pickBanner()}
-        onRemove={() => setBanner(null)}
-      />
-      <ListGroup surface="surface">
-        <ListRow
-          leading={<Avatar name={draft.pseudonym || t('mobile.authoring.me')} src={avatar} size="md" decorative />}
-          label={t('editProfile.editAvatar')}
-          control="chevron"
-          onPress={() => router.push('/avatar')}
-          last
+      {/* D'un bord à l'autre, comme sur le Profil. */}
+      <View style={{ marginHorizontal: -tokens.space[5] }}>
+        <ProfileCover
+          name={draft.pseudonym || t('mobile.authoring.me')}
+          src={player ? playerAvatar({ ...player, avatar }) : undefined}
+          banner={draft.bannerUrl ?? undefined}
+          busy={uploading}
+          onAvatar={() => router.push('/edit-profile/avatar')}
+          onBanner={() => void pickBanner()}
+          menu={[
+            { label: t('editProfile.changeBanner'), icon: ImageIcon, onPress: () => void pickBanner() },
+            { label: t('editProfile.removeBanner'), icon: TrashIcon, destructive: true, onPress: () => setBanner(null) },
+          ]}
         />
-      </ListGroup>
-      <View style={{ gap: tokens.space[4] }}>
+        {uploading && (
+          <View
+            style={{
+              position: 'absolute',
+              top: tokens.space[3],
+              left: tokens.space[3],
+              right: tokens.space[3],
+              gap: tokens.space[2],
+              paddingHorizontal: tokens.space[4],
+              paddingVertical: tokens.space[3],
+              borderRadius: radius.sm,
+              backgroundColor: colors.surface,
+            }}
+          >
+            <Text variant="caption">{t('media.uploadingPercent', { percent: progress })}</Text>
+            <ProgressBar value={progress} accessibilityLabel={t('media.uploadingPercent', { percent: progress })} />
+          </View>
+        )}
+      </View>
+      <ListGroup surface="surface">
         <Controller
           control={form.control}
           name="pseudonym"
           render={({ field }) => (
-            <Field
+            <FieldRow
               label={t('settings.pseudonym')}
               value={field.value}
               maxLength={MAX_PSEUDONYM}
@@ -212,7 +245,7 @@ export function EditProfileScreen() {
           control={form.control}
           name="bio"
           render={({ field }) => (
-            <Field
+            <FieldRow
               label={t('settings.bio')}
               placeholder={t('settings.bioPlaceholder')}
               multiline
@@ -223,10 +256,7 @@ export function EditProfileScreen() {
             />
           )}
         />
-      </View>
-      <ListGroup surface="surface">
         <ListRow
-          icon={GlobeHemisphereWestIcon}
           label={t('settings.country')}
           value={draft.country ? `${countryFlag(draft.country)} ${countryName(draft.country, currentLanguage())}` : t('country.hidden')}
           control="chevron"

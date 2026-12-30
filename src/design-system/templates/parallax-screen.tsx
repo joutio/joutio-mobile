@@ -5,11 +5,10 @@ import { PullIndicator, PullToRefresh, usePullRefresh, useRefreshHold, type Pull
 import { useBottomInset } from '../lib/tab-bar-inset'
 import { FloatingSlot } from '../atoms/floating-slot'
 import { Image } from 'expo-image'
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { Platform, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native'
 import Animated, {
   interpolate,
-  interpolateColor,
   useAnimatedReaction,
   useAnimatedScrollHandler,
   useAnimatedStyle,
@@ -19,10 +18,9 @@ import Animated, {
   useDerivedValue,
 } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
-import { CaretLeftIcon, type Icon } from '../icons'
+import { BarBackButton } from '../atoms/bar-button'
+import { BarProgressProvider } from '../lib/bar-progress'
 import { useReducedMotion } from '../motion'
-import { CountBadge } from '../atoms/count-badge'
-import { PressableScale } from '../atoms/pressable-scale'
 import { Text } from '../atoms/text'
 import { PlayerName } from '../molecules/player-name'
 import { alpha } from '../theme/color'
@@ -147,75 +145,6 @@ export function useDocked(scroll: SharedValue<number>, dockLine: number) {
   return docked
 }
 
-interface ParallaxContextValue {
-  /** 0 sur l'image, 1 une fois la barre compacte opaque. */
-  progress: SharedValue<number>
-}
-
-const ParallaxContext = createContext<ParallaxContextValue | null>(null)
-
-/** Fournit la progression du repli aux `ParallaxIconButton` (aussi utilisé par `CollapsibleTabsScreen`). */
-export function ParallaxProgressProvider({ progress, children }: { progress: SharedValue<number>; children: ReactNode }) {
-  const value = useMemo(() => ({ progress }), [progress])
-  return <ParallaxContext.Provider value={value}>{children}</ParallaxContext.Provider>
-}
-
-export interface ParallaxIconButtonProps {
-  icon: Icon
-  label: string
-  onPress?: () => void
-  /** Icône pleine, état actif (sujet suivi). Annoncé comme bouton bascule. */
-  filled?: boolean
-  disabled?: boolean
-  /** Nombre (non lues) à l'angle de la pastille ; rien à 0. */
-  badge?: number
-}
-
-/**
- * Bouton de `ParallaxScreen` : pastille sombre et icône blanche sur l'image, sans pastille et à la couleur du
- * thème sur la barre. À utiliser dans `actions`.
- */
-export function ParallaxIconButton({ icon: IconComponent, label, onPress, filled, disabled, badge }: ParallaxIconButtonProps) {
-  const { colors, radius } = useTheme()
-  const progress = useContext(ParallaxContext)?.progress
-  // Calculées hors du worklet : `alpha` est une fonction JS.
-  const scrim = colors.mediaScrim
-  const clear = alpha(scrim, 0)
-  const background = useAnimatedStyle(() => {
-    const amount = progress?.value ?? 0
-    return { backgroundColor: interpolateColor(amount, [0, 1], [scrim, clear]) }
-  })
-  const onBar = useAnimatedStyle(() => ({ opacity: progress?.value ?? 0 }))
-  const onImage = useAnimatedStyle(() => ({ opacity: 1 - (progress?.value ?? 0) }))
-
-  return (
-    <PressableScale
-      accessibilityRole="button"
-      accessibilityLabel={badge ? `${label}, ${badge}` : label}
-      accessibilityState={{ selected: filled, disabled }}
-      disabled={disabled}
-      pressedScale={0.94}
-      onPress={onPress}
-    >
-      <Animated.View
-        // Désactivé : pastille pleine et icône atténuée, sur l'image comme sur la barre.
-        style={[
-          { width: 44, height: 44, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
-          disabled ? { backgroundColor: colors.raised } : background,
-        ]}
-      >
-        <Animated.View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }, onImage]}>
-          <IconComponent size={22} weight={filled ? 'fill' : 'regular'} color={disabled ? colors.muted : colors.onMedia} />
-        </Animated.View>
-        <Animated.View style={onBar}>
-          <IconComponent size={22} weight={filled ? 'fill' : 'regular'} color={disabled ? colors.muted : colors.text} />
-        </Animated.View>
-        {badge !== undefined && <CountBadge count={badge} outlined style={{ position: 'absolute', top: -tokens.space[2], right: -tokens.space[2] }} />}
-      </Animated.View>
-    </PressableScale>
-  )
-}
-
 export interface CompactBarRowProps {
   back?: boolean
   onBack?: () => void
@@ -243,7 +172,7 @@ export function CompactBarRow({ back = true, onBack, actions, onRightWidth }: Co
         paddingRight: tokens.space[4],
       }}
     >
-      <View>{back && <ParallaxIconButton icon={CaretLeftIcon} label={t('topic.back')} onPress={onBack} />}</View>
+      <View>{back && <BarBackButton label={t('topic.back')} onPress={onBack} />}</View>
       <View onLayout={(event) => onRightWidth?.(event.nativeEvent.layout.width)} style={{ flexDirection: 'row', gap: tokens.space[3] }}>
         {actions}
       </View>
@@ -392,7 +321,7 @@ export interface ParallaxScreenProps {
   back?: boolean
   onBack?: () => void
   /**
-   * Actions de droite (`ParallaxIconButton`), visibles sur l'image comme sur la barre. Une fonction reçoit `docked`
+   * Actions de droite (`BarButton`), visibles sur l'image comme sur la barre. Une fonction reçoit `docked`
    * (vrai quand le bloc d'actions de l'intro est passé sous la barre compacte), comme `CollapsibleTabsScreen`.
    */
   actions?: ReactNode | ((docked: boolean) => ReactNode)
@@ -567,7 +496,7 @@ export function ParallaxScreen({
   )
 
   return (
-    <ParallaxProgressProvider progress={progress}>
+    <BarProgressProvider progress={progress}>
       <TopBannerFrame style={[{ backgroundColor: colors.bg }, style]}>
         <View style={{ flex: 1 }} onLayout={(event) => setViewport(event.nativeEvent.layout.height)}>
           {nativePull ? (
@@ -608,6 +537,6 @@ export function ParallaxScreen({
           )}
         </View>
       </TopBannerFrame>
-    </ParallaxProgressProvider>
+    </BarProgressProvider>
   )
 }

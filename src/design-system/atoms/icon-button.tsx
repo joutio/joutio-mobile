@@ -6,6 +6,7 @@ import { buttonColors, type ButtonTone, type ButtonVariant } from './button-styl
 import { CountBadge } from './count-badge'
 import { PressableScale, slopFor, type PressableScaleProps } from './pressable-scale'
 import { Spinner } from './spinner'
+import { useT } from '@/lib/i18n'
 
 export type IconButtonSize = 'L' | 'M' | 'S'
 
@@ -20,6 +21,8 @@ export interface IconButtonProps extends Omit<PressableScaleProps, 'children' | 
   tone?: ButtonTone
   size?: IconButtonSize
   badge?: number | 'dot'
+  /** Signalements à traiter, en rouge : staff seulement. Même place que `badge`. */
+  reports?: number
   /** Sur une image : pastille `mediaScrim` et icône blanche (`onMedia`), dans les deux thèmes. */
   media?: boolean
   /** Icône pleine (état actif). */
@@ -29,6 +32,31 @@ export interface IconButtonProps extends Omit<PressableScaleProps, 'children' | 
   style?: StyleProp<ViewStyle>
 }
 
+/** Pastilles d'un bouton rond : ce qui attend, ou des signalements. */
+export function ButtonBadge({ badge, reports = 0 }: Pick<IconButtonProps, 'badge' | 'reports'>) {
+  const { colors, radius } = useTheme()
+  const corner = { position: 'absolute', top: -tokens.space[2], right: -tokens.space[2] } as const
+  if (reports > 0) return <CountBadge count={reports} tone="wrong" outlined style={corner} />
+  if (typeof badge === 'number') return <CountBadge count={badge} outlined style={corner} />
+  if (badge !== 'dot') return null
+  return (
+    <View
+      style={{
+        position: 'absolute',
+        top: 8,
+        right: 8,
+        width: 8,
+        height: 8,
+        borderRadius: radius.full,
+        backgroundColor: colors.wrong,
+        borderWidth: 2,
+        borderColor: colors.bg,
+        boxSizing: 'content-box',
+      }}
+    />
+  )
+}
+
 export function IconButton({
   icon: IconComponent,
   label,
@@ -36,6 +64,7 @@ export function IconButton({
   tone = 'neutral',
   size = 'M',
   badge,
+  reports = 0,
   media = false,
   filled = false,
   disabled,
@@ -43,10 +72,11 @@ export function IconButton({
   style,
   ...props
 }: IconButtonProps) {
+  const t = useT()
   const { colors, radius } = useTheme()
   const px = SIZE[size]
   const unavailable = Boolean(disabled) && !loading
-  const badgeLabel = badge === 'dot' ? 'nouveau' : typeof badge === 'number' && badge > 0 ? `${badge}` : undefined
+  const badgeLabel = reports > 0 ? t('ds.toHandle', { count: reports }) : badge === 'dot' ? 'nouveau' : typeof badge === 'number' && badge > 0 ? `${badge}` : undefined
 
   return (
     <PressableScale
@@ -83,23 +113,7 @@ export function IconButton({
                 <IconComponent size={ICON_SIZE[size]} color={foreground} weight={filled ? 'fill' : 'regular'} />
               )}
             </View>
-            {badge === 'dot' && (
-              <View
-                style={{
-                  position: 'absolute',
-                  top: 8,
-                  right: 8,
-                  width: 8,
-                  height: 8,
-                  borderRadius: radius.full,
-                  backgroundColor: colors.wrong,
-                  borderWidth: 2,
-                  borderColor: colors.bg,
-                  boxSizing: 'content-box',
-                }}
-              />
-            )}
-            {typeof badge === 'number' && <CountBadge count={badge} outlined style={{ position: 'absolute', top: -tokens.space[2], right: -tokens.space[2] }} />}
+            <ButtonBadge badge={badge} reports={reports} />
           </>
         )
       }}

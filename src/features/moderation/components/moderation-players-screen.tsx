@@ -12,32 +12,25 @@ import {
 } from '@joutio/client/moderation'
 import { FlashList, type FlashListRef } from '@shopify/flash-list'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ScrollView, View } from 'react-native'
+import { View } from 'react-native'
 import { useSharedValue } from 'react-native-reanimated'
 import {
-  ArrowsDownUpIcon,
   Button,
   CheckCircleIcon,
-  Chip,
-  CrownSimpleIcon,
   DragToLoadMore,
   EmptyState,
   FeedFooter,
-  FlagIcon,
   LargeTitleSpacer,
   ListGroupCell,
+  ListSummary,
   LoadMoreScrollView,
   MagnifyingGlassIcon,
   MobileSheet,
   PlayerRow,
-  ProhibitIcon,
   PullToRefresh,
   Screen,
   ScrollToTopPill,
-  SearchHeader,
-  ShieldCheckIcon,
   Skeleton,
-  Text,
   tokens,
   useLargeTitleHeight,
   useTheme,
@@ -75,7 +68,6 @@ export function ModerationPlayersScreen() {
   const { colors } = useTheme()
   const list = useRef<FlashListRef<AdminUserRow>>(null)
   const [typed, setTyped] = useState('')
-  const [focusing, setFocusing] = useState(false)
   const q = useDebounced(typed.trim())
   const [filter, setFilter] = useState(NO_MODERATION_PLAYER_FILTER)
   const [sort, setSort] = useState<ModerationPlayerSort>(DEFAULT_SORT)
@@ -118,38 +110,9 @@ export function ModerationPlayersScreen() {
   }
 
   const listHeader = (
-    <View style={{ gap: tokens.space[3], paddingBottom: tokens.space[4] }}>
+    <View style={{ paddingBottom: tokens.space[4] }}>
       <LargeTitleSpacer />
-      <ScrollView
-        horizontal
-        scrollsToTop={false}
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ paddingHorizontal: GUTTER, gap: tokens.space[3] }}
-      >
-        <Chip selected={active === 0} onPress={() => setFilter(NO_MODERATION_PLAYER_FILTER)}>
-          {t('home.all')}
-        </Chip>
-        <Chip icon={FlagIcon} selected={filter.reports === 'open'} onPress={() => setFilter({ ...filter, reports: filter.reports === 'open' ? 'all' : 'open' })}>
-          {t('workshop.todo')}
-        </Chip>
-        <Chip icon={ProhibitIcon} selected={filter.state === 'suspended'} onPress={() => setFilter({ ...filter, state: filter.state === 'suspended' ? 'all' : 'suspended' })}>
-          {t('moderation.playersSuspended')}
-        </Chip>
-        <Chip icon={CrownSimpleIcon} selected={filter.premium} onPress={() => setFilter({ ...filter, premium: !filter.premium })}>
-          {t('premium.title')}
-        </Chip>
-        <Chip icon={ShieldCheckIcon} selected={filter.staff} onPress={() => setFilter({ ...filter, staff: !filter.staff })}>
-          {t('moderation.staff')}
-        </Chip>
-      </ScrollView>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: tokens.space[3], paddingHorizontal: GUTTER }}>
-        <Text variant="callout" color="muted">
-          {countLabel}
-        </Text>
-        <Chip icon={ArrowsDownUpIcon} onPress={() => setSheetOpen(true)}>
-          {sortLabel}
-        </Chip>
-      </View>
+      <ListSummary count={countLabel} sort={sortLabel} filters={active} onSort={() => setSheetOpen(true)} style={{ paddingHorizontal: GUTTER }} />
     </View>
   )
 
@@ -192,22 +155,18 @@ export function ModerationPlayersScreen() {
       back={t('moderation.title')}
       onBack={() => router.back()}
       scrollY={offset}
-      searching={focusing}
-      sticky={
-        <SearchHeader
-          value={typed}
-          onChange={setTyped}
-          onSearchingChange={setFocusing}
-          placeholder={t('moderation.playersSearch')}
-          onFilter={() => setSheetOpen(true)}
-          filterDot={active > 0 || sort !== DEFAULT_SORT}
-        />
-      }
+      search={{
+        value: typed,
+        onChange: setTyped,
+        placeholder: t('moderation.playersSearch'),
+        label: t('moderation.playersSearch'),
+        filter: { label: t('workshop.sortAndFilter'), badge: active, onPress: () => setSheetOpen(true) },
+      }}
       overlay={
         <MobileSheet
           open={sheetOpen}
           onClose={() => setSheetOpen(false)}
-          title={t('topics.filters')}
+          title={t('workshop.sortAndFilter')}
           action={
             <Button variant="plain" size="S" onPress={reset}>
               {t('topics.reset')}

@@ -1,6 +1,5 @@
 import { TitleRowDemo } from './titles'
 import { MorphingHeaderDemo } from './morphing-header'
-import { SearchHeaderDemo } from './search-header'
 import { LoadMoreDemo } from './load-more'
 import type { ComponentType } from 'react'
 import { AvatarDemo, BadgeDemo, ButtonDemo, IconButtonDemo, PillDemo, PremiumBadgeDemo, SkeletonDemo } from './row1'
@@ -40,7 +39,6 @@ export interface CatalogEntry {
 
 export const CATALOG: CatalogEntry[] = [
   { id: 'title-row', title: 'TitleRow · Rubans extensibles', row: 8, spec: 'components/contenu.md', Demo: TitleRowDemo },
-  { id: 'search-header', title: 'Recherche animée Joutio', row: 2, spec: 'Social / Sujets — composants du lab', Demo: SearchHeaderDemo, fullscreen: true },
   { id: 'button', title: 'Button', row: 1, spec: 'components/button.md', Demo: ButtonDemo },
   { id: 'icon-button', title: 'IconButton', row: 1, spec: 'components/button.md', Demo: IconButtonDemo },
   { id: 'pill', title: 'Pill', row: 1, spec: 'components/primitives.md', Demo: PillDemo },
@@ -48,7 +46,14 @@ export const CATALOG: CatalogEntry[] = [
   { id: 'avatar', title: 'Avatar et RankFrame', row: 1, spec: 'components/primitives.md, marque.md', Demo: AvatarDemo },
   { id: 'premium-badge', title: 'PremiumBadge', row: 1, spec: 'components/marque.md', Demo: PremiumBadgeDemo },
   { id: 'skeleton', title: 'Skeleton', row: 1, spec: 'components/primitives.md', Demo: SkeletonDemo },
-  { id: 'morphing-header', title: 'MorphingHeader · Grand titre', row: 2, spec: 'components/navigation.md', Demo: MorphingHeaderDemo, fullscreen: true },
+  {
+    id: 'morphing-header',
+    title: 'MorphingHeader · Grand titre et recherche',
+    row: 2,
+    spec: 'components/navigation.md',
+    Demo: MorphingHeaderDemo,
+    fullscreen: true,
+  },
   { id: 'bottom-nav', title: 'BottomNav', row: 2, spec: 'components/navigation.md', Demo: BottomNavDemo },
   { id: 'sticky-screen', title: 'Screen et bloc collé', row: 2, spec: 'components/navigation.md § Screen', Demo: StickyScreenDemo, fullscreen: true },
   { id: 'list-row', title: 'ListRow', row: 3, spec: 'components/formulaires.md', Demo: ListRowDemo },

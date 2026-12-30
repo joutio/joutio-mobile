@@ -1,4 +1,7 @@
+import { useSessionScreen } from '@joutio/client/account'
+import { useModerationHomeScreen } from '@joutio/client/moderation'
 import { Tabs } from 'expo-router/js-tabs'
+import type { ComponentProps } from 'react'
 import { HouseIcon, JoTabBar, LightningIcon, SquaresFourIcon, UserIcon, UsersThreeIcon, type Icon, useTheme } from '@/design-system'
 import { useShellScreen } from '@joutio/client/home'
 import { useT, type MessageKey } from '@/lib/i18n'
@@ -17,17 +20,26 @@ const ROOTS = { home: '/home', topics: '/topics', social: '/social', challenges:
 
 const ICONS = Object.fromEntries(TABS.map((tab) => [tab.name, tab.icon]))
 
+type TabBarProps = Omit<ComponentProps<typeof JoTabBar>, 'icons' | 'reports'>
+
+/** Barre du staff : ce qui attend dans Modération, sur Profil ; lu pour lui seul. */
+function StaffTabBar(props: TabBarProps) {
+  const waiting = useModerationHomeScreen().data
+  return <JoTabBar {...props} icons={ICONS} reports={{ profile: waiting && waiting.players + waiting.notices }} />
+}
+
 /** Barre d'onglets Joutio (`JoTabBar`, `BottomNav` du lab), sur iOS comme sur Android. */
 export default function TabsLayout() {
   const t = useT()
   const { colors } = useTheme()
+  const staff = useSessionScreen().data?.staff ?? false
   // Pastilles de la coque : modération sur Accueil ; sur Défis, défis reçus en attente et salons d'un défi accepté.
   const shell = useShellScreen().data
   const badges: Partial<Record<string, number>> = { home: shell?.moderationBadge, challenges: shell?.challengesBadge }
 
   return (
     <Tabs
-      tabBar={(props) => <JoTabBar {...props} icons={ICONS} />}
+      tabBar={(props) => (staff ? <StaffTabBar {...props} /> : <JoTabBar {...props} icons={ICONS} />)}
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg } }}
       // Toucher l'onglet actif ouvre sa racine (`navigation.md`). La pile le fait quand la racine est dessous ; une pile
       // jamais visitée, ouverte directement sur une page (fiche joueur depuis Défis), n'en a pas : elle y est ramenée.

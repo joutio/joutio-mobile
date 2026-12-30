@@ -1,31 +1,15 @@
-import { useSegments } from 'expo-router'
 import { router } from '@/shared/navigation/router'
 import type { ReactNode } from 'react'
 import { View } from 'react-native'
 import { ListGroup, Screen, SectionHeader, tokens, type LoadMoreOptions } from '@/design-system'
 import { useT } from '@/lib/i18n'
 
-/** Origine des Réglages : pile de l'onglet Profil ou de l'onglet Accueil (roue dentée des deux écrans). */
-export type SettingsOrigin = 'home' | 'profile'
+export type SettingsPage = 'account' | 'privacy' | 'notifications' | 'game' | 'help'
 
-export function useSettingsOrigin(): SettingsOrigin {
-  return (useSegments() as string[]).includes('home') ? 'home' : 'profile'
-}
-
-export type SettingsPage = 'account' | 'privacy' | 'notifications' | 'game' | 'display' | 'help'
-
-/** Ouvre une catégorie dans la pile d'origine. */
-export function openSettingsPage(origin: SettingsOrigin, page: SettingsPage) {
-  router.push(origin === 'home' ? { pathname: '/home/settings/[page]', params: { page } } : { pathname: '/profile/settings/[page]', params: { page } })
-}
-
-/** Joueurs bloqués, poussé depuis Confidentialité dans la pile d'origine. */
-export function openBlockedPlayers(origin: SettingsOrigin) {
-  router.push(origin === 'home' ? '/home/settings/blocked' : '/profile/settings/blocked')
-}
+export const openSettingsPage = (page: SettingsPage) => router.push({ pathname: '/profile/settings/[page]', params: { page } })
 
 /**
- * Cadre d'une page des Réglages : retour « Profil » ou « Accueil » à la racine, « Réglages » dans une catégorie, `back`
+ * Cadre d'une page des Réglages : retour « Profil » à la racine, « Réglages » dans une catégorie, `back`
  * dans une page poussée depuis une catégorie.
  */
 export function SettingsFrame({
@@ -46,8 +30,7 @@ export function SettingsFrame({
   children: ReactNode
 }) {
   const t = useT()
-  const origin = useSettingsOrigin()
-  const back = backLabel ?? (root ? (origin === 'home' ? t('nav.home') : t('nav.profile')) : t('profile.settings'))
+  const back = backLabel ?? t(root ? 'nav.profile' : 'profile.settings')
   return (
     <Screen
       title={title}

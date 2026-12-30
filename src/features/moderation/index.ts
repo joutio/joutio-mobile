@@ -8,5 +8,6 @@ export { ModerationPlayerPastScreen } from './components/moderation-player-past-
 export { ModerationPlayerReportsScreen } from './components/moderation-player-reports-screen'
 export { ModerationPlayerScreen } from './components/moderation-player-screen'
 export { ModerationPlayersScreen } from './components/moderation-players-screen'
+export { ModerationStorageScreen } from './components/moderation-storage-screen'
 export { CloseReportsScreen, ReinstatePlayerScreen, SuspendPlayerScreen } from './components/player-decision-screens'
 export { PlayerReportLinkScreen } from './components/player-report-link-screen'

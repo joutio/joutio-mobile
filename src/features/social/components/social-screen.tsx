@@ -1,5 +1,4 @@
 import { NotificationButton } from '@/features/notifications/components/notification-button'
-import { SettingsButton } from '@/features/settings/components/settings-button'
 import { router } from '@/shared/navigation/router'
 import { useMemo, useState } from 'react'
 import { View } from 'react-native'
@@ -180,16 +179,7 @@ export function SocialScreen() {
   }
 
   return (
-    <Screen
-      scroll={false}
-      title={t('nav.social')}
-      actions={
-        <>
-          <NotificationButton />
-          <SettingsButton />
-        </>
-      }
-    >
+    <Screen scroll={false} title={t('nav.social')} actions={<NotificationButton />}>
       <TabsScrollView
         label={t('play.contacts')}
         initialValue="following"

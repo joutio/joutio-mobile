@@ -1,5 +1,5 @@
 import { router } from '@/shared/navigation/router'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { FlatList, View } from 'react-native'
 import {
   PullToRefresh,
@@ -9,8 +9,8 @@ import {
   CrownSimpleIcon,
   EmptyState,
   LargeTitleSpacer,
+  MagnifyingGlassIcon,
   FeedFooter,
-  IconButton,
   ListGroup,
   ListGroupCell,
   ListRow,
@@ -20,7 +20,6 @@ import {
   Screen,
   SectionHeader,
   Skeleton,
-  SlidersHorizontalIcon,
   TitleRow,
   tokens,
   WarningCircleIcon,
@@ -30,6 +29,7 @@ import { useTitlesScreen, type TitleItem, type TitlesFilters } from '@joutio/cli
 import { MASTERY_TIERS, type MasteryTier } from '@joutio/client/topics'
 import { useWearTitle } from '@/features/topic/hooks/use-topic'
 import { tierLabel } from '@/features/topic/lib/format'
+import { useDebounced } from '@/shared/hooks/use-debounced'
 import { feedFooterProps, loadMoreOptions, pagedQuery } from '@/shared/utils/paging'
 import { titleLabel } from '../lib/format'
 import { t, useLanguage, useT } from '@/lib/i18n'
@@ -49,26 +49,42 @@ const sameTitle = (a: { topicId: string; tier: string }, b: { topicId: string; t
   b != null && a.topicId === b.topicId && a.tier === b.tier
 
 /**
- * Tous les titres (`titres.md`) : liste à plat des titres débloqués, paginée par le serveur, filtre par rang et tri par
- * date de déblocage.
+ * Tous les titres (`titres.md`) : liste à plat des titres débloqués, paginée par le serveur, recherche dans la barre du haut,
+ * filtre par rang et tri par date de déblocage.
  */
 export function TitlesScreen() {
   const t = useT()
   const language = useLanguage()
+  const list = useRef<FlatList<TitleItem>>(null)
+  const [typed, setTyped] = useState('')
+  const q = useDebounced(typed.trim())
   const [tier, setTier] = useState<MasteryTier>()
   const [sort, setSort] = useState<Sort>('RECENT')
   const [filtersOpen, setFiltersOpen] = useState(false)
-  const titles = useTitlesScreen({ tier, sort })
+  const titles = useTitlesScreen({ ...(q && { q }), tier, sort })
   const wear = useWearTitle()
-  const items = useMemo(() => contentOfPages(titles.data?.pages, (page) => page.titles), [titles.data])
+  const failed = titles.isError && !titles.isFetchNextPageError
+  const items = useMemo(() => (failed ? [] : contentOfPages(titles.data?.pages, (page) => page.titles)), [titles.data, failed])
   const first = titles.data?.pages[0]
   const equipped = first?.equipped ?? null
-  const count = first?.titles.totalElements ?? 0
+  const count = failed ? 0 : (first?.titles.totalElements ?? 0)
   const source = pagedQuery(titles)
-  const filtered = tier !== undefined || sort !== 'RECENT'
-  const failed = titles.isError && !titles.isFetchNextPageError
-  // Le filtre reste offert dès qu'un titre existe, même si le rang choisi n'en a aucun.
-  const hasTitles = filtered || count > 0
+  const filters = tier === undefined ? 0 : 1
+  // Sans aucun titre débloqué, il n'y a rien à chercher ni à filtrer ; la page d'une recherche effacée ne le dit pas encore.
+  const none = titles.isSuccess && !titles.isPlaceholderData && typed === '' && q === '' && filters === 0 && count === 0
+
+  // Comme Sujets : un changement ramène en haut tout de suite, puis à l'arrivée des nouveaux résultats.
+  const backToTop = useRef(false)
+  useEffect(() => {
+    backToTop.current = true
+    list.current?.scrollToOffset({ offset: 0, animated: false })
+  }, [q, tier, sort])
+  useEffect(() => {
+    if (!backToTop.current || titles.isPlaceholderData || titles.isPending) return
+    backToTop.current = false
+    list.current?.scrollToOffset({ offset: 0, animated: false })
+  }, [titles.data, titles.isPlaceholderData, titles.isPending])
+
   const reset = () => {
     setTier(undefined)
     setSort('RECENT')
@@ -96,13 +112,20 @@ export function TitlesScreen() {
           }
         />
       )
-    if (!hasTitles) return <EmptyState icon={CrownSimpleIcon} title={t('profile.noTitlesTitle')} description={t('profile.noTitlesText')} />
+    if (none) return <EmptyState icon={CrownSimpleIcon} title={t('profile.noTitlesTitle')} description={t('profile.noTitlesText')} />
     return (
       <EmptyState
-        icon={CrownSimpleIcon}
-        title={t('titles.noRank')}
+        icon={MagnifyingGlassIcon}
+        title={t('titles.notFound')}
+        description={t('titles.notFoundText')}
         action={
-          <Button variant="gray" tone="neutral" style={{ alignSelf: 'center' }} onPress={reset}>
+          <Button
+            style={{ alignSelf: 'center' }}
+            onPress={() => {
+              reset()
+              setTyped('')
+            }}
+          >
             {t('topics.reset')}
           </Button>
         }
@@ -116,23 +139,22 @@ export function TitlesScreen() {
       title={t('titles.title')}
       back={t('nav.profile')}
       onBack={() => router.back()}
-      actions={
-        hasTitles && !failed ? (
-          <IconButton
-            icon={SlidersHorizontalIcon}
-            label={t('titles.filter')}
-            variant="gray"
-            tone="neutral"
-            badge={filtered ? 'dot' : undefined}
-            onPress={() => setFiltersOpen(true)}
-          />
-        ) : undefined
+      search={
+        none
+          ? undefined
+          : {
+              value: typed,
+              onChange: setTyped,
+              placeholder: t('titles.search'),
+              label: t('titles.searchLabel'),
+              filter: { label: t('workshop.sortAndFilter'), badge: filters, onPress: () => setFiltersOpen(true) },
+            }
       }
       overlay={
         <MobileSheet
           open={filtersOpen}
           onClose={() => setFiltersOpen(false)}
-          title={t('titles.filter')}
+          title={t('workshop.sortAndFilter')}
           action={
             <Button variant="plain" size="S" onPress={reset}>
               {t('topics.reset')}
@@ -187,6 +209,7 @@ export function TitlesScreen() {
         {(pull) => (
           <DragToLoadMore {...loadMoreOptions(source)}>
             <FlatList
+              ref={list}
               data={items}
               renderScrollComponent={(props) => <LoadMoreScrollView {...props} />}
               {...pull}
@@ -197,14 +220,17 @@ export function TitlesScreen() {
                 paddingTop: tokens.space[3],
                 paddingBottom: tokens.space[7],
               }}
+              keyboardDismissMode="on-drag"
+              keyboardShouldPersistTaps="handled"
               ListHeaderComponent={
                 <>
                   <LargeTitleSpacer />
-                  {items.length > 0 && (
+                  {!none && (
                     <ListSummary
                       style={{ paddingBottom: tokens.space[2] }}
                       count={countLabel(count)}
                       sort={t(SORTS.find((option) => option.value === sort)!.label)}
+                      filters={filters}
                       onSort={() => setFiltersOpen(true)}
                     />
                   )}

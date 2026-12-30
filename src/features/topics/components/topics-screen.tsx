@@ -1,13 +1,11 @@
 import { NotificationButton } from '@/features/notifications/components/notification-button'
-import { SettingsButton } from '@/features/settings/components/settings-button'
 import { useScrollToTop } from 'expo-router'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { FlashList, type FlashListRef } from '@shopify/flash-list'
-import { ScrollView, useWindowDimensions, View } from 'react-native'
+import { useWindowDimensions, View } from 'react-native'
 import { useSharedValue } from 'react-native-reanimated'
 import {
   PullToRefresh,
-  ArrowsDownUpIcon,
   Button,
   Chip,
   DragToLoadMore,
@@ -20,13 +18,13 @@ import {
   FlagIcon,
   ListGroup,
   ListRow,
+  ListSummary,
   LoadMoreScrollView,
   MagnifyingGlassIcon,
   MobileSheet,
   RadioGroup,
   ScrollToTopPill,
   Screen,
-  SearchHeader,
   LargeTitleSpacer,
   useTitleRoom,
   useLargeTitleHeight,
@@ -34,7 +32,6 @@ import {
   SectionHeader,
   ShieldCheckIcon,
   Skeleton,
-  Text,
   TOPIC_TILE_TITLE_HEIGHT,
   TOPIC_TILE_VISUAL,
   TopicTile,
@@ -59,21 +56,15 @@ import {
   type TopicScope,
   type TopicSort,
 } from '@joutio/client/topics'
-import { pageSizeFor } from '../lib/catalogue'
+import { MIN_SEARCH_LENGTH } from '@joutio/client/player'
 import { useDebounced } from '@/shared/hooks/use-debounced'
 import { useOnline } from '@/shared/hooks/use-online'
 import { feedFooterProps, pagedQuery } from '@/shared/utils/paging'
+import { pageSizeFor, TILE_GAP_X, TILE_GAP_Y, TILE_GUTTER, tileGrid } from '@/shared/utils/tile-grid'
 import { categoryKey, t, useT } from '@/lib/i18n'
 import { errorText } from '@/lib/errors'
 import { router } from '@/shared/navigation/router'
 
-const GUTTER = tokens.space[5]
-/** Écarts de la grille : 12 px entre colonnes, 16 px entre rangées. */
-const GAP_X = tokens.space[4]
-const GAP_Y = tokens.space[5]
-/** Largeur minimale d'une colonne : 3 colonnes sur téléphone, 5 sur l'iPhone Duo ouvert. */
-const MIN_COLUMN = 96
-const columnsFor = (width: number) => Math.max(1, Math.floor((width - GUTTER * 2 + GAP_X) / (MIN_COLUMN + GAP_X)))
 const SORTS = (): { value: TopicSort; label: string }[] => [
   { value: 'POPULAR', label: t('topics.sortPopular') },
   { value: 'MOST_PLAYED', label: t('topics.sortPlayed') },
@@ -87,7 +78,7 @@ const SCOPES = (): { value: TopicScope; label: string; icon: NonNullable<ListRow
   { value: 'MINE', label: t('topics.scopeMine'), icon: PencilSimpleIcon },
 ]
 
-const countLabel = (count: number) => `${count} ${count > 1 ? 'sujets' : 'sujet'}`
+const countLabel = (count: number) => t(count > 1 ? 'topics.countMany' : 'topics.countOne', { count })
 const toggle = (list: readonly TopicCategory[], category: TopicCategory) =>
   list.includes(category) ? list.filter((item) => item !== category) : [...list, category]
 
@@ -126,7 +117,7 @@ function Loading({ animated = true, columns, tile }: { animated?: boolean; colum
     <View
       accessible
       accessibilityLabel={t('home.loading')}
-      style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: GAP_X, rowGap: GAP_Y, paddingHorizontal: GUTTER }}
+      style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: TILE_GAP_X, rowGap: TILE_GAP_Y, paddingHorizontal: TILE_GUTTER }}
     >
       {Array.from({ length: Math.max(9, columns) }, (_, index) => (
         <View key={index} style={{ width: tile, alignItems: 'center', gap: tokens.space[3] }}>
@@ -142,8 +133,7 @@ function Loading({ animated = true, columns, tile }: { animated?: boolean; colum
 }
 
 /**
- * Sujets (`design/specs/screens/sujets.md`) : en-tête de recherche animé avec les composants Joutio ;
- * puces d'univers, compteur et tri ; grille adaptative de `TopicTile` (colonnes d'au moins 96 px), pages en rangées
+ * Sujets (`design/specs/screens/sujets.md`) : recherche dans la barre du haut avec Trier et filtrer, compteur et tri ; grille adaptative de `TopicTile` (colonnes d'au moins 96 px), pages en rangées
  * pleines (environ 20 sujets). Toucher Sujets remonte en haut. Le staff y gère tous les sujets : ses filtres en plus, et
  * ce qui attend sur chaque vignette.
  */
@@ -151,10 +141,7 @@ export function TopicsScreen() {
   const t = useT()
   const { colors } = useTheme()
   const { width } = useWindowDimensions()
-  // Autant de colonnes que la largeur en permet (pliable ouvert compris) ; la place restante va aux colonnes.
-  const columns = columnsFor(width)
-  const tile = (width - GUTTER * 2 - GAP_X * (columns - 1)) / columns
-  const cell = width / columns
+  const { columns, tile, offsetOf } = tileGrid(width)
   const list = useRef<FlashListRef<ListedTopic>>(null)
   useScrollToTop(list)
 
@@ -167,7 +154,6 @@ export function TopicsScreen() {
   const [sheetOpen, setSheetOpen] = useState(false)
   // Défilement de la liste, publié par `LoadMoreScrollView` : il pilote le grand titre et la pastille.
   const offset = useSharedValue(0)
-  const [searching, setSearching] = useState(false)
   const titleHeight = useLargeTitleHeight()
   const titleRoom = useTitleRoom(titleHeight)
 
@@ -207,7 +193,7 @@ export function TopicsScreen() {
   const first = topics.data?.pages[0]
   const count = first?.topics.totalElements ?? 0
   const universes = first?.universes ?? []
-  const quick = universes.filter((universe) => universe.count > 0).map((universe) => universe.category)
+  const activeFilters = categories.length + Number(scope !== 'ALL') + (staff ? staffTopicFilterCount(staffFilter) : 0)
   const reset = () => {
     setCategories([])
     setSort(DEFAULT_SORT)
@@ -221,43 +207,18 @@ export function TopicsScreen() {
   const remainingLabel = remaining > 0 ? `${remaining} ${remaining > 1 ? 'autres sujets' : 'autre sujet'}` : undefined
   const sortLabel = SORTS().find((option) => option.value === sort)?.label ?? ''
 
+  // La recherche de l'écran s'arrête aux sujets : le pont vers la recherche globale, une fois tout parcouru.
+  const bridge = search.length >= MIN_SEARCH_LENGTH && (
+    <ListGroup surface="surface">
+      <ListRow icon={MagnifyingGlassIcon} label={t('search.everywhere', { query: search })} onPress={() => router.push({ pathname: '/topics/search', params: { q: search } })} last />
+    </ListGroup>
+  )
+
   const listHeader = (
-    <View style={{ gap: tokens.space[3], paddingBottom: tokens.space[4] }}>
+    <View style={{ paddingBottom: tokens.space[4] }}>
       <LargeTitleSpacer />
-      <ScrollView
-        horizontal
-        scrollsToTop={false}
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ paddingHorizontal: GUTTER, gap: tokens.space[3] }}
-      >
-        {staff && (
-          <Chip icon={ShieldCheckIcon} selected={staffFilter.todo} onPress={() => setStaffFilter({ ...staffFilter, todo: !staffFilter.todo })}>
-            {t('workshop.todo')}
-          </Chip>
-        )}
-        {staff && (
-          <Chip icon={FlagIcon} selected={staffFilter.reported} onPress={() => setStaffFilter({ ...staffFilter, reported: !staffFilter.reported })}>
-            {t('topics.reported')}
-          </Chip>
-        )}
-        <Chip selected={categories.length === 0} onPress={() => setCategories([])}>
-          {t('home.all')}
-        </Chip>
-        {quick.map((category) => (
-          <Chip key={category} selected={categories.includes(category)} onPress={() => setCategories(toggle(categories, category))}>
-            {t(categoryKey(category))}
-          </Chip>
-        ))}
-      </ScrollView>
-      {/* Hors connexion (`etats-systeme.md`) : la bannière remplace le compteur et le tri, squelettes fixes dessous. */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: tokens.space[3], paddingHorizontal: GUTTER }}>
-        <Text variant="callout" color="muted">
-          {online ? countLabel(failed ? 0 : count) : ' '}
-        </Text>
-        <Chip icon={ArrowsDownUpIcon} onPress={() => setSheetOpen(true)}>
-          {sortLabel}
-        </Chip>
-      </View>
+      {/* Hors connexion (`etats-systeme.md`) : la bannière remplace le compteur, squelettes fixes dessous. */}
+      <ListSummary count={online ? countLabel(failed ? 0 : count) : ' '} sort={sortLabel} filters={activeFilters} onSort={() => setSheetOpen(true)} style={{ paddingHorizontal: TILE_GUTTER }} />
     </View>
   )
 
@@ -299,28 +260,19 @@ export function TopicsScreen() {
       scroll={false}
       title={t('nav.topics')}
       scrollY={offset}
-      searching={searching}
-      actions={
-        <>
-          <NotificationButton />
-          <SettingsButton />
-        </>
-      }
-      sticky={
-        <SearchHeader
-          value={query}
-          onChange={setQuery}
-          onSearchingChange={setSearching}
-          placeholder={t('topics.search')}
-          onFilter={() => setSheetOpen(true)}
-          filterDot={categories.length > 0 || sort !== DEFAULT_SORT || scope !== 'ALL' || (staff && staffTopicFilterCount(staffFilter) > 0)}
-        />
-      }
+      actions={<NotificationButton />}
+      search={{
+        value: query,
+        onChange: setQuery,
+        placeholder: t('topics.search'),
+        label: t('topics.search'),
+        filter: { label: t('workshop.sortAndFilter'), badge: activeFilters, onPress: () => setSheetOpen(true) },
+      }}
       overlay={
         <MobileSheet
           open={sheetOpen}
           onClose={() => setSheetOpen(false)}
-          title={t('topics.filters')}
+          title={t('workshop.sortAndFilter')}
           action={
             <Button variant="plain" size="S" onPress={reset}>
               {t('topics.reset')}
@@ -411,11 +363,8 @@ export function TopicsScreen() {
                 keyboardShouldPersistTaps="handled"
                 ListHeaderComponent={listHeader}
                 ListEmptyComponent={emptyState}
-                renderItem={({ item, index }) => {
-                  // Cellules de largeur égale (`width / columns`) : le décalage place chaque tuile sur la grille gouttière + écarts.
-                  const left = GUTTER + (index % columns) * (tile + GAP_X - cell)
-                  return (
-                    <View style={{ paddingLeft: left, paddingBottom: GAP_Y }}>
+                renderItem={({ item, index }) => (
+                    <View style={{ paddingLeft: offsetOf(index), paddingBottom: TILE_GAP_Y }}>
                       <TopicTile
                         style={{ width: tile }}
                         official={item.official}
@@ -428,16 +377,13 @@ export function TopicsScreen() {
                         onPress={() => open(item)}
                       />
                     </View>
-                  )
-                }}
+                )}
                 ListFooterComponent={
-                  items.length > 0 ? (
-                    <FeedFooter
-                      style={{ marginHorizontal: GUTTER }}
-                      {...feedFooterProps(pagedQuery(topics))}
-                      endLabel={t('topics.end')}
-                      remainingLabel={remainingLabel}
-                    />
+                  items.length > 0 || (bridge && topics.isSuccess) ? (
+                    <View style={{ gap: tokens.space[4], marginHorizontal: TILE_GUTTER }}>
+                      {!topics.hasNextPage && bridge}
+                      {items.length > 0 && <FeedFooter {...feedFooterProps(pagedQuery(topics))} endLabel={t('topics.end')} remainingLabel={remainingLabel} />}
+                    </View>
                   ) : undefined
                 }
               />

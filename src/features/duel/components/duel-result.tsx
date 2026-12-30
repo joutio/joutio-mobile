@@ -10,7 +10,7 @@ import {
   EmptyState,
   FlagIcon,
   GiftIcon,
-  IconButton,
+  BarButton,
   LightningIcon,
   MasteryRing,
   Notice,
@@ -193,7 +193,7 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
               {!bot && !cancelled && (
                 <>
                   {RESULT_CHAT_ENABLED && (
-                    <IconButton
+                    <BarButton
                       icon={ChatCircleIcon}
                       label={t('mobile.result.messageTo', { name: opponentName })}
                       badge="dot"
@@ -206,7 +206,7 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
                     />
                   )}
                   {opponentId && (
-                    <IconButton
+                    <BarButton
                       icon={FlagIcon}
                       label={t('result.reportPlayer', { name: opponentName })}
                       onPress={() =>
@@ -225,9 +225,9 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
                   )}
                 </>
               )}
-              {rewards > 0 && <IconButton icon={GiftIcon} label={t('result.rewards')} onPress={openRewards} />}
+              {rewards > 0 && <BarButton icon={GiftIcon} label={t('result.rewards')} onPress={openRewards} />}
             </View>
-            <IconButton icon={XIcon} label={t('result.quit')} onPress={() => router.back()} />
+            <BarButton icon={XIcon} label={t('result.quit')} onPress={() => router.back()} />
           </View>
           <View style={{ flex: 1 }} onLayout={(event) => setPageHeight(event.nativeEvent.layout.height)}>
             {pageHeight > 0 && (

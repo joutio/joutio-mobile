@@ -15,7 +15,7 @@ import {
   DotsThreeVerticalIcon,
   FlagIcon,
   Menu,
-  ParallaxIconButton,
+  BarButton,
   ShareNetworkIcon,
   PencilSimpleIcon,
   Skeleton,
@@ -176,13 +176,9 @@ export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
         actions={
           <>
             {data && data.actions.length > 0 && (
-              <ParallaxIconButton
-                icon={PencilSimpleIcon}
-                label={t('topic.edit')}
-                onPress={() => router.push({ pathname: '/workshop/[id]', params: { id: topicId } })}
-              />
+              <BarButton icon={PencilSimpleIcon} label={t('topic.edit')} onPress={() => router.push({ pathname: '/workshop/[id]', params: { id: topicId } })} />
             )}
-            <ParallaxIconButton icon={ShareNetworkIcon} label={t('profile.share')} onPress={share} />
+            <BarButton icon={ShareNetworkIcon} label={t('profile.share')} onPress={share} />
             {data && (
               <Menu
                 items={[
@@ -193,7 +189,7 @@ export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
                   },
                 ]}
               >
-                {(open) => <ParallaxIconButton icon={DotsThreeVerticalIcon} label={t('player.more')} onPress={open} />}
+                {(open) => <BarButton icon={DotsThreeVerticalIcon} label={t('player.more')} onPress={open} />}
               </Menu>
             )}
           </>

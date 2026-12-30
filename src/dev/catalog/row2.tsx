@@ -52,7 +52,7 @@ export function StickyScreenDemo() {
       onBack={() => router.back()}
       sticky={
         <View style={{ paddingHorizontal: tokens.space[5], paddingVertical: tokens.space[3] }}>
-          <SearchField value={query} onChange={setQuery} onCancel={() => setQuery('')} />
+          <SearchField value={query} onChange={setQuery} />
         </View>
       }
     >

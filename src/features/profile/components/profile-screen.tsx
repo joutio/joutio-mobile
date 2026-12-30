@@ -11,8 +11,8 @@ import {
   CollapsibleTabsScreen,
   EmptyState,
   GearSixIcon,
+  BarButton,
   PencilSimpleIcon,
-  ParallaxIconButton,
   Pill,
   ShareNetworkIcon,
   Skeleton,
@@ -24,7 +24,9 @@ import {
   WarningCircleIcon,
 } from '@/design-system'
 import { useProfileScreen, useStreakScreen } from '@joutio/client/player'
-import { ProfileNotificationButton } from '@/features/notifications/components/profile-notification-button'
+import { useSessionScreen } from '@joutio/client/account'
+import { ModerationButton } from '@/features/moderation/components/moderation-button'
+import { NotificationButton } from '@/features/notifications/components/notification-button'
 import { formatNumber, tierLabel } from '@/features/topic/lib/format'
 import { useShare } from '@/features/share'
 import { playerAvatar } from '@/shared/utils/avatar'
@@ -47,6 +49,7 @@ type Tab = 'games' | 'stats' | 'streak' | 'badges' | 'titles'
 export function ProfileScreen() {
   const t = useT()
   const language = useLanguage()
+  const staff = useSessionScreen().data?.staff ?? false
   const screen = useProfileScreen()
   const activity = useStreakScreen()
   const data = screen.data
@@ -106,8 +109,9 @@ export function ProfileScreen() {
         eyebrow={data ? <Avatar name={name} src={avatar} tier={tier} size="xxl" /> : undefined}
         actions={
           <>
-            <ProfileNotificationButton />
-            <ParallaxIconButton icon={GearSixIcon} label={t('profile.settings')} onPress={() => router.push('/profile/settings')} />
+            <NotificationButton />
+            {staff && <ModerationButton />}
+            <BarButton icon={GearSixIcon} label={t('profile.settings')} onPress={() => router.push('/profile/settings')} />
           </>
         }
         intro={

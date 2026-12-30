@@ -10,9 +10,8 @@ import {
   EmptyState,
   FeedFooter,
   FireIcon,
-  IconButton,
+  BarButton,
   Logo,
-  GearSixIcon,
   MagnifyingGlassIcon,
   Pill,
   PremiumBadge,
@@ -347,9 +346,8 @@ export function HomeScreen() {
       brand={<Logo variant="lockup" size={28} />}
       actions={
         <>
-          <IconButton icon={MagnifyingGlassIcon} label={t('search.label')} variant="plain" tone="neutral" onPress={() => router.push('/home/search')} />
+          <BarButton icon={MagnifyingGlassIcon} label={t('search.label')} onPress={() => router.push('/home/search')} />
           <NotificationButton />
-          <IconButton icon={GearSixIcon} label={t('profile.settings')} variant="plain" tone="neutral" onPress={() => router.push('/home/settings')} />
         </>
       }
     >

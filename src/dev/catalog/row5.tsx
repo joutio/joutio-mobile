@@ -10,7 +10,7 @@ import {
   FeedFooter,
   HeartIcon,
   ListRow,
-  ParallaxIconButton,
+  BarButton,
   ParallaxScreen,
   SectionHeader,
   ShareNetworkIcon,
@@ -131,8 +131,8 @@ export function CollapsibleTabsScreenDemo() {
       onBack={() => router.back()}
       actions={
         <>
-          <ParallaxIconButton icon={HeartIcon} label="Suivre" />
-          <ParallaxIconButton icon={ShareNetworkIcon} label="Partager" />
+          <BarButton icon={HeartIcon} label="Suivre" />
+          <BarButton icon={ShareNetworkIcon} label="Partager" />
         </>
       }
       intro={<Text color="muted">1 240 abonnés · 320 questions</Text>}
@@ -176,7 +176,7 @@ export function ParallaxScreenDemo() {
         </Text>
       }
       onBack={() => router.back()}
-      actions={<ParallaxIconButton icon={ShareNetworkIcon} label="Partager" />}
+      actions={<BarButton icon={ShareNetworkIcon} label="Partager" />}
       intro={<Text color="muted">1 240 abonnés · 320 questions</Text>}
     >
       {ROWS.slice(0, 30).map((item) => (

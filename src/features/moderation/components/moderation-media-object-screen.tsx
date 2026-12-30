@@ -1,16 +1,35 @@
 import {
   staffMediaDate,
+  staffMediaDeletion,
   staffMediaFileName,
-  staffMediaOriginLabel,
+  staffMediaPlace,
   staffMediaSize,
+  staffMediaTrace,
+  staffMediaUnused,
   useDeleteStaffMedia,
   useStaffMediaObjectScreen,
+  type StaffMediaPlace,
   type StaffMediaUploader,
 } from '@joutio/client/moderation'
 import { Image } from 'expo-image'
 import { useLocalSearchParams } from 'expo-router'
-import { View } from 'react-native'
-import { Avatar, Button, EmptyState, ListGroup, ListRow, Screen, SectionHeader, showDialog, Skeleton, tokens, TrashIcon, useTheme, UserIcon, WarningCircleIcon } from '@/design-system'
+import { useState } from 'react'
+import { useWindowDimensions, View } from 'react-native'
+import {
+  Avatar,
+  Button,
+  EmptyState,
+  ListGroup,
+  ListRow,
+  Screen,
+  SectionHeader,
+  showDialog,
+  Skeleton,
+  tokens,
+  TrashIcon,
+  UserIcon,
+  WarningCircleIcon,
+} from '@/design-system'
 import { errorText, toastError } from '@/lib/errors'
 import { useLanguage, useT } from '@/lib/i18n'
 import { router } from '@/shared/navigation/router'
@@ -29,42 +48,53 @@ function Uploader({ playerId, player, last }: StaffMediaUploader & { last: boole
   )
 }
 
-/** Une image stockée (`moderation.md` § 7) : entière, puis ce qu'on en sait et qui l'a envoyée ; la supprimer en barre basse. */
+/** Un endroit où l'image s'affiche : il ouvre le dossier du joueur, ou le sujet. */
+function Place({ last, ...place }: StaffMediaPlace & { last: boolean }) {
+  const t = useT()
+  const { name, detail } = staffMediaPlace(place, t)
+  const { player, topic } = place
+  const open = player
+    ? () => router.push({ pathname: '/moderation/players/[userId]', params: { userId: player.playerId } })
+    : topic
+      ? () => router.push({ pathname: '/workshop/[id]', params: { id: topic.topicId } })
+      : undefined
+  return <ListRow label={name} sub={detail} control={open ? 'chevron' : 'none'} onPress={open} last={last} />
+}
+
+/** Une image stockée (`moderation.md` § 7) : entière, puis où elle est utilisée, qui l'a envoyée et son fichier ; la supprimer en barre basse. */
 export function ModerationMediaObjectScreen() {
   const t = useT()
   const language = useLanguage()
-  const { colors, radius } = useTheme()
+  const { width, height } = useWindowDimensions()
+  const [ratio, setRatio] = useState<number>()
   const { key } = useLocalSearchParams<{ key: string }>()
   const read = useStaffMediaObjectScreen(key)
   const remove = useDeleteStaffMedia(key)
   const image = read.data
 
-  // La suppression quitte l'écran : le dialogue la porte. Refusée parce que l'image s'affiche, un second accord est demandé.
-  const erase = (force: boolean, shown: number): Promise<void> =>
-    remove({ force }).then(
-      (result) => (result === 'referenced' ? confirmShown(shown) : router.back()),
-      (error: unknown) => {
-        toastError(error)
-        throw error
-      },
-    )
-  const cancel = { label: t('topic.cancel'), variant: 'plain' } as const
-  const confirmShown = (shown: number) =>
+  // La suppression quitte l'écran : le dialogue la porte. Il dit d'emblée ce qu'elle casse ; le serveur ne redemande un accord
+  // que si l'image a été utilisée entre-temps.
+  const confirm = (used: number) => {
+    const { title, message, confirm: label } = staffMediaDeletion(used, image?.traces ?? [], t)
+    const erase = (): Promise<void> =>
+      remove({ force: used > 0 }).then(
+        (result) => (result === 'referenced' ? confirm(1) : router.back()),
+        (error: unknown) => {
+          toastError(error)
+          throw error
+        },
+      )
     showDialog({
-      title: t('moderation.mediaDeleteShownTitle'),
-      message: shown > 1 ? t('moderation.mediaDeleteShownMany', { count: shown }) : t('moderation.mediaDeleteShownOne'),
-      tone: 'danger',
-      icon: WarningCircleIcon,
-      actions: [{ label: t('moderation.mediaDeleteAnyway'), tone: 'destructive', onPress: () => erase(true, shown) }, cancel],
-    })
-  const confirm = (shown: number) =>
-    showDialog({
-      title: t('moderation.mediaDeleteTitle'),
-      message: t('moderation.mediaDeleteText'),
+      title,
+      message,
       tone: 'danger',
       icon: TrashIcon,
-      actions: [{ label: t('moderation.mediaDelete'), tone: 'destructive', onPress: () => erase(false, shown) }, cancel],
+      actions: [
+        { label, tone: 'destructive', onPress: erase },
+        { label: t('topic.cancel'), variant: 'plain' },
+      ],
     })
+  }
   const section = { gap: tokens.space[4] }
 
   const content = () => {
@@ -92,20 +122,29 @@ export function ModerationMediaObjectScreen() {
       )
     return (
       <>
+        {/* L'image entière, d'un bord à l'autre : jamais recadrée, c'est elle qu'on modère. */}
         <Image
           source={image.url}
           accessibilityLabel={staffMediaFileName(image)}
           contentFit="contain"
-          style={{ width: '100%', height: 280, borderRadius: radius.lg, backgroundColor: colors.surface }}
+          onLoad={({ source }) => setRatio(source.width / source.height)}
+          style={{ marginHorizontal: -tokens.space[5], height: Math.min(Math.max(width / (ratio ?? 1.6), 160), height * 0.4) }}
         />
         <View style={section}>
-          <SectionHeader title={t('moderation.mediaFile')} />
+          <SectionHeader title={t('moderation.mediaUsedIn')} />
           <ListGroup surface="surface">
-            <ListRow label={t('moderation.mediaName')} sub={staffMediaFileName(image)} control="none" truncate />
-            <ListRow label={t('moderation.mediaOrigin')} control="value" value={staffMediaOriginLabel(image, t)} />
-            <ListRow label={t('moderation.mediaSize')} control="value" value={staffMediaSize(image.sizeBytes, t, language)} />
-            <ListRow label={t('moderation.mediaAdded')} control="value" value={staffMediaDate(image, language)} />
-            <ListRow label={t('moderation.mediaViews')} control="value" value={String(image.shown)} last />
+            {image.places.map((place, index) => (
+              <Place
+                key={`${place.use}-${place.player?.playerId ?? place.topic?.topicId}`}
+                {...place}
+                last={index === image.places.length + image.traces.length - 1}
+              />
+            ))}
+            {image.traces.map((trace, index) => {
+              const { name, detail } = staffMediaTrace(trace, t)
+              return <ListRow key={trace} label={name} sub={detail} control="none" last={index === image.traces.length - 1} />
+            })}
+            {staffMediaUnused(image) && <ListRow label={t('moderation.mediaNotUsed')} control="none" last />}
           </ListGroup>
         </View>
         {image.uploaders.length > 0 && (
@@ -118,6 +157,15 @@ export function ModerationMediaObjectScreen() {
             </ListGroup>
           </View>
         )}
+        <View style={section}>
+          <SectionHeader title={t('moderation.mediaFile')} />
+          <ListGroup surface="surface">
+            <ListRow label={t('moderation.mediaAdded')} control="value" value={staffMediaDate(image, language)} />
+            <ListRow label={t('moderation.mediaSize')} control="value" value={staffMediaSize(image.sizeBytes, t, language)} />
+            {image.origin === 'SEED' && <ListRow label={t('moderation.mediaAddedBy')} control="value" value={t('moderation.mediaJoutio')} />}
+            <ListRow label={t('moderation.mediaName')} sub={staffMediaFileName(image)} control="none" truncate last />
+          </ListGroup>
+        </View>
       </>
     )
   }
@@ -130,7 +178,7 @@ export function ModerationMediaObjectScreen() {
       bottomBar={
         image ? (
           <View style={{ paddingHorizontal: tokens.space[5], paddingVertical: tokens.space[3] }}>
-            <Button full size="L" variant="tinted" tone="destructive" icon={TrashIcon} onPress={() => confirm(image.shown)}>
+            <Button full size="L" variant="tinted" tone="destructive" icon={TrashIcon} onPress={() => confirm(image.places.length)}>
               {t('moderation.mediaDelete')}
             </Button>
           </View>

@@ -6,6 +6,7 @@ import { useReducedMotion } from '../motion'
 import { hairlineRing } from '../theme/hairline'
 import { useTheme } from '../theme/theme-provider'
 import { tokens } from '../tokens.generated'
+import { CountBadge } from './count-badge'
 import { PressableScale, slopFor, type PressableScaleProps } from './pressable-scale'
 import { Text } from './text'
 
@@ -15,6 +16,8 @@ export interface ChipProps extends Omit<PressableScaleProps, 'children' | 'style
   variant?: 'filter' | 'suggestion'
   icon?: Icon
   count?: number
+  /** Pastille après le texte, par exemple des filtres actifs. Absente à 0. */
+  badge?: number
   style?: StyleProp<ViewStyle>
   children: string
 }
@@ -41,7 +44,18 @@ function Crossfade({ progress, off, on }: { progress: SharedValue<number>; off: 
  * Filtre ou choix compact (`primitives.md` § Chip). Sélectionnée : fond `text`, texte `bg`, graisse 600. Le changement
  * d'état se fait en fondu (160 ms) sans changer la largeur ; appui en légère échelle. Instantané sous mouvement réduit.
  */
-export function Chip({ selected = false, variant = 'filter', icon: IconComponent, count, disabled, style, children, ...props }: ChipProps) {
+export function Chip({
+  selected = false,
+  variant = 'filter',
+  icon: IconComponent,
+  count,
+  badge = 0,
+  disabled,
+  accessibilityLabel,
+  style,
+  children,
+  ...props
+}: ChipProps) {
   const { colors, radius } = useTheme()
   const reduced = useReducedMotion()
   const progress = useSharedValue(selected ? 1 : 0)
@@ -64,6 +78,7 @@ export function Chip({ selected = false, variant = 'filter', icon: IconComponent
           {count}
         </Text>
       )}
+      <CountBadge count={badge} />
     </View>
   )
 
@@ -71,7 +86,7 @@ export function Chip({ selected = false, variant = 'filter', icon: IconComponent
     <PressableScale
       {...props}
       accessibilityRole="togglebutton"
-      accessibilityLabel={count === undefined ? children : `${children}, ${count}`}
+      accessibilityLabel={accessibilityLabel ?? (count === undefined ? children : `${children}, ${count}`)}
       accessibilityState={{ checked: selected, disabled: Boolean(disabled) }}
       disabled={disabled}
       pressedScale={0.96}

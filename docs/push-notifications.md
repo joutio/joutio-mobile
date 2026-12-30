@@ -31,9 +31,9 @@ Configurer la variable de dépôt **`EXPO_PUBLIC_EAS_PROJECT_ID`** et le secret
 release fournit le fichier à Expo avant le prebuild et refuse une configuration push partielle.
 Les identifiants FCM privés restent chez Expo, jamais dans les secrets publics de l'app.
 
-## 2. Service notification
+## 2. Serveur
 
-L'envoi vit dans `joutio-notification` (Flyway `V4__push_devices.sql`). Le canal est désactivé par défaut :
+L'envoi vit dans le module `notification` de `joutio-app` (tables `push_device` et `push_message`). Le canal est désactivé par défaut :
 les appareils peuvent déjà s'inscrire, mais aucune livraison n'est préparée tant que
 `JOUTIO_EXPO_PUSH_ENABLED=false`.
 
@@ -69,10 +69,9 @@ Sur un appareil Android (ou un émulateur avec Play Services), avec deux comptes
 
 ## 4. Exploitation et limites
 
-Le groupe global Axon `notification-push` persiste la file. Le worker HTTP dédié vérifie toutes
-les 2 s les livraisons dues ; le claim PostgreSQL réserve une livraison 60 s entre les répliques.
-Les invitations antérieures à l'inscription de l'installation sont ignorées. Les replays Axon
-explicites ne déclenchent pas ce handler.
+La file est la table `push_message`, remplie dans la transaction de la notification. Toutes les 2 s, les messages dus
+sont pris pour 60 s, envoyés par lots de 50, puis notés. Une notification antérieure à l'inscription de l'installation
+n'est pas envoyée.
 
 Les envois sont dédupliqués par notification/installation. Les erreurs transitoires ont au plus
 5 tentatives, avec attente croissante ; l'expiration arrête les envois. Les reçus sont consultés
@@ -80,13 +79,13 @@ Les envois sont dédupliqués par notification/installation. Les erreurs transit
 et suspensions de compte retirent les abonnements ; les suppressions d'inbox annulent les envois
 encore en attente. Une préférence `ROOM` est relue avant chaque envoi.
 
-Surveiller les logs `Expo HTTP status`, `Expo push failure` et `Expo delivery`. Contrôles SQL,
+Surveiller les logs `Expo push refused` et `Expo push call failed`. Contrôles SQL,
 sans exporter les tokens :
 
 ```sql
-SELECT done, count(*) FROM expo_push_delivery GROUP BY done;
-SELECT count(*) FROM expo_push_delivery WHERE done=false AND next_at < now() - interval '2 minutes';
-SELECT count(*) FROM expo_push_subscription;
+SELECT status, count(*) FROM push_message GROUP BY status;
+SELECT count(*) FROM push_message WHERE status IN ('PENDING', 'SENT') AND due_at < now() - interval '2 minutes';
+SELECT count(*) FROM push_device;
 ```
 
 Le worker purge son journal après 7 jours. Les abonnements restent jusqu'à désinscription,
@@ -112,10 +111,7 @@ Les identifiants Apple et la validation iOS ne sont pas inclus dans les vérific
 ## Vérifications automatisées
 
 Mobile : `npm run typecheck`, `npm run test:push`, `npm run doctor`.
-Service notification : `mvn -pl joutio-notification-infrastructure -Dtest='PushDelivery*Test,PushDevice*Test,ExpoPushAdapterTest' test`.
-Les tests PostgreSQL utilisent exclusivement une base jetable, activés par
-`JOUTIO_EXPO_TEST_DB_URL=jdbc:postgresql://127.0.0.1:55439/postgres`, utilisateur `postgres`,
-mot de passe de test `expo-test-only`. Ils créent puis suppriment leur propre schéma.
+Serveur, depuis `services/joutio-app` : `mvn test -Dtest=PushTests`.
 
 
 ## Navigation et recette du catalogue admin

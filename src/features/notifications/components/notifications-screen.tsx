@@ -11,7 +11,7 @@ import {
   EmptyState,
   LargeTitleSpacer,
   FeedFooter,
-  IconButton,
+  BarButton,
   ListGroup,
   LoadMoreScrollView,
   Screen,
@@ -76,19 +76,17 @@ export function NotificationsScreen() {
       onBack={() => router.back()}
       actions={
         <>
-          <IconButton
+          <BarButton
             icon={ChecksIcon}
             label={t('notifications.readAll')}
-            variant="plain"
             tone="accent"
             disabled={!anyUnread || removeAll.isPending}
             loading={readAll.isPending}
             onPress={() => readAll.mutate(undefined, { onError: (error) => toastError(error, t('notifications.readAllError')) })}
           />
-          <IconButton
+          <BarButton
             icon={TrashIcon}
             label={t('notifications.clear')}
-            variant="plain"
             tone="destructive"
             disabled={items.length === 0 || readAll.isPending}
             loading={removeAll.isPending}

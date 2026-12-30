@@ -4,9 +4,6 @@ import {
   isInitiator,
   opponentPlaceOf,
   placeOf,
-  PREPARATION_STEPS,
-  preparationComplete,
-  preparationStep,
   reminderState,
   roomFailureKind,
   roomRefusalOf,
@@ -15,7 +12,6 @@ import {
   useRemindRoom,
   useRoomPresence,
   useRoomScreen,
-  waitingDetail,
   type DuelPlayerCard,
   type RoomFailureKind,
   type RoomRefusal,
@@ -30,7 +26,6 @@ import {
   haptic,
   LightningIcon,
   LargeTitleSpacer,
-  PreparationSteps,
   RoomPlayers,
   Screen,
   ShareNetworkIcon,
@@ -122,7 +117,7 @@ export function RoomScreen() {
   )
 }
 
-/** Le salon ouvert : face-à-face, étapes de préparation, puis l'arène dès que la partie existe. */
+/** Le salon ouvert : face-à-face, puis l'arène dès que la partie existe. */
 function Salon({
   room,
   refusal,
@@ -246,13 +241,6 @@ function Salon({
         )}
       </View>
       <RoomPlayers me={meSeat} opponent={opponentSeat} />
-      <PreparationSteps
-        steps={PREPARATION_STEPS.map((key) => ({ id: key, label: `${t(key)}…` }))}
-        current={preparationStep(state.status)}
-        detail={waiting ? waitingDetail(state, playerId, opponentName, t) : undefined}
-        engaged={!waiting}
-        complete={preparationComplete(state.status)}
-      />
     </Frame>
   )
 }

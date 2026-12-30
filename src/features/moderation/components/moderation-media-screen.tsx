@@ -1,64 +1,74 @@
 import { contentOfPages } from '@joutio/client/core'
 import {
   NO_STAFF_MEDIA_FILTER,
-  STAFF_MEDIA_ORIGINS,
   STAFF_MEDIA_SORTS,
+  staffMediaDate,
   staffMediaFilterCount,
   staffMediaLabel,
+  staffMediaPurge,
+  staffMediaPurgeable,
   staffMediaQuery,
-  staffMediaSummary,
+  staffMediaSize,
+  staffMediaUnused,
+  usePurgeStaffMedia,
   useStaffMediaScreen,
+  useStaffMediaStats,
   type StaffMediaItem,
   type StaffMediaSort,
 } from '@joutio/client/moderation'
 import { FlashList, type FlashListRef } from '@shopify/flash-list'
-import { Image } from 'expo-image'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ScrollView, View } from 'react-native'
+import { useWindowDimensions, View } from 'react-native'
 import { useSharedValue } from 'react-native-reanimated'
 import {
-  ArrowsDownUpIcon,
   Button,
-  Chip,
   DragToLoadMore,
   EmptyState,
-  EyeSlashIcon,
   FeedFooter,
   ImagesIcon,
   LargeTitleSpacer,
-  ListGroupCell,
-  ListRow,
+  ListSummary,
   LoadMoreScrollView,
   MagnifyingGlassIcon,
+  MediaTile,
   MobileSheet,
   PullToRefresh,
   Screen,
   ScrollToTopPill,
-  SearchHeader,
+  showDialog,
   Skeleton,
-  Text,
+  toast,
   tokens,
+  TrashIcon,
   useLargeTitleHeight,
   useTheme,
   useTitleRoom,
   WarningCircleIcon,
 } from '@/design-system'
-import { errorText } from '@/lib/errors'
+import { errorText, toastError } from '@/lib/errors'
 import { useLanguage, useT } from '@/lib/i18n'
 import { useDebounced } from '@/shared/hooks/use-debounced'
 import { router } from '@/shared/navigation/router'
 import { feedFooterProps, loadMoreOptions, pagedQuery } from '@/shared/utils/paging'
+import { pageSizeFor, TILE_GAP_X, TILE_GAP_Y, TILE_GUTTER, tileGrid } from '@/shared/utils/tile-grid'
 import { MediaFiltersForm } from './media-filters-form'
 
-const GUTTER = tokens.space[5]
 const DEFAULT_SORT: StaffMediaSort = 'RECENT'
 
-function Loading() {
+function Loading({ columns, tile }: { columns: number; tile: number }) {
   const t = useT()
+  const { radius } = useTheme()
   return (
-    <View accessible accessibilityLabel={t('common.loading')} style={{ gap: tokens.space[4], paddingHorizontal: GUTTER }}>
-      {Array.from({ length: 8 }, (_, index) => (
-        <Skeleton key={index} shape="row" />
+    <View
+      accessible
+      accessibilityLabel={t('common.loading')}
+      style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: TILE_GAP_X, rowGap: TILE_GAP_Y, paddingHorizontal: TILE_GUTTER }}
+    >
+      {Array.from({ length: columns * 4 }, (_, index) => (
+        <View key={index} style={{ width: tile, gap: tokens.space[3] }}>
+          <Skeleton shape="card" style={{ width: tile, height: tile, borderRadius: radius.md }} />
+          <Skeleton width="70%" />
+        </View>
       ))}
     </View>
   )
@@ -68,10 +78,11 @@ function Loading() {
 export function ModerationMediaScreen() {
   const t = useT()
   const language = useLanguage()
-  const { colors, radius } = useTheme()
+  const { colors } = useTheme()
+  const { width } = useWindowDimensions()
+  const { columns, tile, offsetOf } = tileGrid(width)
   const list = useRef<FlashListRef<StaffMediaItem>>(null)
   const [typed, setTyped] = useState('')
-  const [focusing, setFocusing] = useState(false)
   const q = useDebounced(typed.trim())
   const [filter, setFilter] = useState(NO_STAFF_MEDIA_FILTER)
   const [sort, setSort] = useState<StaffMediaSort>(DEFAULT_SORT)
@@ -80,7 +91,7 @@ export function ModerationMediaScreen() {
   const offset = useSharedValue(0)
   const titleRoom = useTitleRoom(useLargeTitleHeight())
 
-  const media = useStaffMediaScreen({ ...(q && { q }), ...staffMediaQuery(filter), sort })
+  const media = useStaffMediaScreen({ ...(q && { q }), ...staffMediaQuery(filter), sort, size: pageSizeFor(columns) })
   const source = pagedQuery(media)
 
   // Comme Sujets : un changement ramène en haut tout de suite, puis à l'arrivée des nouveaux résultats.
@@ -97,7 +108,7 @@ export function ModerationMediaScreen() {
 
   // Un échec de chargement ou de rafraîchissement remplace la liste ; seul l'échec de la page suivante la garde.
   const failed = media.isError && !media.isFetchNextPageError
-  // Un envoi entre deux pages décale la suivante : une seule ligne par image.
+  // Un envoi entre deux pages décale la suivante : une seule vignette par image.
   const items = useMemo(
     () => (failed ? [] : [...new Map(contentOfPages(media.data?.pages, (page) => page.media).map((image) => [image.key, image])).values()]),
     [media.data, failed],
@@ -106,45 +117,39 @@ export function ModerationMediaScreen() {
   const sortLabel = t(STAFF_MEDIA_SORTS.find(({ value }) => value === sort)?.label ?? 'moderation.mediaSortRecent')
   const countLabel = t(count > 1 ? 'moderation.mediaMany' : 'moderation.mediaOne', { count })
   const active = staffMediaFilterCount(filter)
+  const storage = useStaffMediaStats().data
+  const purgeable = storage ? staffMediaPurgeable(storage) : 0
+  const purge = usePurgeStaffMedia()
+  const purging = staffMediaPurge(purgeable, t)
+  const confirmPurge = () =>
+    showDialog({
+      title: purging.title,
+      message: purging.message,
+      tone: 'danger',
+      icon: TrashIcon,
+      actions: [
+        {
+          label: purging.confirm,
+          tone: 'destructive',
+          onPress: () => purge.mutate(undefined, { onSuccess: () => toast.success(purging.done), onError: (error) => toastError(error) }),
+        },
+        { label: t('topic.cancel'), variant: 'plain' },
+      ],
+    })
   const reset = () => {
     setFilter(NO_STAFF_MEDIA_FILTER)
     setSort(DEFAULT_SORT)
   }
 
   const listHeader = (
-    <View style={{ gap: tokens.space[3], paddingBottom: tokens.space[4] }}>
+    <View style={{ paddingBottom: tokens.space[4] }}>
       <LargeTitleSpacer />
-      <ScrollView
-        horizontal
-        scrollsToTop={false}
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ paddingHorizontal: GUTTER, gap: tokens.space[3] }}
-      >
-        <Chip selected={active === 0} onPress={() => setFilter(NO_STAFF_MEDIA_FILTER)}>
-          {t('moderation.mediaAll')}
-        </Chip>
-        {STAFF_MEDIA_ORIGINS.slice(1).map(({ value, label }) => (
-          <Chip key={value} selected={filter.origin === value} onPress={() => setFilter({ ...filter, origin: filter.origin === value ? 'all' : value })}>
-            {t(label)}
-          </Chip>
-        ))}
-        <Chip icon={EyeSlashIcon} selected={filter.usage === 'unused'} onPress={() => setFilter({ ...filter, usage: filter.usage === 'unused' ? 'all' : 'unused' })}>
-          {t('moderation.mediaNowhere')}
-        </Chip>
-      </ScrollView>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: tokens.space[3], paddingHorizontal: GUTTER }}>
-        <Text variant="callout" color="muted">
-          {countLabel}
-        </Text>
-        <Chip icon={ArrowsDownUpIcon} onPress={() => setSheetOpen(true)}>
-          {sortLabel}
-        </Chip>
-      </View>
+      <ListSummary count={countLabel} sort={sortLabel} filters={active} onSort={() => setSheetOpen(true)} style={{ paddingHorizontal: TILE_GUTTER }} />
     </View>
   )
 
   const emptyState = media.isPending ? (
-    <Loading />
+    <Loading columns={columns} tile={tile} />
   ) : failed ? (
     <EmptyState
       icon={WarningCircleIcon}
@@ -184,22 +189,27 @@ export function ModerationMediaScreen() {
       back={t('moderation.title')}
       onBack={() => router.back()}
       scrollY={offset}
-      searching={focusing}
-      sticky={
-        <SearchHeader
-          value={typed}
-          onChange={setTyped}
-          onSearchingChange={setFocusing}
-          placeholder={t('moderation.mediaSearch')}
-          onFilter={() => setSheetOpen(true)}
-          filterDot={active > 0 || sort !== DEFAULT_SORT}
-        />
+      search={{
+        value: typed,
+        onChange: setTyped,
+        placeholder: t('moderation.mediaSearch'),
+        label: t('moderation.mediaSearchLabel'),
+        filter: { label: t('workshop.sortAndFilter'), badge: active, onPress: () => setSheetOpen(true) },
+      }}
+      bottomBar={
+        purgeable > 0 ? (
+          <View style={{ paddingHorizontal: tokens.space[5], paddingVertical: tokens.space[3] }}>
+            <Button full size="L" variant="tinted" tone="destructive" icon={TrashIcon} loading={purge.isPending} onPress={confirmPurge}>
+              {purging.action}
+            </Button>
+          </View>
+        ) : undefined
       }
       overlay={
         <MobileSheet
           open={sheetOpen}
           onClose={() => setSheetOpen(false)}
-          title={t('topics.filters')}
+          title={t('workshop.sortAndFilter')}
           action={
             <Button variant="plain" size="S" onPress={reset}>
               {t('topics.reset')}
@@ -220,16 +230,18 @@ export function ModerationMediaScreen() {
           {(pull) => (
             <DragToLoadMore {...loadMoreOptions(source)}>
               <FlashList
+                key={columns}
                 ref={list}
                 renderScrollComponent={LoadMoreScrollView}
-                // Activé par défaut en v2 : à un nouveau tri, il garderait en vue le joueur affiché avant, au lieu du haut.
+                // Activé par défaut en v2 : à un nouveau tri, il garderait en vue l'image affichée avant, au lieu du haut.
                 maintainVisibleContentPosition={{ disabled: true }}
                 {...pull}
                 style={{ flex: 1, backgroundColor: colors.bg }}
                 data={items}
-                // La dernière ligne porte les coins bas de la carte : une page ajoutée la fait changer.
-                extraData={items}
+                // Une vignette dit la date ou la taille, selon le tri.
+                extraData={sort}
                 keyExtractor={(item) => item.key}
+                numColumns={columns}
                 contentContainerStyle={{ flexGrow: 1, paddingTop: tokens.space[3], paddingBottom: tokens.space[7] + titleRoom.extra }}
                 onLayout={titleRoom.onLayout}
                 onContentSizeChange={titleRoom.onContentSizeChange}
@@ -239,19 +251,21 @@ export function ModerationMediaScreen() {
                 ListHeaderComponent={listHeader}
                 ListEmptyComponent={emptyState}
                 renderItem={({ item, index }) => (
-                  <ListGroupCell surface="surface" first={index === 0} last={index === items.length - 1} style={{ marginHorizontal: GUTTER }}>
-                    <ListRow
-                      leading={<Image source={item.url} recyclingKey={item.key} contentFit="cover" style={{ width: 44, height: 44, borderRadius: radius.md, backgroundColor: colors.raised }} />}
+                  <View style={{ paddingLeft: offsetOf(index), paddingBottom: TILE_GAP_Y }}>
+                    <MediaTile
+                      style={{ width: tile }}
+                      src={item.url}
                       label={staffMediaLabel(item, t)}
-                      truncate
-                      sub={staffMediaSummary(item, t, language)}
-                      last={index === items.length - 1}
+                      sub={sort === 'HEAVIEST' ? staffMediaSize(item.sizeBytes, t, language) : staffMediaDate(item, language)}
+                      unused={staffMediaUnused(item)}
                       onPress={() => router.push({ pathname: '/moderation/media/object', params: { key: item.key } })}
                     />
-                  </ListGroupCell>
+                  </View>
                 )}
                 ListFooterComponent={
-                  items.length > 0 ? <FeedFooter style={{ marginTop: tokens.space[4], marginHorizontal: GUTTER }} {...feedFooterProps(source)} endLabel={t('moderation.mediaEnd')} /> : undefined
+                  items.length > 0 ? (
+                    <FeedFooter style={{ marginHorizontal: TILE_GUTTER }} {...feedFooterProps(source)} endLabel={t('moderation.mediaEnd')} />
+                  ) : undefined
                 }
               />
             </DragToLoadMore>

@@ -7,10 +7,9 @@ import {
   Avatar,
   Button,
   EmptyState,
-  IconButton,
   LightningIcon,
   LinkIcon,
-  ParallaxIconButton,
+  BarButton,
   ParallaxScreen,
   Screen,
   Skeleton,
@@ -103,7 +102,7 @@ function JoinContent({ roomId, signedIn }: { roomId: string; signedIn?: SignedIn
   }
   const header = (
     <View style={{ height: TOP_BAR_HEIGHT, alignItems: 'flex-end', justifyContent: 'center', paddingHorizontal: tokens.space[3] }}>
-      <IconButton icon={XIcon} label={t('join.close')} variant="plain" tone="neutral" onPress={close} />
+      <BarButton icon={XIcon} label={t('join.close')} onPress={close} />
     </View>
   )
 
@@ -174,7 +173,7 @@ function JoinContent({ roomId, signedIn }: { roomId: string; signedIn?: SignedIn
       }
       title={host?.player.pseudonym ?? ''}
       premium={host?.player.premium}
-      actions={<ParallaxIconButton icon={XIcon} label={t('join.close')} onPress={close} />}
+      actions={<BarButton icon={XIcon} label={t('join.close')} onPress={close} />}
       intro={
         host &&
         topic && (

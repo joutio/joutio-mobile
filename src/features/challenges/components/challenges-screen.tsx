@@ -42,7 +42,6 @@ import {
 import { useOpenPlayer } from '@/features/me'
 import { NotificationButton } from '@/features/notifications/components/notification-button'
 import { useCreatePrivateRoom } from '@/features/play/hooks/use-play'
-import { SettingsButton } from '@/features/settings/components/settings-button'
 import { ChallengePlayerSheet } from '@/features/social/components/challenge-player-sheet'
 import { ContactPickerSheet } from '@/features/topic/components/duel-sheet'
 import { TopicPickerSheet } from '@/features/topics/components/topic-picker-sheet'
@@ -270,12 +269,7 @@ export function ChallengesScreen() {
     />
   )
 
-  const barActions = (
-    <>
-      <NotificationButton />
-      <SettingsButton />
-    </>
-  )
+  const barActions = <NotificationButton />
 
   const overlay = (
     <>
@@ -425,11 +419,11 @@ export function ChallengesScreen() {
             </FloatingButton>
           ) : null
         }
-        // Le nom seul ; la pastille compte les défis qui attendent une réponse.
+        // Le nom seul ; la pastille compte ce qui attend le joueur : les défis reçus, et les salons d'un défi accepté.
         pages={TABS().map((item) => ({
           value: item.value,
           label: item.label,
-          badge: item.value === 'received' ? counts.received : undefined,
+          badge: item.value === 'received' ? counts.received : item.value === 'rooms' ? challengeRooms.length : undefined,
           content: content[item.value],
         }))}
       />

@@ -3,26 +3,23 @@ import { router } from '@/shared/navigation/router'
 import { useState } from 'react'
 import { View } from 'react-native'
 import {
-  ArrowsDownUpIcon,
   Notice,
   Button,
-  Chip,
   EmptyState,
   FeedFooter,
   FloatingButton,
   ListChecksIcon,
   ListGroup,
   ListRow,
+  ListSummary,
   MagnifyingGlassIcon,
   MobileSheet,
   PlusIcon,
   ProgressBar,
   RadioGroup,
   Screen,
-  SearchHeader,
   SectionHeader,
   Skeleton,
-  Text,
   tokens,
   WarningCircleIcon,
 } from '@/design-system'
@@ -128,7 +125,7 @@ function FilterOptions<T extends string>({
 
 /**
  * Questions (`creation.md` § 1, `WorkshopQuestionsScreen`) : même page en brouillon et publié. Recherche et filtres dans
- * l'en-tête fixe, comme Tous les titres, jugés par le serveur ; repère du plafond une fois publié. 10 par page, retour
+ * la barre du haut, jugés par le serveur ; repère du plafond une fois publié. 10 par page, retour
  * à la première à chaque recherche ou filtre.
  */
 export function QuestionsScreen() {
@@ -160,8 +157,8 @@ export function QuestionsScreen() {
   const atCeiling = quota?.premium === true && ceiling.count >= ceiling.max
   const canAdd = first?.actions.includes('ADD_QUESTION') === true && !atCeiling
   const sorts = SORTS.filter((option) => !draft || option.value !== 'MOST_REPORTED')
-  const filterActive = status !== 'ALL' || translation !== 'ALL'
-  const searching = q !== '' || filterActive
+  const activeFilters = Number(status !== 'ALL') + Number(translation !== 'ALL')
+  const searching = q !== '' || activeFilters > 0
   const source = pagedQuery(list)
   const reset = () => {
     setStatus('ALL')
@@ -169,21 +166,6 @@ export function QuestionsScreen() {
     setSort('RECENT')
   }
   const add = () => openQuestionEditor(topicId)
-
-  // La recherche en cours retire le grand titre : le champ monte sous la zone sûre.
-  const [focusing, setFocusing] = useState(false)
-  const searchField = (
-    <SearchHeader
-      searchVisible={total > 0 || searching}
-      onSearchingChange={setFocusing}
-      value={query}
-      onChange={setQuery}
-      placeholder={t('workshop.searchQuestion')}
-      filterLabel={t('mobile.authoring.sortFilterQuestions')}
-      filterDot={filterActive}
-      onFilter={() => setFilterOpen(true)}
-    />
-  )
 
   const empty = () => {
     if (list.isPending)
@@ -247,8 +229,18 @@ export function QuestionsScreen() {
       title={t('topic.questions')}
       back={t('pending.topic')}
       onBack={() => router.back()}
-      sticky={searchField}
-      searching={focusing}
+      search={
+        // Une liste vide n'a rien à chercher ; une recherche commencée garde sa barre.
+        total > 0 || searching || query !== '' || list.isPlaceholderData
+          ? {
+              value: query,
+              onChange: setQuery,
+              placeholder: t('workshop.searchQuestion'),
+              label: t('workshop.searchQuestion'),
+              filter: { label: t('workshop.sortAndFilter'), badge: activeFilters, onPress: () => setFilterOpen(true) },
+            }
+          : undefined
+      }
       loadMore={loadMoreOptions(source)}
       onRefresh={() => list.refetch()}
       contentStyle={{ flexGrow: 1, gap: tokens.space[3], paddingHorizontal: GUTTER, paddingTop: tokens.space[1], paddingBottom: tokens.space[7] }}
@@ -306,14 +298,12 @@ export function QuestionsScreen() {
       ) : (
         <>
           {/* Total et tri courant toujours visibles, comme Sujets ; la puce ouvre la feuille. */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: tokens.space[3] }}>
-            <Text variant="callout" color="muted">
-              {questionsLabel(t, total)}
-            </Text>
-            <Chip icon={ArrowsDownUpIcon} onPress={() => setFilterOpen(true)}>
-              {t(SORTS.find((option) => option.value === sort)?.label ?? 'workshop.sortRecent')}
-            </Chip>
-          </View>
+          <ListSummary
+            count={questionsLabel(t, total)}
+            sort={t(SORTS.find((option) => option.value === sort)?.label ?? 'workshop.sortRecent')}
+            filters={activeFilters}
+            onSort={() => setFilterOpen(true)}
+          />
           <ListGroup surface="surface">
             {questions.map((item, index) => (
               <ListRow

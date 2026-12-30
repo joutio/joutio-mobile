@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { View } from 'react-native'
-import { BellIcon, Button, GearSixIcon, IconButton, ListRow, Screen, TabScrollView, TabsScrollView, tokens } from '@/design-system'
+import { BarButton, BellIcon, Button, GearSixIcon, ListRow, Screen, TabScrollView, TabsScrollView, tokens } from '@/design-system'
 import { router } from '@/shared/navigation/router'
 import { ThemeSwitch } from './kit'
 
@@ -13,11 +13,19 @@ const rows = (label: string) =>
 export function MorphingHeaderDemo() {
   const [source, setSource] = useState<Source>('scroll')
   const [long, setLong] = useState(false)
+  const [query, setQuery] = useState('')
+  const search = {
+    value: query,
+    onChange: setQuery,
+    placeholder: 'Chercher une ligne',
+    label: 'Chercher une ligne',
+    filter: { label: 'Trier et filtrer', badge: 2, onPress: () => undefined },
+  }
   const title = long ? 'Un très long titre qui ne doit jamais passer sous les actions' : 'Grand titre'
   const actions = (
     <>
-      <IconButton icon={BellIcon} label="Notifications" variant="plain" tone="neutral" />
-      <IconButton icon={GearSixIcon} label="Réglages" variant="plain" tone="neutral" />
+      <BarButton icon={BellIcon} label="Notifications" badge={3} />
+      <BarButton icon={GearSixIcon} label="Réglages" />
     </>
   )
   const controls = (
@@ -49,7 +57,7 @@ export function MorphingHeaderDemo() {
     )
 
   return (
-    <Screen title={title} back="Catalogue" onBack={() => router.back()} actions={actions}>
+    <Screen title={title} back="Catalogue" onBack={() => router.back()} actions={actions} search={search}>
       {controls}
       {rows('Ligne')}
     </Screen>

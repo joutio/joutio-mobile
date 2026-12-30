@@ -1,11 +1,9 @@
 import { useRef, useState, type RefObject } from 'react'
-import { TextInput, View, type TextInputInstance, type StyleProp, type ViewStyle } from 'react-native'
-import Animated, { Easing, FadeInRight, FadeOutRight } from 'react-native-reanimated'
-import { useReducedMotion } from '../motion'
+import { StyleSheet, TextInput, View, type StyleProp, type TextInputInstance, type ViewStyle } from 'react-native'
+import Animated, { interpolate, useAnimatedStyle, type SharedValue } from 'react-native-reanimated'
 import { MagnifyingGlassIcon, XCircleIcon } from '../icons'
 import { useTheme } from '../theme/theme-provider'
 import { tokens } from '../tokens.generated'
-import { Button } from '../atoms/button'
 import { PressableScale } from '../atoms/pressable-scale'
 import { inputStyle, MAX_FONT_SCALE } from '../atoms/text'
 import { t, useT } from '@/lib/i18n'
@@ -16,60 +14,56 @@ export interface SearchFieldProps {
   placeholder?: string
   /** Nom accessible. */
   label?: string
-  /** Affiche « Annuler » pendant la saisie. */
-  onCancel?: () => void
   onSubmit?: () => void
   onFocus?: () => void
   onBlur?: () => void
   inputRef?: RefObject<TextInputInstance | null>
-  /** Contrôle l’annulation indépendamment du texte et du clavier (en-tête de liste). */
-  cancelVisible?: boolean
   /** Force l'état actif (catalogue). */
   active?: boolean
   autoFocus?: boolean
+  /** De la loupe d'un bouton rond (0) au champ ouvert (1) : `SearchBar`, qui découpe la pilule. */
+  expansion?: SharedValue<number>
   style?: StyleProp<ViewStyle>
 }
 
-/** « Annuler » prend la place libérée : il entre quand elle est vide, et la rend avant qu'on la reprenne. */
-const HALF = tokens.motion.base.duration / 2
-const EASING = Easing.bezier(...tokens.motion.base.easing.points)
-const CANCEL_IN = FadeInRight.delay(HALF).duration(HALF).easing(EASING)
-const CANCEL_OUT = FadeOutRight.duration(HALF).easing(EASING)
+/** La loupe d'un `BarButton` : 22 pt au centre de 44, contre 20 pt à la marge du champ. */
+const LOUPE = 20
+const LOUPE_SCALE = 22 / LOUPE
+const LOUPE_SHIFT = 22 - (tokens.space[5] + LOUPE / 2)
 
-/**
- * Recherche en pilule, 44 pt. Dans un écran, collée sous la barre du haut (`Screen` `sticky`). « Annuler » apparaît et
- * disparaît en glissant ; le champ prend sa largeur d'un coup, sans animation de mise en page ; rien ne bouge sous
- * mouvement réduit (réglage système).
- */
+/** Recherche en pilule, 44 pt : seule en tête d'une feuille, ou dans la barre du haut (`SearchBar`). */
 export function SearchField({
   value,
   onChange,
   placeholder = t('home.search'),
   label = t('home.search'),
-  onCancel,
   onSubmit,
   onFocus,
   onBlur,
   inputRef,
-  cancelVisible,
   active = false,
   autoFocus,
+  expansion,
   style,
 }: SearchFieldProps) {
   const t = useT()
   const { colors, radius } = useTheme()
   const [focused, setFocused] = useState(false)
   const localInput = useRef<TextInputInstance>(null)
-  const input = inputRef ?? localInput
-  const reduced = useReducedMotion()
-  const engaged = active || focused || value !== ''
+  const loupeStyle = useAnimatedStyle(() => {
+    const p = expansion?.value ?? 1
+    return { transform: [{ translateX: (1 - p) * LOUPE_SHIFT }, { scale: interpolate(p, [0, 1], [LOUPE_SCALE, 1]) }] }
+  })
+  const restingLoupe = useAnimatedStyle(() => ({ opacity: 1 - (expansion?.value ?? 1) }))
+  const contentStyle = useAnimatedStyle(() => ({ opacity: interpolate(expansion?.value ?? 1, [0.3, 0.8], [0, 1], 'clamp') }))
+  // La pilule est découpée tant qu'elle s'étend : son filet n'arrive qu'une fois entière.
+  const ringStyle = useAnimatedStyle(() => ({ opacity: interpolate(expansion?.value ?? 1, [0.75, 1], [0, 1], 'clamp') }))
 
   return (
-    <View style={[{ alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: tokens.space[3] }, style]}>
-      <View
-        style={{
-          flex: 1,
-          minWidth: 0,
+    <View
+      style={[
+        {
+          alignSelf: 'stretch',
           minHeight: 44,
           flexDirection: 'row',
           alignItems: 'center',
@@ -77,12 +71,19 @@ export function SearchField({
           paddingHorizontal: tokens.space[5],
           borderRadius: radius.full,
           backgroundColor: colors.raised,
-          boxShadow: active || focused ? `inset 0 0 0 2px ${colors.accent}` : undefined,
-        }}
-      >
-        <MagnifyingGlassIcon size={20} color={colors.muted} />
+        },
+        style,
+      ]}
+    >
+      <Animated.View style={loupeStyle}>
+        <MagnifyingGlassIcon size={LOUPE} color={colors.muted} />
+        <Animated.View style={[StyleSheet.absoluteFill, restingLoupe]}>
+          <MagnifyingGlassIcon size={LOUPE} color={colors.text} />
+        </Animated.View>
+      </Animated.View>
+      <Animated.View style={[{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: tokens.space[3] }, contentStyle]}>
         <TextInput
-          ref={input}
+          ref={inputRef ?? localInput}
           value={value}
           onChangeText={onChange}
           placeholder={placeholder}
@@ -107,34 +108,16 @@ export function SearchField({
           style={[inputStyle('body'), { flex: 1, minWidth: 0, paddingHorizontal: 0, color: colors.text }]}
         />
         {value !== '' && (
-          <PressableScale
-            accessibilityRole="button"
-            accessibilityLabel={t('titles.clearSearch')}
-            pressedScale={1}
-            hitSlop={13}
-            onPress={() => {
-              onChange('')
-            }}
-          >
+          <PressableScale accessibilityRole="button" accessibilityLabel={t('titles.clearSearch')} pressedScale={1} hitSlop={13} onPress={() => onChange('')}>
             <XCircleIcon size={18} weight="fill" color={colors.muted} />
           </PressableScale>
         )}
-      </View>
-      {onCancel && (cancelVisible ?? engaged) && (
-        <Animated.View entering={reduced ? undefined : CANCEL_IN} exiting={reduced ? undefined : CANCEL_OUT} style={{ alignSelf: 'center' }}>
-          <Button
-            variant="plain"
-            size="S"
-            // Sans marge propre : « Annuler » s'aligne sur la marge de l'écran et laisse sa largeur au champ.
-            style={{ paddingHorizontal: 0 }}
-            onPress={() => {
-              input.current?.blur()
-              onCancel()
-            }}
-          >
-            {t('topic.cancel')}
-          </Button>
-        </Animated.View>
+      </Animated.View>
+      {(active || focused) && (
+        <Animated.View
+          pointerEvents="none"
+          style={[StyleSheet.absoluteFill, { borderRadius: radius.full, boxShadow: `inset 0 0 0 2px ${colors.accent}` }, ringStyle]}
+        />
       )}
     </View>
   )

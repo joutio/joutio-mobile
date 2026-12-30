@@ -11,7 +11,7 @@ import {
   DotsThreeVerticalIcon,
   EmptyState,
   HourglassMediumIcon,
-  IconButton,
+  BarButton,
   Menu,
   PencilSimpleIcon,
   PersistentSheet,
@@ -367,7 +367,7 @@ export function QuestionReportsView({ back, name, current, onSelect, dossier, qu
       actions={
         menu.length > 0 ? (
           <Menu items={menu}>
-            {(openMenu) => <IconButton icon={DotsThreeVerticalIcon} label={t('player.more')} variant="plain" tone="neutral" disabled={pending} onPress={openMenu} />}
+            {(openMenu) => <BarButton icon={DotsThreeVerticalIcon} label={t('player.more')} disabled={pending} onPress={openMenu} />}
           </Menu>
         ) : undefined
       }

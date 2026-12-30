@@ -1,7 +1,7 @@
 # Connexion sociale native (Google, Facebook)
 
 Aucun navigateur, aucune WebView, aucun cookie : l'app porte l'écran de connexion et identity
-émet directement les jetons (`/api/auth/mobile/*`, voir `services/joutio-identity/AGENTS.md`). Les
+émet directement les jetons (`/api/auth/mobile/*`, voir [`docs/api`](../../../docs/api/README.md)). Les
 identifiants **publics** sont dans `src/lib/config.ts` et `app.config.ts` ; les secrets restent
 côté identity. `EXPO_PUBLIC_GOOGLE_SIGN_IN_ENABLED=false` ou
 `EXPO_PUBLIC_FACEBOOK_SIGN_IN_ENABLED=false` masque le bouton et retire le plugin natif. Les deux

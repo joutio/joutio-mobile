@@ -19,7 +19,7 @@ import {
   MatchRow,
   Menu,
   OutcomeBar,
-  ParallaxIconButton,
+  BarButton,
   ParallaxScreen,
   Pill,
   ProhibitIcon,
@@ -120,7 +120,7 @@ export function PlayerProfileScreen() {
           player && !isMe ? (
             <>
               {staff && (
-                <ParallaxIconButton
+                <BarButton
                   icon={ShieldCheckIcon}
                   label={t('moderation.openFile')}
                   onPress={() => router.push({ pathname: '/moderation/players/[userId]', params: { userId: id, from: 'player' } })}
@@ -140,7 +140,7 @@ export function PlayerProfileScreen() {
                   ...(blocked ? [] : [{ label: t('player.block'), icon: ProhibitIcon, destructive: true, onPress: () => setBlockOpen(true) }]),
                 ]}
               >
-                {(open) => <ParallaxIconButton icon={DotsThreeVerticalIcon} label={t('player.more')} onPress={open} />}
+                {(open) => <BarButton icon={DotsThreeVerticalIcon} label={t('player.more')} onPress={open} />}
               </Menu>
             </>
           ) : undefined

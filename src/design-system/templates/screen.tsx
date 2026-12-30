@@ -32,10 +32,10 @@ import {
   LargeTitleSpacer,
   useLargeTitleHeight,
   useLargeTitleScroll,
+  type HeaderSearch,
   type LargeTitleState,
 } from '../organisms/morphing-header'
 import { PullToRefresh, type PullScrollProps } from '../organisms/pull-to-refresh'
-import { useSearchLift } from '../lib/search-lift'
 import { useTitleRoom } from '../lib/title-room'
 
 const paddingEnd = (style: StyleProp<ViewStyle>) => {
@@ -53,18 +53,18 @@ export interface ScreenProps {
   /** Nom de la page précédente : pose le chevron de retour. */
   back?: string
   onBack?: () => void
-  /** Boutons à droite de la barre. */
+  /** `BarButton` à droite de la barre, trois au plus avec la loupe. */
   actions?: ReactNode
+  /** Recherche de l'écran : une loupe qui s'étend sur toute la barre (`navigation.md` § Recherche dans la barre). */
+  search?: HeaderSearch
   /** Logo dans la barre au repos (Accueil). */
   brand?: ReactNode
   /** Rien ne défile d'un bloc (pages pleine hauteur) : le titre reste dans la barre, le contenu commence dessous. */
   compact?: boolean
   /** Barre sur mesure d'un parcours plein écran (rejoindre) : remplace la barre et le titre. */
   header?: ReactNode
-  /** Reste collé sous la barre, monte avec le titre (champ de recherche, sélecteur de version). */
+  /** Reste collé sous la barre, monte avec le titre (sélecteur de version). */
   sticky?: ReactNode
-  /** Recherche en cours : avec `sticky`, la barre est poussée hors de l'écran et le champ prend sa place. */
-  searching?: boolean
   /**
    * Défilement qui pilote le titre quand l'écran ne le porte pas (onglets, liste externe) : le contenu réserve alors
    * lui-même `LargeTitleSpacer`. Absent, celui de l'écran.
@@ -107,11 +107,11 @@ export function Screen({
   back,
   onBack,
   actions,
+  search,
   brand,
   compact = false,
   header,
   sticky,
-  searching = false,
   scrollY,
   bottomBar,
   stickyBottomBar = false,
@@ -145,8 +145,8 @@ export function Screen({
   const ownOffset = useSharedValue(0)
   // Clavier ouvert sur un écran qui saisit : le titre reste replié, les champs gardent la place.
   const keyboard = useReanimatedKeyboardAnimation()
-  // Un champ de recherche n'est pas un formulaire : c'est lui qui pousse la barre (`useSearchLift`).
-  const followsKeyboard = (scroll || stickyBottomBar) && !hasSticky
+  // Une recherche n'est pas un formulaire : elle prend la barre, le titre ne bouge pas.
+  const followsKeyboard = (scroll || stickyBottomBar) && !hasSticky && !search
   const collapsed = useDerivedValue(() => (compact ? 1 : followsKeyboard ? keyboard.progress.value : 0), [compact, followsKeyboard])
   const titleState = useMemo<LargeTitleState | null>(
     () => (hasTitle ? { scrollY: titleOffset, height: titleHeight, collapsed } : null),
@@ -154,8 +154,6 @@ export function Screen({
   )
   // Tiré pour rafraîchir ou onglets : le titre reste en place (la pastille passe dessous), sinon il suit le rebond.
   const titleFollowsPull = scroll && scrollY === undefined && onRefresh === undefined
-  const searchActive = hasSticky && searching
-  const lift = useSearchLift(searchActive, titleOffset, titleHeight)
   const overlap = hasSticky && !compact ? titleHeight : 0
   const accessoryStyle = useAnimatedStyle(() => ({ transform: [{ translateY: -Math.max(0, Math.min(overlap, titleOffset.value)) }] }), [overlap])
   // Champ touché toujours visible au-dessus du clavier (2026-11-07) : le défilement d'un écran suit le clavier
@@ -271,24 +269,23 @@ export function Screen({
   )
   const chrome = hasTitle ? (
     // Sans fond ni toucher propres : sous un bloc collé, la liste occupe la place du grand titre.
-    <Animated.View pointerEvents="box-none" collapsable={false} style={[{ zIndex: 30, elevation: 1, shadowColor: 'transparent' }, hasSticky && lift.barStyle]}>
-      <View pointerEvents="box-none" accessibilityElementsHidden={searchActive} importantForAccessibility={searchActive ? 'no-hide-descendants' : 'auto'}>
-        <MorphingHeader
-          title={title}
-          subtitle={subtitle}
-          badge={badge}
-          back={back}
-          onBack={onBack}
-          brand={brand}
-          collapsed={collapsed}
-          actions={actions}
-          scrollY={titleOffset}
-          followsPull={titleFollowsPull}
-        />
-      </View>
+    <View pointerEvents="box-none" collapsable={false} style={{ zIndex: 30, elevation: 1, shadowColor: 'transparent' }}>
+      <MorphingHeader
+        title={title}
+        subtitle={subtitle}
+        badge={badge}
+        back={back}
+        onBack={onBack}
+        brand={brand}
+        collapsed={collapsed}
+        actions={actions}
+        search={search}
+        scrollY={titleOffset}
+        followsPull={titleFollowsPull}
+      />
       {hasSticky && <View pointerEvents="none" style={{ height: overlap }} />}
       {hasSticky && <Animated.View style={[{ backgroundColor: colors.bg }, accessoryStyle]}>{sticky}</Animated.View>}
-    </Animated.View>
+    </View>
   ) : (
     <View collapsable={false} style={{ paddingTop: screenTop, zIndex: 30, elevation: 1, shadowColor: 'transparent' }}>
       {header}
@@ -299,33 +296,9 @@ export function Screen({
   return (
     <TopBannerFrame style={{ backgroundColor: colors.bg }}>
       <KeyboardGapContext.Provider value={keyboardGap}>
-        {hasSticky ? (
-          // Découpé sous la bande du haut : le bloc qui monte ne passe jamais dessus.
-          <View style={{ flex: 1, overflow: 'hidden' }}>
-            {chrome}
-            <Animated.View style={[{ flex: 1, marginTop: -overlap, marginBottom: -lift.overflow }, lift.contentStyle]}>{content}</Animated.View>
-            {/* La barre d'état reste opaque au-dessus de ce qui monte. */}
-            <View
-              pointerEvents="none"
-              style={{
-                position: 'absolute',
-                left: 0,
-                right: 0,
-                top: 0,
-                height: screenTop,
-                backgroundColor: colors.bg,
-                zIndex: 40,
-                elevation: 2,
-                shadowColor: 'transparent',
-              }}
-            />
-          </View>
-        ) : (
-          <>
-            {chrome}
-            {content}
-          </>
-        )}
+        {chrome}
+        {/* Le contenu passe sous le grand titre, dont le bloc collé garde la place. */}
+        {hasSticky ? <View style={{ flex: 1, marginTop: -overlap }}>{content}</View> : content}
         <View style={{ height: 0, zIndex: 10 }}>
           <FloatingSlot bottom={bottom}>{floating}</FloatingSlot>
         </View>
