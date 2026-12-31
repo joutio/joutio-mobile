@@ -1,3 +1,10 @@
+## [0.46.0](https://github.com/joutio/joutio-mobile/compare/v0.45.0...v0.46.0) (2026-12-31)
+
+### Features
+
+* **play:** cancel a room from both sides ([b6e32b1](https://github.com/joutio/joutio-mobile/commit/b6e32b1c7693d7bb9df465e21714c0b504a36845))
+* **profile:** choose the avatar style in a grid and reach every collection from its list ([3ad01bf](https://github.com/joutio/joutio-mobile/commit/3ad01bf42e0ee4745be7ad85f7328c46770e7098))
+
 ## [0.45.0](https://github.com/joutio/joutio-mobile/compare/v0.44.0...v0.45.0) (2026-12-31)
 
 ### Features
