@@ -11,6 +11,16 @@ export function heroReach(height: number) {
 }
 
 /**
+ * Course visible sous une image pour une traction brute `pull` : la résistance tend vers `heroReach` sans le dépasser.
+ * La traction brute, elle, arme le rafraîchissement. Même formule dans le patch iOS des onglets.
+ */
+export function heroPull(pull: number, height: number) {
+  'worklet'
+  const cap = heroReach(height)
+  return pull > 0 ? (pull * cap) / (pull + cap) : 0
+}
+
+/**
  * Place que garde le contenu sous une image pendant la lecture : celle où il se trouve quand la traction arme le
  * rafraîchissement. Relâché plus bas, il y remonte ; il n'a jamais à descendre.
  */
@@ -29,16 +39,6 @@ export const HOLD_RANGE = 120
 export function holdLift(held: number, y: number, size: number) {
   'worklet'
   return held * size * Math.max(0, 1 - Math.max(0, y) / HOLD_RANGE)
-}
-
-/**
- * Course visible sous une image pour une traction brute `pull` : la résistance tend vers `heroReach` sans le dépasser.
- * La traction brute, elle, arme le rafraîchissement. Même formule dans le patch iOS des onglets.
- */
-export function heroPull(pull: number, height: number) {
-  'worklet'
-  const cap = heroReach(height)
-  return pull > 0 ? (pull * cap) / (pull + cap) : 0
 }
 
 /**

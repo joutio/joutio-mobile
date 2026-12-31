@@ -311,6 +311,9 @@ Guide d'installation (macOS, Linux, émulateurs, appareil USB ou Wi-Fi) : [`READ
 - Le patch de `react-native-collapsible-tabs-native` arbitre la direction du geste avant le
   refresh Android et le pager.
 - `@react-native-menu/menu` est incompatible avec RN 0.88 : ne pas y revenir.
+- Un worklet capture les fonctions qu'il appelle **là où il est déclaré** : déclarer d'abord celles-ci, sinon elles valent
+  `undefined` et l'écran ne s'ouvre pas (0.45.0 à 0.48.1). Ni TypeScript ni ESLint ne le voient ; un test de worklets passe par le
+  plugin (`tests/hero-transform.test.cjs`).
 - Reanimated : `IOS/ANDROID_SYNCHRONOUSLY_UPDATE_UI_PROPS` activés
   (`package.json > reanimated.staticFeatureFlags`, pris en compte au rebuild natif).
 - `whatwg-fetch` sert seulement aux `FormData` de fichiers locaux (envoi d'images, avec

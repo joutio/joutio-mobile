@@ -1,12 +1,17 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
-const ts = require('typescript')
+const babel = require('@babel/core')
 
+// Par le plugin de Reanimated, comme dans l'app : un worklet capture ses fonctions là où il est déclaré, et une fonction
+// déclarée plus bas y vaut `undefined`, ce que ni TypeScript ni un appel ordinaire ne montrent.
 const load = (file, requireFn) => {
-  const code = ts.transpileModule(fs.readFileSync(require.resolve(file), 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText
+  const { code } = babel.transformFileSync(require.resolve(file), {
+    babelrc: false,
+    configFile: false,
+    presets: [require.resolve('@babel/preset-typescript')],
+    plugins: [require.resolve('react-native-worklets/plugin'), require.resolve('@babel/plugin-transform-modules-commonjs')],
+  })
   const mod = { exports: {} }
   new Function('require', 'module', 'exports', code)(requireFn, mod, mod.exports)
   return mod.exports
