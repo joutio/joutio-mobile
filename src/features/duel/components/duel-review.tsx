@@ -110,6 +110,8 @@ export const DuelReview = memo(function DuelReview({
   }, [])
   const reported = useReportedQuestions((state) => state.ids)
   const pager = useRef<PagerViewRef>(null)
+  // Défilement lancé par un onglet : les manches traversées ne sont pas suivies, l'onglet touché reste choisi.
+  const jumping = useRef(false)
 
   useEffect(() => {
     if (images.length === 0) return
@@ -135,7 +137,9 @@ export const DuelReview = memo(function DuelReview({
   const go = useCallback(
     (next: number) => {
       const target = Math.min(count - 1, Math.max(0, next))
+      if (target === shown.current) return
       follow(target)
+      jumping.current = true
       pager.current?.setPage(target)
     },
     [count, follow],
@@ -177,7 +181,14 @@ export const DuelReview = memo(function DuelReview({
           ref={pager}
           style={{ flex: 1 }}
           initialPage={0}
-          onPageScroll={(event) => follow(Math.min(count - 1, Math.max(0, Math.round(event.nativeEvent.position + event.nativeEvent.offset))))}
+          onPageScroll={(event) => {
+            if (jumping.current) return
+            follow(Math.min(count - 1, Math.max(0, Math.round(event.nativeEvent.position + event.nativeEvent.offset))))
+          }}
+          onPageScrollStateChanged={(event) => {
+            // Le doigt reprend la main, ou le pager est arrivé.
+            if (event.nativeEvent.pageScrollState !== 'settling') jumping.current = false
+          }}
           onPageSelected={(event) => follow(event.nativeEvent.position)}
         >
           {pages}
