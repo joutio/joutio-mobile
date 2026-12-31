@@ -1,3 +1,9 @@
+## [0.44.0](https://github.com/joutio/joutio-mobile/compare/v0.43.0...v0.44.0) (2026-12-31)
+
+### Features
+
+* **profile:** add the reward locker ([4257e48](https://github.com/joutio/joutio-mobile/commit/4257e48e7fd78cfdc5141ca4dbf8d3903ae45691))
+
 ## [0.43.0](https://github.com/joutio/joutio-mobile/compare/v0.42.0...v0.43.0) (2026-12-30)
 
 ### Features
