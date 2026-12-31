@@ -1,3 +1,9 @@
+## [0.48.0](https://github.com/joutio/joutio-mobile/compare/v0.47.0...v0.48.0) (2026-12-31)
+
+### Features
+
+* **chat:** exchange emotes and quick replies from the room to the result ([dfb740a](https://github.com/joutio/joutio-mobile/commit/dfb740a0ed267600abd37ecc3509071705e92b3e))
+
 ## [0.47.0](https://github.com/joutio/joutio-mobile/compare/v0.46.0...v0.47.0) (2026-12-31)
 
 ### Features
