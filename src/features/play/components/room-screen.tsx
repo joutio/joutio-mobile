@@ -11,6 +11,7 @@ import {
   useRemindRoom,
   useRoomPresence,
   useRoomScreen,
+  useRoomStart,
   type DuelPlayerCard,
   type RoomFailureKind,
   type RoomRefusal,
@@ -22,6 +23,7 @@ import { View } from 'react-native'
 import {
   BottomActions,
   Button,
+  CountdownButton,
   EmptyState,
   haptic,
   LightningIcon,
@@ -41,7 +43,7 @@ import {
 import { useSessionUserId } from '@/features/auth'
 import { useShare } from '@/features/share'
 import { useT } from '@/lib/i18n'
-import { useServerClock } from '@/lib/realtime/server-clock'
+import { readServerNow, useServerClock } from '@/lib/realtime/server-clock'
 import { router } from '@/shared/navigation/router'
 import { playerAvatar } from '@/shared/utils/avatar'
 import { botTier, tierOf } from '@/shared/utils/tier'
@@ -133,6 +135,7 @@ function Salon({
   const playerId = useSessionUserId() ?? ''
   const self = useSessionScreen().data?.player
   const now = useServerNow()
+  const start = useRoomStart(room, { serverNow: readServerNow })
   const focused = useIsFocused()
   const share = useShare()
   const remind = useRemindRoom()
@@ -208,7 +211,7 @@ function Salon({
               {reminderSeconds > 0 ? t('room.wizzIn', { seconds: reminderSeconds }) : remindLabel}
             </Button>
           )}
-          {origin === 'SHARED' && waiting && (
+          {origin === 'SHARED' && waiting && !start.starting && (
             <Button
               full
               size="L"
@@ -218,18 +221,39 @@ function Salon({
               {t('share.roomButton')}
             </Button>
           )}
-          {mine && (
-            <Button full size="L" variant="tinted" tone="destructive" loading={cancel.isPending || cancel.isSuccess} onPress={close}>
-              {cancelLabel}
-            </Button>
-          )}
-          {countdown && (
-            <Text variant="caption" color="muted" align="center" accessibilityLabel={t('room.expiresA11y', { countdown })}>
-              {t('room.expiresIn')}{' '}
-              <Text variant="caption" mono color="muted">
-                {countdown}
-              </Text>
+          {/* Les deux joueurs là, le bouton qui fermait le salon annule la partie qui va partir, sans changer de place. */}
+          {mine &&
+            (start.starting ? (
+              <CountdownButton
+                full
+                size="L"
+                variant="tinted"
+                tone="destructive"
+                countdown={start.countdown}
+                running={start.running}
+                loading={cancel.isPending || cancel.isSuccess}
+                onPress={close}
+              >
+                {t('mm.cancelMatch')}
+              </CountdownButton>
+            ) : (
+              <Button full size="L" variant="tinted" tone="destructive" loading={cancel.isPending || cancel.isSuccess} onPress={close}>
+                {cancelLabel}
+              </Button>
+            ))}
+          {start.starting ? (
+            <Text variant="caption" color="muted" align="center" accessibilityLiveRegion="polite">
+              {t('room.starting')}
             </Text>
+          ) : (
+            countdown && (
+              <Text variant="caption" color="muted" align="center" accessibilityLabel={t('room.expiresA11y', { countdown })}>
+                {t('room.expiresIn')}{' '}
+                <Text variant="caption" mono color="muted">
+                  {countdown}
+                </Text>
+              </Text>
+            )
           )}
         </>
       }
@@ -239,7 +263,7 @@ function Salon({
           <TopicChip topic={topic.name} category={topic.category} />
         </View>
       </View>
-      <RoomPlayers me={meSeat} opponent={opponentSeat} />
+      <RoomPlayers me={meSeat} opponent={opponentSeat} onReady={start.onReady} />
     </Frame>
   )
 }

@@ -233,7 +233,7 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
   chargée (`loadImage`) ; partie annulée faute de préparation (`PLAYERS_NOT_READY`) : « Duel abandonné ».
 - **Salon** : `useRoomScreen(roomId)` (écran ordinaire) et `useRoomPresence(roomId)`
   (entre et sort ; `refusal`, « Réessayer » = `retry`) ; relance de l'absent sur
-  `reminderState(room, …)` et `useRemindRoom` ; la route ne reçoit que `roomId` (et `fromPush`). La bande « Partie en
+  `reminderState(room, …)` et `useRemindRoom` ; départ annoncé par `useRoomStart` (bouton d'annulation à décompte pour les deux joueurs, lancé quand `RoomPlayers` a fini de jouer l'arrivée : `onReady`) ; la route ne reçoit que `roomId` (et `fromPush`). La bande « Partie en
   cours » lit `activeGames` de la coque ; une partie finie en sort sur le signal `GAMES`.
 - **Lien partagé** : `pendingJoin` garde `/join/{roomId}` pendant la connexion, vidé à l'usage ou quand le salon a
   disparu.
