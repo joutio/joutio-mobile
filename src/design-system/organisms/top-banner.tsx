@@ -88,6 +88,12 @@ export function TopBannerProvider<K extends string>({
   return <TopBannerContext.Provider value={value}>{children}</TopBannerContext.Provider>
 }
 
+/** Un écran trop dense pour cette bande (le Résultat, sans celle de connexion) : il garde sa safe area, les autres écrans la montrent. */
+export function WithoutTopBanner({ kind, children }: { kind: string; children: ReactNode }) {
+  const banner = useContext(TopBannerContext)
+  return <TopBannerContext.Provider value={banner?.kind === kind ? null : banner}>{children}</TopBannerContext.Provider>
+}
+
 /**
  * Safe area haute de l'écran : 0 quand la bande la porte, sinon celle de l'appareil. Tout écran qui l'utilise rend
  * `TopBannerFrame`. Hors du layout connecté (connexion), toujours celle de l'appareil.

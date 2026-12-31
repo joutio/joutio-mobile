@@ -21,6 +21,7 @@ import {
   tokens,
   TopBannerFrame,
   useScreenTopInset,
+  WithoutTopBanner,
   useTheme,
   WarningCircleIcon,
   XIcon,
@@ -80,7 +81,12 @@ export function DuelResult({ gameId, celebrate = true }: DuelResultProps) {
   const result = useResultScreen(gameId)
   useResultPresence(gameId)
   // Une partie pas encore close côté lecture (`IN_PROGRESS`) se relit sur le signal de la partie.
-  if (result.data && result.data.outcome !== 'IN_PROGRESS') return <DuelResultContent gameId={gameId} data={result.data} celebrate={celebrate} />
+  if (result.data && result.data.outcome !== 'IN_PROGRESS')
+    return (
+      <WithoutTopBanner kind="connection">
+        <DuelResultContent gameId={gameId} data={result.data} celebrate={celebrate} />
+      </WithoutTopBanner>
+    )
   if (result.isError)
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg, padding: tokens.space[5], justifyContent: 'center' }}>

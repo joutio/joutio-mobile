@@ -36,6 +36,7 @@ const ICONS: Record<NotificationType, Icon> = {
   TOPIC_MEMBER_ADDED: UsersThreeIcon,
   ACCOUNT_SUSPENDED: ShieldWarningIcon,
   PLAYER_REPORTED: FlagIcon,
+  PLAYER_REGISTERED: UserPlusIcon,
   CONTENT_NOTICE_RECEIVED: FlagIcon,
 }
 

@@ -199,15 +199,17 @@ export function ChallengesScreen() {
   const actions: ChallengeActions = { accept: useAcceptChallenge(), decline: useDeclineChallenge(), cancel: useCancelChallenge(), remind: useRemindChallenge() }
   const createRoom = useCreatePrivateRoom()
   // Onglet demandé par une notification : appliqué puis effacé, pour qu'une même demande rejoue plus tard. L'onglet vit
-  // dans `TabsScrollView` (changer d'onglet ne rend pas l'écran) : la demande passe par `setIndex`, ou sert d'onglet de
-  // départ si elle arrive avec l'écran.
+  // dans `TabsScrollView` (changer d'onglet ne rend pas l'écran) : la demande passe par `setIndex`, sans animation (l'écran
+  // n'est pas encore affiché), et reste l'onglet de départ des onglets qui n'existent pas encore (chargement, aucun défi).
   const params = useLocalSearchParams<{ tab?: string }>()
   const tabsRef = useRef<CollapsibleTabsRef>(null)
-  const [initialTab] = useState<ChallengesTab>(() => TABS().find((item) => item.value === params.tab)?.value ?? 'received')
+  const requested = TABS().find((item) => item.value === params.tab)?.value
+  const [initialTab, setInitialTab] = useState<ChallengesTab>(requested ?? 'received')
+  if (requested && requested !== initialTab) setInitialTab(requested)
   useEffect(() => {
-    const requested = TABS().findIndex((item) => item.value === params.tab)
-    if (requested < 0) return
-    tabsRef.current?.setIndex(requested)
+    const index = TABS().findIndex((item) => item.value === params.tab)
+    if (index < 0) return
+    tabsRef.current?.setIndex(index, { animated: false })
     router.setParams({ tab: undefined })
   }, [params.tab])
   const [pickerOpen, setPickerOpen] = useState(false)

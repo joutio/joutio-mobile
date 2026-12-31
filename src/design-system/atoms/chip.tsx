@@ -65,12 +65,12 @@ export function Chip({
   }, [selected, reduced, progress])
 
   const fill = useAnimatedStyle(() => ({ opacity: progress.value }))
-  const offWeight = variant === 'suggestion' ? '600' : undefined
 
   const content = (color: string, weight: '600' | undefined) => (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.space[3] }}>
       {IconComponent && <IconComponent size={16} color={color} />}
-      <Text variant="callout" color={color} weight={weight} numberOfLines={1}>
+      {/* Une réponse rapide se lit toujours en entier : sur deux lignes au besoin, jamais tronquée. */}
+      <Text variant="callout" color={color} weight={weight} numberOfLines={variant === 'suggestion' ? undefined : 1}>
         {children}
       </Text>
       {count !== undefined && (
@@ -109,7 +109,15 @@ export function Chip({
       {/* Fond sélectionné, en fondu par-dessus le fond de repos. */}
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: disabled ? colors.raised : colors.text }, fill]} />
       {/* Désactivée : teintes pleines, sans transparence (`button.md`). */}
-      <Crossfade progress={progress} on={content(disabled ? colors.muted : colors.bg, '600')} off={content(disabled ? colors.muted : colors.text, offWeight)} />
+      {variant === 'suggestion' ? (
+        content(disabled ? colors.muted : selected ? colors.bg : colors.text, '600')
+      ) : (
+        <Crossfade
+          progress={progress}
+          on={content(disabled ? colors.muted : colors.bg, '600')}
+          off={content(disabled ? colors.muted : colors.text, undefined)}
+        />
+      )}
     </PressableScale>
   )
 }

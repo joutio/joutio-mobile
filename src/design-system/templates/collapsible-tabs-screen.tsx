@@ -258,7 +258,8 @@ export function CollapsibleTabsScreen<T extends string>({
     ),
   )
   const routes: Route[] = tabs.map((tab) => ({ key: tab.value, title: tab.label }))
-  const inner = useForwardedTabsRef(tabsRef)
+  const { position, onPageScroll } = usePagerPosition(index)
+  const inner = useForwardedTabsRef(position, tabsRef)
 
   // Défilement de la liste active et position du pager, lus depuis le callback natif, sur le thread UI.
   const scroll = useSharedValue(0)
@@ -280,7 +281,6 @@ export function CollapsibleTabsScreen<T extends string>({
   const cover = useAnimatedStyle(() => ({ opacity: hold.value > 0 ? 1 : 0 }))
   const coverOffset = useAnimatedStyle(() => ({ transform: [{ translateY: hold.value - scroll.value }] }))
   const coverImage = useAnimatedStyle(() => ({ transform: heroImageTransform(scroll.value - hold.value, reduced, heroHeight) }))
-  const { position, onPageScroll } = usePagerPosition(index)
   const onScrollOffsetChange = useScrollOffsetEvent(scroll)
 
   // Courbes partagées avec ParallaxScreen (Parallax Header de Reacticx). Position du titre dans l'image, mesurée :

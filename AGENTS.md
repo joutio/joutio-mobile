@@ -148,7 +148,7 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
   - le contenu lourd attend la fin de l'entrée (`useTransitionDone`) ;
   - des squelettes tiennent la place.
 - **Bande du haut** : choisie par le layout `(app)` (`TopBannerProvider`), rendue par chaque écran
-  (`TopBannerFrame`). Zone sûre par `useScreenTopInset()`, jamais `insets.top` dans `(app)`.
+  (`TopBannerFrame`), sauf le Résultat pour la connexion (`WithoutTopBanner`). Zone sûre par `useScreenTopInset()`, jamais `insets.top` dans `(app)`.
 - **Feuilles** (`MobileSheet`) :
   - hauteur au contenu jusqu'à 80 % (`tall` : 92 %) ;
   - sur iOS 26 et suivants, le système détache la feuille des bords sous le cran `tall` (marges et coins bas

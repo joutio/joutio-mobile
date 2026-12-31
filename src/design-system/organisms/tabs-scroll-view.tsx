@@ -108,12 +108,12 @@ export function TabsScrollView<T extends string>({
   const routes: Route[] = pages.map((page) => ({ key: page.value, title: page.label }))
   const [headerHeight, setHeaderHeight] = useState(0)
   const [tabBarHeight, setTabBarHeight] = useState(0)
-  const inner = useForwardedTabsRef(tabsRef)
+  const { position, onPageScroll } = usePagerPosition(index)
+  const inner = useForwardedTabsRef(position, tabsRef)
   const ownScroll = useSharedValue(0)
   // Sous un grand titre, l'en-tête lui réserve sa place et le défilement des pages le replie.
   const title = useContext(LargeTitleContext)
   const offset = scroll ?? title?.scrollY ?? ownScroll
-  const { position, onPageScroll } = usePagerPosition(index)
   const onScrollOffsetChange = useScrollOffsetEvent(offset)
 
   return (

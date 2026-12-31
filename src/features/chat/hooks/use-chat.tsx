@@ -1,7 +1,7 @@
-import { messageText, useChatBubble, useSendMessage, type Chat, type ChatPlace } from '@joutio/client/chat'
+import { chatAlert, messageText, useChatBubble, useSendMessage, type Chat, type ChatPlace } from '@joutio/client/chat'
 import { useIsFocused } from 'expo-router'
 import { useState } from 'react'
-import { BarButton, ChatCircleIcon, SpeechBubble } from '@/design-system'
+import { BarButton, ChatCircleIcon, showDialog, SpeechBubble } from '@/design-system'
 import { toastError } from '@/lib/errors'
 import { useT } from '@/lib/i18n'
 import { readServerNow } from '@/lib/realtime/server-clock'
@@ -29,10 +29,16 @@ export function useChat({ place, chat, playerId, names, onOpen }: ChatOptions) {
       <SpeechBubble key={bubble.id} author={names[side]} side={side} text={messageText(bubble, t)} emote={bubble.emote ?? undefined} onOpen={onOpen} />
     ) : undefined
   if (!chat) return null
+  // Interagir reste toujours actif : quand il faut attendre, il dit pourquoi au lieu d'ouvrir les emotes.
+  const interact = () => {
+    const alert = chatAlert(chat, names.opponent, t)
+    if (alert) showDialog({ ...alert, icon: ChatCircleIcon, actions: [{ label: t('chat.alertClose') }] })
+    else setChoosing(true)
+  }
   return {
     bubbles: { me: bubbleOf('me'), opponent: bubbleOf('opponent') },
     button: <BarButton icon={ChatCircleIcon} label={t('chat.open', { name: names.opponent })} badge={chat.unread > 0 ? 'dot' : undefined} onPress={onOpen} />,
-    interact: { disabled: chat.status !== 'OPEN', loading: sending, onPress: () => setChoosing(true) },
+    interact: { loading: sending, onPress: interact },
     sheet: (
       <EmoteSheet
         chat={chat}
