@@ -1,7 +1,6 @@
 import { useSessionScreen } from '@joutio/client/account'
 import {
   countdownOf,
-  isInitiator,
   opponentPlaceOf,
   placeOf,
   reminderState,
@@ -173,8 +172,7 @@ function Salon({
   const reminder = reminderState(room, playerId, now)
   const reminderSeconds = reminder.cooldownEndsAt ? Math.max(0, Math.ceil((reminder.cooldownEndsAt - now) / 1000)) : 0
   const countdown = waiting ? countdownOf(state.expiresAt, now, t) : null
-  const cancelLabel =
-    origin === 'SHARED' ? t('room.closeRoom') : bot || origin === 'MATCHMAKING' ? t('room.cancelDuel') : t('room.cancelChallenge')
+  const cancelLabel = origin === 'SHARED' ? t('room.closeRoom') : bot || origin === 'MATCHMAKING' ? t('room.cancelDuel') : t('room.cancelChallenge')
   const remindLabel = t('room.wizz', { name: opponentName ?? t('room.opponentFallback') })
 
   // Le bouton attend la réponse, puis l'écran se ferme ; il reste en attente jusqu'à son départ.
@@ -220,26 +218,26 @@ function Salon({
               {t('share.roomButton')}
             </Button>
           )}
-          {isInitiator(state, playerId) && (
+          {mine && (
             <Button full size="L" variant="tinted" tone="destructive" loading={cancel.isPending || cancel.isSuccess} onPress={close}>
               {cancelLabel}
             </Button>
           )}
+          {countdown && (
+            <Text variant="caption" color="muted" align="center" accessibilityLabel={t('room.expiresA11y', { countdown })}>
+              {t('room.expiresIn')}{' '}
+              <Text variant="caption" mono color="muted">
+                {countdown}
+              </Text>
+            </Text>
+          )}
         </>
       }
     >
-      <View style={{ alignItems: 'center', gap: tokens.space[3] }}>
+      <View style={{ alignItems: 'center' }}>
         <View accessible accessibilityRole="header" accessibilityLabel={topic.name} style={{ maxWidth: '100%' }}>
           <TopicChip topic={topic.name} category={topic.category} />
         </View>
-        {countdown && (
-          <Text variant="callout" color="muted" accessibilityLabel={t('room.expiresA11y', { countdown })}>
-            {t('room.expiresIn')}{' '}
-            <Text variant="callout" mono color="muted">
-              {countdown}
-            </Text>
-          </Text>
-        )}
       </View>
       <RoomPlayers me={meSeat} opponent={opponentSeat} />
     </Frame>
@@ -287,11 +285,7 @@ function Ended({ title, description }: { title: string; description: string }) {
           icon={WarningCircleIcon}
           title={title}
           description={description}
-          action={
-            <Button onPress={() => router.back()}>
-              {t('topic.back')}
-            </Button>
-          }
+          action={<Button onPress={() => router.back()}>{t('topic.back')}</Button>}
         />
       </View>
     </Frame>
