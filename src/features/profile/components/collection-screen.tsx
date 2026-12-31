@@ -1,4 +1,4 @@
-import { ARTICLE_TYPES, filteredCollection, type ArticleSort, type ArticleState, type ArticleType } from '@joutio/client/player'
+import { cosmeticTypesOf, filteredCollection, type CosmeticSort, type CosmeticState, type CosmeticType } from '@joutio/client/player'
 import { useState } from 'react'
 import { View } from 'react-native'
 import {
@@ -23,9 +23,8 @@ import { useCollection } from '../hooks/use-collection'
 import { ArticleList } from './article-list'
 import { ArticleSheet } from './article-sheet'
 
-const STATES: readonly ArticleState[] = ['ALL', 'EARNED', 'MISSING']
-const TYPES: readonly ('ALL' | ArticleType)[] = ['ALL', ...ARTICLE_TYPES]
-const SORTS: readonly ArticleSort[] = ['RECENT', 'CLOSEST']
+const STATES: readonly CosmeticState[] = ['ALL', 'EARNED', 'MISSING']
+const SORTS: readonly CosmeticSort[] = ['RECENT', 'CLOSEST']
 
 function Choice<Value extends string>({
   title,
@@ -66,11 +65,12 @@ function Choice<Value extends string>({
 export function CollectionScreen() {
   const t = useT()
   const [q, setQ] = useState('')
-  const [state, setState] = useState<ArticleState>('ALL')
-  const [type, setType] = useState<'ALL' | ArticleType>('ALL')
-  const [sort, setSort] = useState<ArticleSort>('RECENT')
+  const [state, setState] = useState<CosmeticState>('ALL')
+  const [type, setType] = useState<'ALL' | CosmeticType>('ALL')
+  const [sort, setSort] = useState<CosmeticSort>('RECENT')
   const [filtersOpen, setFiltersOpen] = useState(false)
   const { screen, articles, sheet, openArticle } = useCollection()
+  const types = ['ALL', ...cosmeticTypesOf(articles)] as const
   const items = filteredCollection(articles, { q, state, type: type === 'ALL' ? undefined : type, sort })
   const count = t(items.length > 1 ? 'collection.countMany' : 'collection.countOne', { count: items.length })
   const filters = [state, type].filter((value) => value !== 'ALL').length
@@ -119,7 +119,7 @@ export function CollectionScreen() {
               />
               <Choice
                 title={t('collection.type')}
-                options={TYPES.map((value) => ({ value, label: t(`collection.type.${value}`) }))}
+                options={types.map((value) => ({ value, label: t(`collection.type.${value}`) }))}
                 value={type}
                 onChange={setType}
               />

@@ -1,5 +1,5 @@
 import { useResultScreen, type ResultScreen } from '@joutio/client/game'
-import { nextStreakMilestone } from '@joutio/client/player'
+import { nextStreakMilestone, triableOf } from '@joutio/client/player'
 import { titleLabel, type MasteryTier } from '@joutio/client/topics'
 import { useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
@@ -71,8 +71,7 @@ function Rewards({ data }: { data: ResultScreen }) {
     }
     if (unlock.kind === 'badge') {
       const shown = badgeUnlockOf(unlock.badge, t, language)
-      // Un badge donne au plus un article ; le seul qui existe est un style d'avatar.
-      const article = unlock.badge.articles[0]
+      const article = triableOf(unlock.badge.cosmetics)
       return (
         <BadgeUnlock
           key={`badge-${unlock.badge.code}`}
@@ -83,7 +82,7 @@ function Rewards({ data }: { data: ResultScreen }) {
           text={shown.text}
           next={shown.next}
           nextRule={shown.nextRule}
-          reward={article && { label: t('collection.try', { article: t(`collection.article.${article}`) }), icon: UserCircleIcon, onPress: openAvatarEditor }}
+          reward={article && { label: t('collection.try', { cosmetic: t(`collection.cosmetic.${article}`) }), icon: UserCircleIcon, onPress: openAvatarEditor }}
         />
       )
     }

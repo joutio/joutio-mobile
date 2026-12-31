@@ -27,6 +27,7 @@ export { useTabPageActive } from './lib/tab-page'
 
 // atoms
 export * from './atoms/category-icon'
+export * from './atoms/emote'
 export * from './atoms/logo'
 export * from './atoms/premium-badge'
 export * from './atoms/rank-frame'

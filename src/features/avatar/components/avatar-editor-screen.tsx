@@ -60,7 +60,7 @@ function Section({ title, children }: { title?: string; children: ReactNode }) {
  * (yeux, sourcils, nez…, 2026-11-14), avec ses variantes (« Aucun » si l'élément est facultatif) et sa couleur. La barre
  * défile ; seuls l'onglet ouvert et ses voisins sont rendus (chaque vignette est un rendu DiceBear).
  * L'avatar de base est celui du Profil : les initiales, sans aucun réglage (seul l'onglet Style reste, 2026-11-12). Aperçu fixe de l'avatar seul, sans cadre de rang ; Valider s'active au premier changement.
- * Le casier (`AvatarScreen.locker`) dit l'avatar porté et les styles accessibles ; Valider rend le choix à Éditer le profil, qui l'enregistre.
+ * L'équipement (`AvatarScreen.loadout`) dit l'avatar porté et les styles accessibles ; Valider rend le choix à Éditer le profil, qui l'enregistre.
  */
 export function AvatarEditorScreen() {
   const t = useT()
@@ -70,12 +70,12 @@ export function AvatarEditorScreen() {
   const screen = useAvatarScreen().data
   const draft = useAvatarDraft()
   const showPremium = usePremiumSheet((state) => state.show)
-  const worn = draft.picked ?? screen?.locker.avatar ?? BASE_AVATAR
-  // Le choix part de l'avatar du brouillon, sinon de l'avatar porté ; tant que le casier n'est pas lu, il reste vide.
+  const worn = draft.picked ?? screen?.loadout.avatar ?? BASE_AVATAR
+  // Le choix part de l'avatar du brouillon, sinon de l'avatar porté ; tant que l'équipement n'est pas lu, il reste vide.
   const [picked, setChoice] = useState<PlayerAvatar | null>(null)
   const choice = picked ?? worn
   const [tab, setTab] = useState<string>('style')
-  const seed = screen?.locker.playerId ?? 'joutio'
+  const seed = screen?.loadout.playerId ?? 'joutio'
   const style = choice.style
   const definition = style !== 'BASE' ? getAvatarStyle(style.toLowerCase() as AvatarStyleId) : undefined
   const changed = picked !== null && JSON.stringify(picked) !== JSON.stringify(worn)

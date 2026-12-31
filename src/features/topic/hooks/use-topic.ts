@@ -24,7 +24,7 @@ export interface TitleChoice {
   tier: string
 }
 
-/** Porter un titre (`null` : retirer le titre porté) ; les écrans qui le montrent se relisent sur `LOCKER`. */
+/** Porter un titre (`null` : retirer le titre porté) ; les écrans qui le montrent se relisent sur `COLLECTION`. */
 export function useWearTitle() {
   const t = useT()
   const wear = useWearAction()

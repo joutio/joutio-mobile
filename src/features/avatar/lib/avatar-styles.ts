@@ -1,4 +1,4 @@
-import { acquisitionDay, articleOf, type AvatarScreen, type AvatarStyle } from '@joutio/client/player'
+import { acquisitionDay, cosmeticOf, type AvatarScreen, type AvatarStyle } from '@joutio/client/player'
 import type { RewardState } from '@/design-system'
 import { currentLanguage, t } from '@/lib/i18n'
 
@@ -23,21 +23,27 @@ export interface AvatarStyleEntry {
 }
 
 /**
- * Chaque style pour le joueur, selon le casier (accès jugés par le serveur) : porté, débloqué, verrouillé ou Premium. La règle et
+ * Chaque style pour le joueur, selon son équipement (accès jugés par le serveur) : porté, débloqué, verrouillé ou Premium. La règle et
  * l'avancement d'un style qui se gagne sont ceux de son article du Coffre.
  */
-export function avatarStylesOf({ locker, articles }: AvatarScreen): AvatarStyleEntry[] {
-  const worn = locker.avatar?.style ?? 'BASE'
+export function avatarStylesOf({ loadout, cosmetics }: AvatarScreen): AvatarStyleEntry[] {
+  const worn = loadout.avatar?.style ?? 'BASE'
   const language = currentLanguage()
-  const earnable = articles.map((article) => articleOf(article, t, language))
+  const earnable = cosmetics.map((cosmetic) => cosmeticOf(cosmetic, t, language))
   return AVATAR_STYLES().map(({ style, title }) => {
-    const access = locker.styles.find((item) => item.style === style)?.state ?? 'PREMIUM_LOCKED'
+    const access = loadout.styles.find((item) => item.style === style)?.state ?? 'PREMIUM_LOCKED'
     const usable = access === 'AVAILABLE'
     const state: RewardState = usable ? (style === worn ? 'active' : 'unlocked') : access === 'REWARD_LOCKED' ? 'locked' : 'premium'
     const entry = { style, title, state, usable }
     const article = earnable.find(({ avatarStyle }) => avatarStyle === style)
     if (article?.acquiredAt) return { ...entry, rule: t('collection.earnedOn', { date: acquisitionDay(article.acquiredAt, language) }) }
-    if (article?.badge && !usable) return { ...entry, rule: article.badge.criterion, progress: article.badge.progress, progressLabel: article.badge.count }
+    if (article?.badge && !usable)
+      return {
+        ...entry,
+        rule: [article.badge.criterion, article.premiumNote].filter(Boolean).join(' '),
+        progress: article.badge.progress,
+        progressLabel: article.badge.count,
+      }
     return { ...entry, rule: style === 'BASE' ? t('avatar.ruleFree') : t('avatar.rulePremium') }
   })
 }

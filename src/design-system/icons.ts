@@ -143,6 +143,17 @@ export const CATEGORY_ICONS: Record<CategoryIconName, Icon> = {
   'globe-hemisphere-west': GlobeHemisphereWestIcon,
   lightbulb: LightbulbIcon,
 }
+// Emotes (`listes.md` § Emote et EmoteTile).
+export { HandsClappingIcon } from 'phosphor-react-native/src/icons/HandsClapping'
+export { HandWavingIcon } from 'phosphor-react-native/src/icons/HandWaving'
+export { HandshakeIcon } from 'phosphor-react-native/src/icons/Handshake'
+export { SmileyIcon } from 'phosphor-react-native/src/icons/Smiley'
+export { SmileyXEyesIcon } from 'phosphor-react-native/src/icons/SmileyXEyes'
+export { HandFistIcon } from 'phosphor-react-native/src/icons/HandFist'
+export { SunglassesIcon } from 'phosphor-react-native/src/icons/Sunglasses'
+export { SmileyWinkIcon } from 'phosphor-react-native/src/icons/SmileyWink'
+export { RocketIcon } from 'phosphor-react-native/src/icons/Rocket'
+export { SkullIcon } from 'phosphor-react-native/src/icons/Skull'
 export { HourglassMediumIcon } from 'phosphor-react-native/src/icons/HourglassMedium'
 export { ListChecksIcon } from 'phosphor-react-native/src/icons/ListChecks'
 export { GavelIcon } from 'phosphor-react-native/src/icons/Gavel'

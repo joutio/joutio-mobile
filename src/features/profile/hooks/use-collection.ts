@@ -1,4 +1,4 @@
-import { articleOf, useCollectionScreen, type ArticleSummary } from '@joutio/client/player'
+import { cosmeticOf, useCollectionScreen, type CosmeticSummary } from '@joutio/client/player'
 import { useMemo, useState } from 'react'
 import { useLanguage, useT } from '@/lib/i18n'
 
@@ -8,15 +8,15 @@ export function useCollection() {
   const language = useLanguage()
   const screen = useCollectionScreen()
   const data = screen.data
-  const articles = useMemo(() => (data?.articles ?? []).map((article) => articleOf(article, t, language)), [data, t, language])
-  const [opened, setOpened] = useState<ArticleSummary['code']>()
+  const articles = useMemo(() => (data?.cosmetics ?? []).map((article) => cosmeticOf(article, t, language)), [data, t, language])
+  const [opened, setOpened] = useState<CosmeticSummary['code']>()
   const [open, setOpen] = useState(false)
   return {
     screen,
     articles,
     /** L'article ouvert, relu avec l'écran ; il reste affiché pendant la fermeture. */
     sheet: { article: articles.find(({ code }) => code === opened), open, onClose: () => setOpen(false) },
-    openArticle: (article: ArticleSummary) => {
+    openArticle: (article: CosmeticSummary) => {
       setOpened(article.code)
       setOpen(true)
     },

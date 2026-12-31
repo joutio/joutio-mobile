@@ -159,7 +159,7 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
   // ─── Résultat ───
   const outcomeLabel = { win: t('result.win'), loss: t('mobile.result.loss'), draw: t('mobile.result.draw'), forfeit: t('result.forfeit') }[outcome]
   const chatRecap = t('result.chatRecap', { topic: topicName, outcome: outcomeLabel, mine: myScore, theirs: theirScore })
-  const pendingReward = data.reward === null
+  const pendingGains = data.gains === null
   const { tier, floor, next } = rankOf(rating)
 
   return (
@@ -261,7 +261,7 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
                         next: mastery?.nextTier ? tierLabel(mastery.nextTier as TierCode) : undefined,
                         gained: mastery?.xpGained ?? 0,
                         remaining: mastery?.remainingXp ?? 0,
-                        state: pendingReward ? 'pending' : 'done',
+                        state: pendingGains ? 'pending' : 'done',
                       }}
                     />
                   )}

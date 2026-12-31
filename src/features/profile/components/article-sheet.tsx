@@ -1,4 +1,4 @@
-import { acquisitionDay, type ArticleSummary } from '@joutio/client/player'
+import { acquisitionDay, type CosmeticSummary } from '@joutio/client/player'
 import { View } from 'react-native'
 import { Button, MobileSheet, ProgressBar, Text, TierMedal, tokens, useTheme } from '@/design-system'
 import { openAvatarEditor } from '@/features/avatar'
@@ -7,7 +7,7 @@ import { iconOf } from '../lib/badges'
 import { ArticleVisual } from './article-list'
 
 /** Le badge qui donne l'article : gagné, son jour ; sinon, ce qu'il faut faire et où en est le joueur. */
-function Origin({ article }: { article: ArticleSummary }) {
+function Origin({ article }: { article: CosmeticSummary }) {
   const t = useT()
   const language = useLanguage()
   const { colors, radius } = useTheme()
@@ -36,8 +36,8 @@ function Origin({ article }: { article: ArticleSummary }) {
   )
 }
 
-/** Un article du Coffre (`coffre.md` § 2) : à quoi il sert une fois utilisable, comment le gagner sinon. */
-export function ArticleSheet({ article, open, onClose }: { article?: ArticleSummary; open: boolean; onClose: () => void }) {
+/** Un article du Coffre (`coffre.md` § 2) : à quoi il sert une fois utilisable, comment l'obtenir sinon. */
+export function ArticleSheet({ article, open, onClose }: { article?: CosmeticSummary; open: boolean; onClose: () => void }) {
   const t = useT()
   const customize = () => {
     onClose()
@@ -63,9 +63,9 @@ export function ArticleSheet({ article, open, onClose }: { article?: ArticleSumm
             <ArticleVisual article={article} large />
           </View>
           {article.usable && <Text align="center">{article.use}</Text>}
-          {article.lent && (
+          {article.premiumNote && (
             <Text variant="callout" color="muted" align="center">
-              {t('collection.lent')}
+              {article.premiumNote}
             </Text>
           )}
           <Origin article={article} />

@@ -1,11 +1,19 @@
-import type { ArticleSummary } from '@joutio/client/player'
+import type { CosmeticSummary } from '@joutio/client/player'
 import { View } from 'react-native'
-import { ArticleRow, Avatar, greyscaleSvg, ListGroup } from '@/design-system'
+import { ArticleRow, Avatar, AVATAR_SIZES, Emote, greyscaleSvg, ListGroup } from '@/design-system'
 import { useAvatarPreview } from '@/features/avatar/lib/avatar-preview'
 
-/** Un article du Coffre : pour un style, mon avatar dans ce style. Pas encore utilisable, il est éteint, sans cadenas. */
-export function ArticleVisual({ article, large = false }: { article: ArticleSummary; large?: boolean }) {
+/** Un article du Coffre : pour un style, mon avatar dans ce style ; une emote, son pictogramme. Pas encore utilisable, il est éteint, sans cadenas. */
+export function ArticleVisual({ article, large = false }: { article: CosmeticSummary; large?: boolean }) {
   const preview = useAvatarPreview()
+  if (article.emote) {
+    const box = AVATAR_SIZES[large ? 'xxl' : 'md']
+    return (
+      <View style={{ width: box, height: box, alignItems: 'center', justifyContent: 'center', opacity: article.usable ? 1 : 0.5 }}>
+        <Emote code={article.emote} size={large ? 72 : 32} grey={!article.usable} />
+      </View>
+    )
+  }
   const svg = article.avatarStyle ? preview(article.avatarStyle) : undefined
   return (
     <View style={{ opacity: article.usable ? 1 : 0.5 }}>
@@ -15,7 +23,7 @@ export function ArticleVisual({ article, large = false }: { article: ArticleSumm
 }
 
 /** Les articles du Coffre, dans l'onglet du profil et sur sa page. */
-export function ArticleList({ articles, onOpen }: { articles: readonly ArticleSummary[]; onOpen: (article: ArticleSummary) => void }) {
+export function ArticleList({ articles, onOpen }: { articles: readonly CosmeticSummary[]; onOpen: (article: CosmeticSummary) => void }) {
   return (
     <ListGroup surface="surface">
       {articles.map((article, index) => (
