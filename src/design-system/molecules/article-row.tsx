@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { View } from 'react-native'
 import { PressableScale } from '../atoms/pressable-scale'
 import { Text } from '../atoms/text'
+import { CaretRightIcon } from '../icons'
 import { HAIRLINE } from '../theme/hairline'
 import { useTheme } from '../theme/theme-provider'
 import { tokens } from '../tokens.generated'
@@ -12,22 +13,20 @@ export interface ArticleRowProps {
   title: string
   /** Sorte d'article : « Emote ». */
   sub: string
-  /** À droite : la date du gain (« 23 oct. ») ou l'avancement (« 4 / 5 »). */
-  value: string
   /** Toute la ligne ouvre la feuille de l'article. */
   onOpen: () => void
   last?: boolean
 }
 
-/** Un article du Coffre sur une ligne, dans une carte commune. */
-export function ArticleRow({ visual, title, sub, value, onOpen, last = false }: ArticleRowProps) {
+/** Un article du Coffre sur une ligne, dans une carte commune. Comment il s'obtient se lit dans sa feuille. */
+export function ArticleRow({ visual, title, sub, onOpen, last = false }: ArticleRowProps) {
   const { colors } = useTheme()
   return (
     <PressableScale
       pressedScale={1}
       ripple
       accessibilityRole="button"
-      accessibilityLabel={[title, sub, value].filter(Boolean).join(', ')}
+      accessibilityLabel={`${title}, ${sub}`}
       onPress={onOpen}
       style={({ pressed }) => ({
         minHeight: 64,
@@ -48,9 +47,7 @@ export function ArticleRow({ visual, title, sub, value, onOpen, last = false }: 
           {sub}
         </Text>
       </View>
-      <Text variant="caption" color="muted" style={{ fontVariant: ['tabular-nums'] }}>
-        {value}
-      </Text>
+      <CaretRightIcon size={20} color={colors.muted} />
       {!last && <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: HAIRLINE, backgroundColor: colors.border }} />}
     </PressableScale>
   )
