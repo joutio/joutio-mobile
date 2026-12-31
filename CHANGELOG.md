@@ -1,3 +1,9 @@
+## [0.51.0](https://github.com/joutio/joutio-mobile/compare/v0.50.0...v0.51.0) (2026-12-31)
+
+### Features
+
+* **notifications:** open a new player from the push sent to the staff ([5909ed2](https://github.com/joutio/joutio-mobile/commit/5909ed20e888408492a9fe82d3558db641eeacc3))
+
 ## [0.50.0](https://github.com/joutio/joutio-mobile/compare/v0.49.0...v0.50.0) (2026-12-31)
 
 ### Features
