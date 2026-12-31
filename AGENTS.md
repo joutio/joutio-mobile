@@ -235,6 +235,9 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
   (entre et sort ; `refusal`, « Réessayer » = `retry`) ; relance de l'absent sur
   `reminderState(room, …)` et `useRemindRoom` ; départ annoncé par `useRoomStart` (bouton d'annulation à décompte pour les deux joueurs, lancé quand `RoomPlayers` a fini de jouer l'arrivée : `onReady`) ; la route ne reçoit que `roomId` (et `fromPush`). La bande « Partie en
   cours » lit `activeGames` de la coque ; une partie finie en sort sur le signal `GAMES`.
+- **Chat de partie** (`features/chat`) : `useChat` donne au salon et au résultat le bouton de la barre, les bulles, Interagir et sa feuille ; `ChatScreen` est
+  le fil. Routes `room/[roomId]/chat` et `result/[gameId]/chat`, poussées sur l'écran, qui reste monté : le joueur y est toujours présent.
+  Le chat du salon se ferme quand `chat` redevient nul ; le salon, qui retrouve le focus, lance alors la partie.
 - **Lien partagé** : `pendingJoin` garde `/join/{roomId}` pendant la connexion, vidé à l'usage ou quand le salon a
   disparu.
 - **Temps réel** : Une connexion (`lib/realtime`, `createRealtime`), fermée en

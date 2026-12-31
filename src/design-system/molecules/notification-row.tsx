@@ -6,6 +6,7 @@ import { HAIRLINE } from '../theme/hairline'
 import { useTheme } from '../theme/theme-provider'
 import { tokens, type TierCode } from '../tokens.generated'
 import { Avatar, type Presence } from '../atoms/avatar'
+import { Emote, type EmoteProps } from '../atoms/emote'
 import { PressableScale } from '../atoms/pressable-scale'
 import { Spinner } from '../atoms/spinner'
 import { Text } from '../atoms/text'
@@ -20,6 +21,8 @@ export interface NotificationRowProps {
   icon?: Icon
   /** Joueur à l'origine de la notification. */
   player?: { name: string; src?: string; tier?: TierCode; presence?: Presence }
+  /** Emote reçue, en vignette après le titre qui l'annonce. */
+  emote?: EmoteProps['code']
   unread?: boolean
   onPress?: () => void
   /** `false` : notification informative, le toucher ne fait que la marquer lue (pas de chevron). */
@@ -41,6 +44,7 @@ export function NotificationRow({
   sub,
   icon: IconComponent,
   player,
+  emote,
   unread = false,
   onPress,
   chevron = true,
@@ -96,6 +100,7 @@ export function NotificationRow({
               </Text>
             )}
           </View>
+          {emote && <Emote code={emote} size={28} />}
           {unread && <View style={{ width: 8, height: 8, borderRadius: radius.full, backgroundColor: colors.accent }} />}
         </View>
         {deleting ? <Spinner size={16} color={colors.muted} /> : chevron && <CaretRightIcon size={16} color={colors.muted} style={{ alignSelf: 'center' }} />}

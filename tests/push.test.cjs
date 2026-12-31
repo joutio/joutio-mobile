@@ -37,11 +37,15 @@ const notice = {
   type: 'CHALLENGE_RECEIVED',
   sourceId: 's',
   gameId: null,
+  roomId: null,
   expiresAt: new Date(Date.now() + 60000).toISOString(),
 }
 test('validates payloads and only accepts known notification types', () => {
   assert.deepEqual(targets.parsePushNotice(notice), notice)
   assert.deepEqual(targets.parsePushNotice({ ...notice, type: 'TOPIC_MEMBER_ADDED' }), { ...notice, type: 'TOPIC_MEMBER_ADDED' })
+  const message = { ...notice, type: 'CHAT_MESSAGE', roomId: 'r' }
+  assert.deepEqual(targets.parsePushNotice(message), message)
+  assert.equal(targets.parsePushNotice({ ...message, roomId: {} }), null)
   assert.equal(targets.parsePushNotice({ url: 'https://untrusted.test' }), null)
   assert.equal(targets.parsePushNotice({ ...notice, type: 'UNKNOWN' }), null)
   assert.equal(targets.parsePushNotice({ ...notice, expiresAt: 'bad' }), null)
@@ -447,6 +451,14 @@ test('opening a notification marks read and routes at once, without a preliminar
   assert.deepEqual(routes.at(-1), { pathname: '/workshop/reports/[reportId]', params: { reportId: 's', from: 'notifications' } })
   await open({ ...notice, type: 'FOLLOW', actor: { playerId: 'p' } })
   assert.deepEqual(routes.at(-1), { pathname: '/home/player/[id]', params: { id: 'p' } })
+  // Message : le salon avant la partie ; le chat par-dessus le résultat ensuite.
+  await open({ ...notice, type: 'CHAT_MESSAGE', roomId: 'r' })
+  assert.deepEqual(routes.at(-1), { pathname: '/room/[roomId]', params: { roomId: 'r', fromPush: '1' } })
+  await open({ ...notice, type: 'CHAT_MESSAGE', gameId: 'g' })
+  assert.deepEqual(routes.slice(-2), [
+    { pathname: '/result/[gameId]', params: { gameId: 'g' } },
+    { pathname: '/result/[gameId]/chat', params: { gameId: 'g' } },
+  ])
   // Expirée : retombée sur l'onglet des défis, avec son message.
   await open({ ...notice, expiresAt: new Date(Date.now() - 1000).toISOString() })
   assert.deepEqual(routes.at(-1), { pathname: '/challenges', params: { tab: 'received' } })

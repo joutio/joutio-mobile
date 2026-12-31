@@ -1,17 +1,18 @@
 import { errorText } from '@/lib/errors'
-import { isBonusRound, ROUNDS, useResultScreen, type ResultScreen, type ReviewRound } from '@joutio/client/game'
+import { isBonusRound, ROUNDS, useResultPresence, useResultScreen, type ResultScreen, type ReviewRound } from '@joutio/client/game'
 import { useEffect, useRef, useState } from 'react'
-import { View } from 'react-native'
+import { useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
   Button,
-  ChatCircleIcon,
   EmptyState,
   FlagIcon,
   GiftIcon,
   BarButton,
+  IconButton,
   LightningIcon,
   Notice,
+  SmileyIcon,
   ResultHeader,
   ResultProgress,
   SplashLogo,
@@ -27,6 +28,7 @@ import {
   type RoundResult,
   type TierCode,
 } from '@/design-system'
+import { useChat } from '@/features/chat'
 import { useOpenPlayer } from '@/features/me'
 import { useStartMatchmaking, useStartTraining, useBotDifficulty } from '@/features/play/hooks/use-play'
 import { tierLabel } from '@/features/topic/lib/format'
@@ -45,8 +47,10 @@ import { unlocksOf } from '../lib/unlocks'
  */
 const COMPACT_RESULT_HEIGHT = 690
 
-/** Chat d'après-duel (écran mocké, le serveur n'a pas de messagerie) : masqué jusqu'à une prochaine itération (2026-11-13). */
-const RESULT_CHAT_ENABLED = false
+/** Sous cette hauteur (iPhone Duo plié), Interagir devient une icône à gauche de Revanche. */
+const SHORT_RESULT_HEIGHT = 600
+/** Largeur de la rangée d'actions qui loge cette icône ; plus étroite, Message mène aux mêmes emotes. */
+const ICON_ROW_WIDTH = 420
 
 /** Pastilles des manches d'un joueur, d'après la revue (manches closes). */
 function streakOf(rounds: readonly ReviewRound[], side: 'myAnswer' | 'opponentAnswer'): RoundResult[] {
@@ -74,6 +78,7 @@ export function DuelResult({ gameId, celebrate = true }: DuelResultProps) {
   const t = useT()
   const { colors } = useTheme()
   const result = useResultScreen(gameId)
+  useResultPresence(gameId)
   // Une partie pas encore close côté lecture (`IN_PROGRESS`) se relit sur le signal de la partie.
   if (result.data && result.data.outcome !== 'IN_PROGRESS') return <DuelResultContent gameId={gameId} data={result.data} celebrate={celebrate} />
   if (result.isError)
@@ -152,8 +157,16 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
   const mastery = data.mastery
 
   // ─── Résultat ───
-  const outcomeLabel = { win: t('result.win'), loss: t('mobile.result.loss'), draw: t('mobile.result.draw'), forfeit: t('result.forfeit') }[outcome]
-  const chatRecap = t('result.chatRecap', { topic: topicName, outcome: outcomeLabel, mine: myScore, theirs: theirScore })
+  const chat = useChat({
+    place: { gameId },
+    chat: data.chat,
+    playerId: myId,
+    names: { me: myName, opponent: opponentName },
+    onOpen: () => router.push({ pathname: '/result/[gameId]/chat', params: { gameId } }),
+  })
+  const { width } = useWindowDimensions()
+  const short = pageHeight > 0 && pageHeight < SHORT_RESULT_HEIGHT
+  const iconRow = width - 2 * tokens.space[5] >= ICON_ROW_WIDTH
   const pendingGains = data.gains === null
   const { tier, floor, next } = rankOf(rating)
 
@@ -167,19 +180,7 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
             <View style={{ flexDirection: 'row', gap: tokens.space[3] }}>
               {!bot && !cancelled && (
                 <>
-                  {RESULT_CHAT_ENABLED && (
-                    <BarButton
-                      icon={ChatCircleIcon}
-                      label={t('mobile.result.messageTo', { name: opponentName })}
-                      badge="dot"
-                      onPress={() =>
-                        router.push({
-                          pathname: '/result/[gameId]/chat',
-                          params: { gameId, opponentName, recap: chatRecap },
-                        })
-                      }
-                    />
-                  )}
+                  {chat?.button}
                   {opponentId && (
                     <BarButton
                       icon={FlagIcon}
@@ -222,6 +223,7 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
                       score: myScore,
                       streak: streakOf(data.rounds, 'myAnswer'),
                       premium: me.player.premium,
+                      bubble: chat?.bubbles.me,
                       onOpen: openPlayer(myId),
                     }}
                     opponent={{
@@ -231,6 +233,8 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
                       score: theirScore,
                       streak: streakOf(data.rounds, 'opponentAnswer'),
                       premium: !bot && (opponent?.player.premium ?? false),
+                      here: chat ? data.opponentPresent : undefined,
+                      bubble: chat?.bubbles.opponent,
                       // Le robot et un compte supprimé n'ont pas de fiche.
                       onOpen: bot ? undefined : openPlayer(opponentId),
                     }}
@@ -259,41 +263,49 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
                       }}
                     />
                   )}
-                  <View style={{ flexDirection: 'row', gap: tokens.space[3] }}>
-                    <View style={{ flex: 1 }}>
-                      {bot ? (
+                  <View style={{ gap: tokens.space[3] }}>
+                    {chat && !short && (
+                      <Button full variant="gray" tone="neutral" icon={SmileyIcon} {...chat.interact}>
+                        {t('chat.interact')}
+                      </Button>
+                    )}
+                    <View style={{ flexDirection: 'row', gap: tokens.space[3] }}>
+                      {chat && short && iconRow && <IconButton size="L" variant="gray" icon={SmileyIcon} label={t('chat.interact')} {...chat.interact} />}
+                      <View style={{ flex: 1 }}>
+                        {bot ? (
+                          <Button
+                            full
+                            icon={LightningIcon}
+                            loading={training.isPending}
+                            disabled={matchmaking.isPending}
+                            onPress={() => training.mutate({ topicId: topic.topicId, difficulty })}
+                          >
+                            {t('result.replay')}
+                          </Button>
+                        ) : (
+                          <Button full icon={LightningIcon} loading={rematch.sending} disabled={rematch.state !== 'idle' || !opponentId} onPress={rematch.send}>
+                            {rematch.state === 'pending' && rematch.countdown
+                              ? t('result.rematchWaiting', { countdown: rematch.countdown })
+                              : rematch.state === 'refused'
+                                ? t('result.rematchRefused')
+                                : t('result.rematch')}
+                          </Button>
+                        )}
+                      </View>
+                      <View style={{ flex: 1 }}>
                         <Button
                           full
-                          icon={LightningIcon}
-                          loading={training.isPending}
-                          disabled={matchmaking.isPending}
-                          onPress={() => training.mutate({ topicId: topic.topicId, difficulty })}
+                          variant="gray"
+                          tone="neutral"
+                          // Le libellé tient sur la demi-largeur en prenant sur la marge, comme au lab (`nowrap`).
+                          style={{ paddingHorizontal: tokens.space[3] }}
+                          loading={matchmaking.isPending}
+                          disabled={training.isPending || rematch.sending}
+                          onPress={() => matchmaking.mutate(topic.topicId, { intro: true })}
                         >
-                          {t('result.replay')}
+                          {t('result.newOpponent')}
                         </Button>
-                      ) : (
-                        <Button full icon={LightningIcon} loading={rematch.sending} disabled={rematch.state !== 'idle' || !opponentId} onPress={rematch.send}>
-                          {rematch.state === 'pending' && rematch.countdown
-                            ? t('result.rematchWaiting', { countdown: rematch.countdown })
-                            : rematch.state === 'refused'
-                              ? t('result.rematchRefused')
-                              : t('result.rematch')}
-                        </Button>
-                      )}
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Button
-                        full
-                        variant="gray"
-                        tone="neutral"
-                        // Le libellé tient sur la demi-largeur en prenant sur la marge, comme au lab (`nowrap`).
-                        style={{ paddingHorizontal: tokens.space[3] }}
-                        loading={matchmaking.isPending}
-                        disabled={training.isPending || rematch.sending}
-                        onPress={() => matchmaking.mutate(topic.topicId, { intro: true })}
-                      >
-                        {t('result.newOpponent')}
-                      </Button>
+                      </View>
                     </View>
                   </View>
                   <SwipeHint
@@ -315,6 +327,7 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
           </View>
         </View>
       </TopBannerFrame>
+      {chat?.sheet}
     </>
   )
 }

@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { View, type StyleProp, type ViewStyle } from 'react-native'
 import { RoundDots, type RoundResult } from '../atoms/round-dots'
-import { LightningIcon } from '../icons'
+import { ClockIcon, LightningIcon } from '../icons'
 import { Avatar } from '../atoms/avatar'
+import { BubbleSlot } from '../molecules/bubble-slot'
 import { PlayerLink, PlayerName } from '../molecules/player-name'
 import type { MatchOutcome } from '../molecules/match-row'
 import { glyphLine, Text } from '../atoms/text'
@@ -33,6 +34,10 @@ export interface ResultPlayer {
   streak: readonly RoundResult[]
   /** `PremiumBadge` après le pseudonyme. */
   premium?: boolean
+  /** Encore sur le résultat, ou parti. Absent : présence non suivie (robot). */
+  here?: boolean
+  /** `SpeechBubble` posée au-dessus de l'avatar, sans rien décaler. */
+  bubble?: ReactNode
   /** Avatar et pseudonyme ouvrent la fiche du joueur. */
   onOpen?: () => void
 }
@@ -50,6 +55,43 @@ export interface ResultHeaderProps {
 
 /** Le sujet laisse de chaque côté la place d'un avatar, comme au lab. */
 const TOPIC_MAX_WIDTH = '60%'
+
+/** Avatar, présence du salon en plus petit, et bulle. */
+function PlayerAvatar({ player, side }: { player: ResultPlayer; side: 'me' | 'opponent' }) {
+  const t = useT()
+  const { colors, radius } = useTheme()
+  return (
+    <View>
+      <PlayerLink onOpen={player.onOpen} name={player.name}>
+        <Avatar name={player.name} src={player.src} tier={player.tier} size="xl" decorative />
+      </PlayerLink>
+      {player.here !== undefined && (
+        <View
+          accessible
+          accessibilityRole="image"
+          accessibilityLabel={t(player.here ? 'result.opponentHere' : 'result.opponentGone', { name: player.name })}
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            right: 0,
+            bottom: 0,
+            width: 24,
+            height: 24,
+            borderRadius: radius.full,
+            borderWidth: 2,
+            borderColor: colors.bg,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: player.here ? colors.correct : colors.raised,
+          }}
+        >
+          {player.here ? <LightningIcon size={12} weight="fill" color={colors.bg} /> : <ClockIcon size={12} weight="bold" color={colors.muted} />}
+        </View>
+      )}
+      {player.bubble && <BubbleSlot side={side}>{player.bubble}</BubbleSlot>}
+    </View>
+  )
+}
 
 function PlayerLabel({ player }: { player: ResultPlayer }) {
   return (
@@ -87,9 +129,7 @@ export function ResultHeader({ outcome, topic, category, me, opponent, style }: 
       </View>
       <View style={{ alignSelf: 'stretch', gap: tokens.space[5] }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.space[4] }}>
-          <PlayerLink onOpen={me.onOpen} name={me.name}>
-            <Avatar name={me.name} src={me.src} tier={me.tier} size="xl" decorative />
-          </PlayerLink>
+          <PlayerAvatar player={me} side="me" />
           <View
             accessible
             accessibilityRole="image"
@@ -112,9 +152,7 @@ export function ResultHeader({ outcome, topic, category, me, opponent, style }: 
               {opponent.score}
             </Text>
           </View>
-          <PlayerLink onOpen={opponent.onOpen} name={opponent.name}>
-            <Avatar name={opponent.name} src={opponent.src} tier={opponent.tier} size="xl" decorative />
-          </PlayerLink>
+          <PlayerAvatar player={opponent} side="opponent" />
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: tokens.space[3] }}>
           <PlayerLabel player={me} />

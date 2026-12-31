@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
 import Animated, {
   cancelAnimation,
@@ -13,6 +13,7 @@ import Animated, {
 import { scheduleOnRN } from 'react-native-worklets'
 import { ClockIcon, LightningIcon, UserPlusIcon } from '../icons'
 import { timing, useReducedMotion } from '../motion'
+import { BubbleSlot } from '../molecules/bubble-slot'
 import { PlayerName } from '../molecules/player-name'
 import { Avatar } from '../atoms/avatar'
 import { Text } from '../atoms/text'
@@ -29,6 +30,8 @@ export interface RoomPlayer {
   status?: string
   /** Pas encore arrivé : avatar estompé, horloge, état en gris. */
   away?: boolean
+  /** `SpeechBubble` posée au-dessus de l'avatar, sans rien décaler. */
+  bubble?: ReactNode
 }
 
 export interface RoomPlayersProps {
@@ -73,13 +76,14 @@ function play(value: SharedValue<number>, target: number, config: WithTimingConf
 
 interface SeatProps {
   player: RoomPlayer
+  side: 'me' | 'opponent'
   enters?: boolean
   leaving?: boolean
   /** Il a libéré sa place, et il est sorti. */
   onLeft?: () => void
 }
 
-function Seat({ player, enters = false, leaving = false, onLeft }: SeatProps) {
+function Seat({ player, side, enters = false, leaving = false, onLeft }: SeatProps) {
   const t = useT()
   const { colors, radius } = useTheme()
   const reduced = useReducedMotion()
@@ -130,6 +134,7 @@ function Seat({ player, enters = false, leaving = false, onLeft }: SeatProps) {
             </Animated.View>
           </View>
         </Animated.View>
+        {player.bubble && <BubbleSlot side={side}>{player.bubble}</BubbleSlot>}
       </Animated.View>
       <Animated.View style={[{ maxWidth: '100%', alignItems: 'center', gap: tokens.space[3] }, labelStyle]}>
         <PlayerName name={player.name} premium={player.premium} justify="center" />
@@ -220,7 +225,7 @@ export function RoomPlayers({ me, opponent, onReady, style }: RoomPlayersProps) 
   return (
     <View accessibilityLabel={ready ? t('room.bothHere') : undefined} style={[{ flexDirection: 'row', alignItems: 'flex-start', gap: tokens.space[3] }, style]}>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Seat player={me} />
+        <Seat player={me} side="me" />
       </View>
       <View
         style={{
@@ -246,7 +251,9 @@ export function RoomPlayers({ me, opponent, onReady, style }: RoomPlayersProps) 
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
         {(!opponent || enters) && <EmptySeat leaves={enters} returns={leaving} />}
-        {shown && <Seat player={shown} enters={enters} leaving={leaving} onLeft={() => setSeated(false)} />}
+        {shown && (
+          <Seat player={leaving ? { ...shown, bubble: undefined } : shown} side="opponent" enters={enters} leaving={leaving} onLeft={() => setSeated(false)} />
+        )}
       </View>
     </View>
   )

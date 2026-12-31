@@ -1,4 +1,5 @@
 import {
+  ChatCircleIcon,
   CheckIcon,
   FlagIcon,
   LightningIcon,
@@ -12,6 +13,7 @@ import {
   type Icon,
 } from '@/design-system'
 import { opensScreen, useDeleteNotification, type NotificationItem as Notification, type NotificationType } from '@joutio/client/account'
+import { notificationEmoteOf } from '@joutio/client/chat'
 import { duration } from '@/features/challenges/lib/duration'
 import { useT } from '@/lib/i18n'
 import { readServerNow } from '@/lib/realtime/server-clock'
@@ -28,6 +30,7 @@ const ICONS: Record<NotificationType, Icon> = {
   CHALLENGE_DECLINED: XIcon,
   CHALLENGE_ACCEPTED: CheckIcon,
   WIZZ: LightningIcon,
+  CHAT_MESSAGE: ChatCircleIcon,
   QUESTION_REPORTED: FlagIcon,
   TOPIC_UNPUBLISHED: WarningIcon,
   TOPIC_MEMBER_ADDED: UsersThreeIcon,
@@ -65,6 +68,7 @@ export function NotificationItem({ notification, last }: { notification: Notific
       sub={sub}
       icon={actor ? undefined : ICONS[notification.type]}
       player={actor ? { name, src: playerAvatar(actor) } : undefined}
+      emote={notificationEmoteOf(notification) ?? undefined}
       unread={!notification.read}
       chevron={opensScreen(notification)}
       onPress={() => void open(notification)}

@@ -31,6 +31,7 @@ import {
   RoomPlayers,
   Screen,
   ShareNetworkIcon,
+  SmileyIcon,
   Spinner,
   Text,
   TopicChip,
@@ -41,6 +42,7 @@ import {
   type RoomPlayer,
 } from '@/design-system'
 import { useSessionUserId } from '@/features/auth'
+import { useChat } from '@/features/chat'
 import { useShare } from '@/features/share'
 import { useT } from '@/lib/i18n'
 import { readServerNow, useServerClock } from '@/lib/realtime/server-clock'
@@ -178,6 +180,14 @@ function Salon({
   const cancelLabel = origin === 'SHARED' ? t('room.closeRoom') : bot || origin === 'MATCHMAKING' ? t('room.cancelDuel') : t('room.cancelChallenge')
   const remindLabel = t('room.wizz', { name: opponentName ?? t('room.opponentFallback') })
 
+  const chat = useChat({
+    place: { roomId },
+    chat: room.chat,
+    playerId,
+    names: { me: meSeat.name, opponent: opponentName ?? t('topic.opponent') },
+    onOpen: () => router.push({ pathname: '/room/[roomId]/chat', params: { roomId } }),
+  })
+
   // Le bouton attend la réponse, puis l'écran se ferme ; il reste en attente jusqu'à son départ.
   const close = () => {
     cancel.mutate({ path: { roomId } }, { onSuccess: () => router.back(), onError: (error) => toastError(error, t('play.closeError')) })
@@ -185,6 +195,8 @@ function Salon({
 
   return (
     <Frame
+      actions={chat?.button}
+      overlay={chat?.sheet}
       footer={
         <>
           {refusal && (
@@ -263,7 +275,16 @@ function Salon({
           <TopicChip topic={topic.name} category={topic.category} />
         </View>
       </View>
-      <RoomPlayers me={meSeat} opponent={opponentSeat} onReady={start.onReady} />
+      <RoomPlayers
+        me={{ ...meSeat, bubble: chat?.bubbles.me }}
+        opponent={opponentSeat && { ...opponentSeat, bubble: chat?.bubbles.opponent }}
+        onReady={start.onReady}
+      />
+      {chat && (
+        <Button full variant="gray" tone="neutral" icon={SmileyIcon} {...chat.interact}>
+          {t('chat.interact')}
+        </Button>
+      )}
     </Frame>
   )
 }
@@ -280,15 +301,17 @@ function seatOf(card: DuelPlayerCard | undefined): RoomPlayer {
 }
 
 /** Page du salon : barre « Salon » avec retour, contenu défilant, actions fixes en pied. */
-function Frame({ footer, children }: { footer?: ReactNode; children: ReactNode }) {
+function Frame({ footer, actions, overlay, children }: { footer?: ReactNode; actions?: ReactNode; overlay?: ReactNode; children: ReactNode }) {
   const t = useT()
   return (
     <Screen
       title={t('room.title')}
       back={t('topic.back')}
       onBack={() => router.back()}
+      actions={actions}
+      overlay={overlay}
       scroll={footer !== undefined}
-      contentStyle={footer ? { gap: tokens.space[6], padding: tokens.space[5] } : undefined}
+      contentStyle={footer ? { gap: tokens.space[9], padding: tokens.space[5] } : undefined}
       bottomBar={footer ? <BottomActions>{footer}</BottomActions> : undefined}
     >
       {/* Sans pied, l'écran ne défile pas : la place du grand titre se réserve ici. */}

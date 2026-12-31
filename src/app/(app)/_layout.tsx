@@ -51,7 +51,9 @@ export default function AppLayout() {
             <Stack.Screen name="moderation" />
           </Stack.Protected>
           {/* Salon : page classique avec retour. Matchmaking et duel gardent leur présentation immersive. */}
-          <Stack.Screen name="room/[roomId]" options={{ presentation: 'card' }} />
+          <Stack.Screen name="room/[roomId]/index" options={{ presentation: 'card' }} />
+          {/* Chat de partie : écran poussé, le retour retrouve le salon ou le résultat. */}
+          <Stack.Screen name="room/[roomId]/chat" options={{ animation: 'slide_from_right' }} />
           <Stack.Screen name="matchmaking/[matchmakingId]" options={{ animation: 'fade', gestureEnabled: false }} />
           <Stack.Screen name="matchmaking/aborted" options={{ animation: 'fade' }} />
           <Stack.Screen name="duel/[gameId]" options={{ animation: 'fade', gestureEnabled: false }} />
@@ -59,7 +61,6 @@ export default function AppLayout() {
           <Stack.Screen name="result/[gameId]/index" options={{ animation: 'fade' }} />
           {/* Récompenses : écran poussé, le retour retrouve le résultat. */}
           <Stack.Screen name="result/[gameId]/rewards" options={{ animation: 'slide_from_right' }} />
-          {/* Chat d'après-duel : écran poussé, le retour retrouve le résultat. */}
           <Stack.Screen name="result/[gameId]/chat" options={{ animation: 'slide_from_right' }} />
           {/* Écrans de formulaire (`FormScreen`), sans barre d'onglets : profil et avatar, éditeur de question. */}
           <Stack.Screen name="edit-profile" />

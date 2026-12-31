@@ -1,8 +1,9 @@
 import type { NotificationItem } from '@joutio/client/account'
+import { messageText } from '@joutio/client/chat'
 import { t } from '@/lib/i18n'
 
 /** Libellés de `joutio-web` (`notifications.row`). */
-export function notificationTitle(notification: Pick<NotificationItem, 'type' | 'gameId' | 'topic'>, name: string) {
+export function notificationTitle(notification: Pick<NotificationItem, 'type' | 'gameId' | 'topic' | 'emote' | 'quickReply'>, name: string) {
   switch (notification.type) {
     case 'FOLLOW':
       return t('mobile.notifications.followed', { name })
@@ -14,15 +15,15 @@ export function notificationTitle(notification: Pick<NotificationItem, 'type' | 
       return t('notifications.accepted', { name })
     case 'WIZZ':
       return t('notifications.wizz', { name })
+    case 'CHAT_MESSAGE':
+      return notification.emote ? t('notifications.emote', { name }) : t('notifications.message', { name, message: messageText(notification, t) })
     case 'QUESTION_REPORTED':
       // Anonyme (`notifications.md`) : jamais le signalant.
       return t('result.questionReported')
     case 'TOPIC_UNPUBLISHED':
       return t('notifications.drafted')
     case 'TOPIC_MEMBER_ADDED':
-      return notification.topic
-        ? t('notifications.teamAdded', { name, topic: notification.topic.name })
-        : t('notifications.teamAddedSomeTopic', { name })
+      return notification.topic ? t('notifications.teamAdded', { name, topic: notification.topic.name }) : t('notifications.teamAddedSomeTopic', { name })
     case 'ACCOUNT_SUSPENDED':
       return t('notifications.suspended')
     case 'PLAYER_REPORTED':

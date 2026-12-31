@@ -33,6 +33,11 @@ export function useOpenNotification() {
         case 'room':
           router.push({ pathname: '/room/[roomId]', params: { roomId: target.id, fromPush: '1' } })
           return
+        // Le résultat d'abord : le retour du chat y mène, et l'adversaire y voit le joueur présent.
+        case 'chat':
+          router.push({ pathname: '/result/[gameId]', params: { gameId: target.gameId } })
+          router.push({ pathname: '/result/[gameId]/chat', params: { gameId: target.gameId } })
+          return
         // Tâches ciblées (`navigation.md`) : poussées par-dessus l'écran courant, hors onglets ; le retour y revient.
         case 'question-report':
           router.push({ pathname: '/workshop/reports/[reportId]', params: { reportId: target.reportId, from: 'notifications' } })
