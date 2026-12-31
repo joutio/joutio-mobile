@@ -1,3 +1,9 @@
+## [0.49.0](https://github.com/joutio/joutio-mobile/compare/v0.48.2...v0.49.0) (2026-12-31)
+
+### Features
+
+* **profile:** earn avatar traits and announce the earned cosmetics ([64a9269](https://github.com/joutio/joutio-mobile/commit/64a92692d24ef036c36b95fdd0c42b541ceece8a))
+
 ## [0.48.2](https://github.com/joutio/joutio-mobile/compare/v0.48.1...v0.48.2) (2026-12-31)
 
 ### Bug Fixes
