@@ -1,3 +1,9 @@
+## [0.48.1](https://github.com/joutio/joutio-mobile/compare/v0.48.0...v0.48.1) (2026-12-31)
+
+### Bug Fixes
+
+* **result:** keep the chosen round while the review scrolls to it ([567ac9d](https://github.com/joutio/joutio-mobile/commit/567ac9d6247ddd55dfe06533b3b09b1db0a01864))
+
 ## [0.48.0](https://github.com/joutio/joutio-mobile/compare/v0.47.0...v0.48.0) (2026-12-31)
 
 ### Features
