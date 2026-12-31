@@ -1,4 +1,4 @@
-const TYPES = ['CHALLENGE_RECEIVED', 'WIZZ', 'TOPIC_MEMBER_ADDED', 'CHAT_MESSAGE'] as const
+const TYPES = ['CHALLENGE_RECEIVED', 'WIZZ', 'TOPIC_MEMBER_ADDED', 'CHAT_MESSAGE', 'PLAYER_REGISTERED'] as const
 
 export interface PushNotice {
   notificationId: string
