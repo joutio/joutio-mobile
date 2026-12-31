@@ -1,3 +1,9 @@
+## [0.48.2](https://github.com/joutio/joutio-mobile/compare/v0.48.1...v0.48.2) (2026-12-31)
+
+### Bug Fixes
+
+* **design-system:** open the profile and topic screens again ([25074b6](https://github.com/joutio/joutio-mobile/commit/25074b60700e29f9101e45182c8ec5ae69e309d5))
+
 ## [0.48.1](https://github.com/joutio/joutio-mobile/compare/v0.48.0...v0.48.1) (2026-12-31)
 
 ### Bug Fixes
