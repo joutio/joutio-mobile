@@ -1,7 +1,7 @@
-import { collapseScale, collapseWidth, easeOutQuad, heroHold, heroImageTransform, heroScroll } from '../lib/hero-transform'
+import { collapseScale, collapseWidth, easeOutQuad, heroHold, heroImageTransform, heroReach, heroScroll } from '../lib/hero-transform'
 import { BottomBar } from '../organisms/bottom-bar'
 import { TopBannerFrame, useScreenTopInset } from '../organisms/top-banner'
-import { PullIndicator, PullToRefresh, usePullRefresh, useRefreshHold, type PullScrollProps } from '../organisms/pull-to-refresh'
+import { PULL_THRESHOLD, PullIndicator, PullToRefresh, usePullRefresh, useRefreshHold, type PullScrollProps } from '../organisms/pull-to-refresh'
 import { useBottomInset } from '../lib/tab-bar-inset'
 import { FloatingSlot } from '../atoms/floating-slot'
 import { Image } from 'expo-image'
@@ -47,14 +47,21 @@ const HERO_MIN_HEIGHT = 300
  * (`start` = haut du titre − hauteur de la barre) et dure les 60 % de la hauteur du titre (`length`). Mesuré sur le titre
  * seul, sans le sur-titre ni l'avatar posés au-dessus dans le même bloc : `onBlockLayout` sur le bloc, `onTitleLayout`
  * sur le titre.
+ *
+ * `progress` (0 → 1) est le repli du titre vers la barre, sur les derniers points avant qu'il l'atteigne (`end`), pour un
+ * défilement visible `scroll`. À 0, le titre peint est celui du bloc de l'image, qui bouge avec l'avatar au tiré comme au
+ * défilement ; au-delà, `MorphingHeroTitle` prend sa place.
  */
-export function useTitleHandoff(heroHeight: number, barHeight: number) {
+export function useTitleHandoff(heroHeight: number, barHeight: number, scroll: SharedValue<number>) {
   const blockTop = useSharedValue(heroHeight)
   const offset = useSharedValue(0)
   const length = useSharedValue(34)
   const left = useSharedValue<number>(tokens.space[5])
   const width = useSharedValue(0)
   const start = useDerivedValue(() => blockTop.value + offset.value - barHeight)
+  // Défilement auquel le milieu du titre atteint le milieu de la barre.
+  const end = useDerivedValue(() => blockTop.value + offset.value + length.value / 2 - barHeight + TOP_BAR_HEIGHT / 2, [barHeight])
+  const progress = useDerivedValue(() => interpolate(scroll.value, [end.value - HERO_MORPH_RANGE, end.value], [0, 1], 'clamp'))
   const onBlockLayout = useCallback(
     (event: LayoutChangeEvent) => {
       blockTop.value = event.nativeEvent.layout.y
@@ -77,8 +84,8 @@ export function useTitleHandoff(heroHeight: number, barHeight: number) {
     [left, width],
   )
   return useMemo(
-    () => ({ blockTop, start, length, offset, left, width, onBlockLayout, onTitleLayout, onRowLayout }),
-    [blockTop, start, length, offset, left, width, onBlockLayout, onTitleLayout, onRowLayout],
+    () => ({ blockTop, start, end, progress, length, offset, left, width, onBlockLayout, onTitleLayout, onRowLayout }),
+    [blockTop, start, end, progress, length, offset, left, width, onBlockLayout, onTitleLayout, onRowLayout],
   )
 }
 
@@ -217,46 +224,42 @@ function HeroTitleRow({ title, premium = false, official = false, centered = fal
   )
 }
 
-/** Place du titre dans le bloc de l'image : mesurée, jamais peinte. L'en-tête porte déjà le nom accessible. */
-export function HeroTitlePlaceholder({
-  handoff: { onTitleLayout, onRowLayout },
+/** Titre au repos, dans le bloc de l'image : il mesure la place et laisse la sienne au repli. L'en-tête porte déjà le nom accessible. */
+export function HeroRestingTitle({
+  handoff: { progress, onTitleLayout, onRowLayout },
   back,
   rightWidth,
   ...title
 }: HeroTitleProps & { handoff: TitleHandoff; back: boolean; rightWidth: number }) {
   const { large } = useHeroTitleRoom(back, rightWidth)
+  const resting = useAnimatedStyle(() => ({ opacity: progress.value > 0 ? 0 : 1 }))
   return (
-    <View
+    <Animated.View
       onLayout={onTitleLayout}
       importantForAccessibility="no-hide-descendants"
       accessibilityElementsHidden
-      style={{ alignSelf: 'stretch', alignItems: title.centered ? 'center' : 'flex-start', opacity: 0 }}
+      style={[{ alignSelf: 'stretch', alignItems: title.centered ? 'center' : 'flex-start' }, resting]}
     >
       <View onLayout={onRowLayout} style={{ maxWidth: large }}>
         <HeroTitleRow {...title} />
       </View>
-    </View>
+    </Animated.View>
   )
 }
 
 /**
- * Le **seul** titre visible d'un écran à image : posé sur l'image, il monte avec le contenu puis se range à gauche dans
+ * Titre d'un écran à image pendant son repli : il part de la place du titre au repos (`HeroRestingTitle`) et se range à gauche dans
  * la barre en rétrécissant (`navigation.md` § MorphingHeader). Couche sans toucher, au-dessus de la barre.
  */
 export function MorphingHeroTitle({
   scroll,
-  handoff: { blockTop, offset, length, left, width },
+  handoff: { blockTop, offset, end, progress, left, width },
   back,
   rightWidth,
   ...title
 }: HeroTitleProps & { scroll: SharedValue<number>; handoff: TitleHandoff; back: boolean; rightWidth: number }) {
-  const screenTop = useScreenTopInset()
   const { collapsedX, limit, large, room } = useHeroTitleRoom(back, rightWidth)
-  // Défilement auquel le milieu du titre atteint le milieu de la barre.
-  const end = useDerivedValue(() => blockTop.value + offset.value + length.value / 2 - screenTop - TOP_BAR_HEIGHT / 2, [screenTop])
-  const progress = useDerivedValue(() => interpolate(scroll.value, [end.value - HERO_MORPH_RANGE, end.value], [0, 1], 'clamp'))
   const scale = useDerivedValue(() => {
-    // Tiré vers le bas, le titre suit l'image et garde sa taille.
     if (progress.value <= 0) return 1
     const reach = easeOutQuad(HERO_FIT_AT) * (collapsedX - left.value)
     // Ce que la barre montrera du titre : en montée, c'est cette largeur qui doit tenir à côté des actions.
@@ -273,11 +276,12 @@ export function MorphingHeroTitle({
       left: left.value,
       top: blockTop.value + offset.value,
       width: truncated ? given : Math.min(Math.ceil(width.value), given),
-      opacity: width.value > 0 ? 1 : 0,
     }
   }, [large, room])
+  // L'opacité avec les transformations, pas avec la largeur : le relais du titre au repos se fait dans la même image.
   const motion = useAnimatedStyle(
     () => ({
+      opacity: width.value > 0 && progress.value > 0 ? 1 : 0,
       transform: [
         { translateX: easeOutQuad(progress.value) * (collapsedX - left.value) },
         { translateY: -Math.min(scroll.value, end.value) },
@@ -384,18 +388,18 @@ export function ParallaxScreen({
 
   // Sous la bande du haut, la barre compacte n'a plus de safe area à couvrir.
   const barHeight = useScreenTopInset() + TOP_BAR_HEIGHT
-  // Position du titre dans l'image, mesurée : la barre prend le relais au moment exact où il passe dessous.
-  const handoff = useTitleHandoff(heroHeight, barHeight)
-  const { start: titleStart, length: titleLength, onBlockLayout } = handoff
 
   // Android n'a pas de rebond à lire : le tiré et le zoom de l'image y sont natifs (`PullToRefresh`).
   const nativePull = Platform.OS === 'android'
   const refresh = usePullRefresh(nativePull ? undefined : onRefresh)
   const { offset: pullOffset, scrolling, release } = refresh
-  const held = useRefreshHold(refresh.refreshing, pullOffset)
-  const hold = held.held
+  const refreshable = !nativePull && onRefresh !== undefined
+  const { held: hold, engage } = useRefreshHold(refresh.refreshing, pullOffset)
   // Position visible du contenu.
   const shown = useDerivedValue(() => heroScroll(scroll.value, hold.value, heroHeight))
+  // Position du titre dans l'image, mesurée : la barre prend le relais au moment exact où il passe dessous.
+  const handoff = useTitleHandoff(heroHeight, barHeight, shown)
+  const { start: titleStart, length: titleLength, onBlockLayout } = handoff
   const docked = useDocked(scroll, dockAt ?? heroHeight - barHeight)
   const onScroll = useAnimatedScrollHandler({
     onScroll: (event) => {
@@ -408,6 +412,7 @@ export function ParallaxScreen({
     },
     onEndDrag: (event) => {
       scrolling.value = false
+      if (refreshable && -event.contentOffset.y >= PULL_THRESHOLD) engage()
       scheduleOnRN(release, -event.contentOffset.y)
     },
   })
@@ -464,7 +469,7 @@ export function ParallaxScreen({
                   {eyebrow}
                 </HeroEyebrow>
               )}
-              <HeroTitlePlaceholder handoff={handoff} back={back} rightWidth={rightWidth} title={title} premium={premium} official={official} centered={centered} />
+              <HeroRestingTitle handoff={handoff} back={back} rightWidth={rightWidth} title={title} premium={premium} official={official} centered={centered} />
             </Animated.View>
           </View>
         </View>
@@ -498,14 +503,16 @@ export function ParallaxScreen({
       <TopBannerFrame style={[{ backgroundColor: colors.bg }, style]}>
         <View style={{ flex: 1 }} onLayout={(event) => setViewport(event.nativeEvent.layout.height)}>
           {nativePull ? (
-            <PullToRefresh onRefresh={onRefresh} top={barHeight} hero={{ height: heroHeight, hold: heroHold(heroHeight) }}>
+            <PullToRefresh onRefresh={onRefresh} top={barHeight} hero={{ height: heroHeight, reach: heroReach(heroHeight), hold: heroHold(heroHeight) }}>
               {content}
             </PullToRefresh>
           ) : (
             content({})
           )}
 
-          {!nativePull && onRefresh && <PullIndicator pull={refresh.pull} refreshing={refresh.refreshing} top={barHeight} scroll={shown} />}
+          {!nativePull && onRefresh && (
+            <PullIndicator pull={refresh.pull} refreshing={refresh.refreshing} top={barHeight} scroll={shown} hold={heroHold(heroHeight)} />
+          )}
 
           <FloatingSlot bottom={bottomBar ? 0 : safeBottom}>{floating}</FloatingSlot>
 
@@ -516,7 +523,16 @@ export function ParallaxScreen({
             <CompactBarRow back={back} onBack={onBack} actions={actionsContent} onRightWidth={setRightWidth} />
           </View>
 
-          <MorphingHeroTitle scroll={shown} handoff={handoff} back={back} rightWidth={rightWidth} title={title} premium={premium} official={official} centered={centered} />
+          <MorphingHeroTitle
+            scroll={shown}
+            handoff={handoff}
+            back={back}
+            rightWidth={rightWidth}
+            title={title}
+            premium={premium}
+            official={official}
+            centered={centered}
+          />
 
           {bottomBar && <BottomBar onLayout={(event) => setBottomHeight(event.nativeEvent.layout.height)}>{bottomBar}</BottomBar>}
         </View>

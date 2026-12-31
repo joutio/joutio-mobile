@@ -14,7 +14,7 @@ import Animated, {
 } from 'react-native-reanimated'
 import Svg, { Path } from 'react-native-svg'
 import { scheduleOnUI } from 'react-native-worklets'
-import { animateTo, loop, useReducedMotion } from '../motion'
+import { animateTo, loop, timing, useReducedMotion } from '../motion'
 import { useTheme } from '../theme/theme-provider'
 import { tokens } from '../tokens.generated'
 import { useGuardedRefresh } from '../lib/guarded-refresh'
@@ -31,6 +31,7 @@ interface NativeProps extends ViewProps {
   threshold: number
   pillTop: number
   hold?: number
+  heroReach?: number
   heroHeight?: number
   marks: number[]
   baseDuration: number
@@ -70,6 +71,8 @@ export interface PullIndicatorProps {
   top?: number
   /** Défilement de la liste : la pastille s'efface quand le joueur descend dans la page pendant la lecture. */
   scroll?: SharedValue<number>
+  /** Place que le contenu garde pendant la lecture. */
+  hold?: number
 }
 
 /** Pastille, et marque « j » du logo (`logo-mark.svg`, repère 100) recentrée dans un carré de `MARK` pt. */
@@ -94,7 +97,7 @@ const TILT = 90
  * traction, son point doré s'allume au seuil, puis tourne autour d'elle jusqu'à la fin de la lecture. Sous mouvement
  * réduit : ni rotation ni orbite, le point clignote.
  */
-export function PullIndicator({ pull, refreshing, top = 0, scroll }: PullIndicatorProps) {
+export function PullIndicator({ pull, refreshing, top = 0, scroll, hold = HOLD }: PullIndicatorProps) {
   const { colors, radius } = useTheme()
   const reduced = useReducedMotion()
   const loading = useSharedValue(0)
@@ -151,7 +154,7 @@ export function PullIndicator({ pull, refreshing, top = 0, scroll }: PullIndicat
     // Pendant la lecture, elle s'efface à mesure que le défilement referme la place retenue, avant que le contenu passe
     // dessous ; à la fin, elle s'efface avec la remontée du contenu. `scroll` est sa position visible.
     let shown = 1
-    if (scroll) shown = leftHold.value >= 0 && loading.value > 0 ? pullRemaining(scroll.value, leftHold.value) : 1 - pullAway(scroll.value, loading.value, HOLD)
+    if (scroll) shown = leftHold.value >= 0 && loading.value > 0 ? pullRemaining(scroll.value, leftHold.value) : 1 - pullAway(scroll.value, loading.value, hold)
     return {
       opacity: Math.min(1, amount.value * 1.6) * shown,
       transform: reduced ? [] : [{ translateY: 12 * stretch }, { scale: 0.6 + 0.4 * amount.value + 0.12 * stretch }],
@@ -217,11 +220,18 @@ export function useRefreshHold(refreshing: boolean, scroll: SharedValue<number>,
     animateTo(held, refreshing ? 1 : 0, refreshing ? 'base' : 'exit', reduced)
   }, [refreshing, reduced, held])
 
+  // Au relâcher, sur le thread d'affichage : attendre le rendu laisserait le rebond remonter la page, puis la redescendre.
+  const opening = timing('base')
+  const engage = () => {
+    'worklet'
+    held.value = reduced ? 1 : withTiming(1, opening)
+  }
+
   const hold = useDerivedValue(() => holdLift(held.value, scroll.value, size))
   const style = useAnimatedStyle(() => ({ transform: [{ translateY: hold.value }] }))
   // Position visible du contenu, pour la pastille.
   const shown = useDerivedValue(() => scroll.value - hold.value)
-  return { held, hold, shown, style }
+  return { held, engage, hold, shown, style }
 }
 
 export interface PullScrollProps {
@@ -235,8 +245,8 @@ const SCROLL_PROPS: PullScrollProps = { nestedScrollEnabled: true, alwaysBounceV
 interface PullToRefreshProps {
   onRefresh?: () => Promise<unknown> | void
   top?: number
-  /** Image d'en-tête au-dessus du contenu (Android) : hauteur et place que son zoom sait couvrir. */
-  hero?: { height: number; hold: number }
+  /** Image d'en-tête au-dessus du contenu (Android) : hauteur, course que son zoom sait couvrir, place gardée pendant la lecture. */
+  hero?: { height: number; reach: number; hold: number }
   children: (props: PullScrollProps) => ReactElement
 }
 
@@ -271,6 +281,7 @@ function NativePull({ onRefresh, top = 0, hero, children }: PullToRefreshProps &
       threshold={PULL_THRESHOLD}
       pillTop={top}
       hold={hero?.hold}
+      heroReach={hero?.reach}
       heroHeight={hero?.height}
       marks={PULL_HAPTIC_MARKS}
       baseDuration={tokens.motion.base.duration}

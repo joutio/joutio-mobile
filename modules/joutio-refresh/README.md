@@ -12,7 +12,7 @@ La vue enveloppe la liste sans la remplacer et ne pose aucun geste dessus. Andro
 que le `ScrollView` ne peut pas défiler (`nestedScrollEnabled` requis). iOS lit le rebond natif. Le contenu retenu
 pendant la lecture est déplacé en natif.
 
-Sous une image d'en-tête (`heroHeight`, `hold`, Android), le contenu du défilement descend à la place de la liste, et la
+Sous une image d'en-tête (`heroHeight`, `heroReach`, `hold`, Android), le contenu du défilement descend à la place de la liste, et la
 vue de `nativeID` `joutio-hero` grandit pour couvrir la place ouverte. Elle n'a aucun style animé : la parallaxe reste
 sur son parent.
 

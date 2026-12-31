@@ -32,14 +32,14 @@ import {
   HERO_HEIGHT,
   heroFadeGradient,
   HeroEyebrow,
-  HeroTitlePlaceholder,
+  HeroRestingTitle,
   MorphingHeroTitle,
   StatusBarScrim,
   useDocked,
   useTitleHandoff,
   type TitleHandoff,
 } from './parallax-screen'
-import { heroHold, heroImageTransform, heroPull } from '../lib/hero-transform'
+import { heroDrop, heroHold, heroImageTransform, heroReach } from '../lib/hero-transform'
 import { useForwardedTabsRef, usePagerPosition, useScrollOffsetEvent } from '../lib/tabs-pager'
 
 export type { CollapsibleTabsRef }
@@ -196,15 +196,7 @@ const Hero = memo(function Hero({
                 {eyebrow}
               </HeroEyebrow>
             )}
-            <HeroTitlePlaceholder
-              handoff={handoff}
-              back={back}
-              rightWidth={rightWidth}
-              title={title}
-              premium={premium}
-              official={official}
-              centered={centered}
-            />
+            <HeroRestingTitle handoff={handoff} back={back} rightWidth={rightWidth} title={title} premium={premium} official={official} centered={centered} />
           </Animated.View>
         </View>
       </View>
@@ -270,14 +262,14 @@ export function CollapsibleTabsScreen<T extends string>({
 
   // Défilement de la liste active et position du pager, lus depuis le callback natif, sur le thread UI.
   const scroll = useSharedValue(0)
-  const held = useRefreshHold(refresh.refreshing, scroll, heroHold(heroHeight))
+  const { held } = useRefreshHold(refresh.refreshing, scroll)
   const bounces = Platform.OS === 'ios'
   // La valeur seule : capturer `refresh` entier entraînerait son gestionnaire d'événements dans le worklet.
   const { pull } = refresh
-  // iOS : le natif freine le rebond et retient le contenu (`heroHold`), `scroll` est déjà la position visible. Android :
+  // iOS : le natif freine le rebond et retient le contenu (`heroReach`), `scroll` est déjà la position visible. Android :
   // la place s'ouvre ici, sous le doigt puis pendant la lecture.
   const noHold = useSharedValue(0)
-  const pulled = useDerivedValue(() => Math.max(held.hold.value, heroPull(pull.value, heroHeight)))
+  const pulled = useDerivedValue(() => heroDrop(pull.value, held.value, scroll.value, heroHeight))
   const hold = bounces ? noHold : pulled
   const lowered = useAnimatedStyle(() => ({ transform: [{ translateY: hold.value }] }))
   const shown = useDerivedValue(() => scroll.value - hold.value)
@@ -293,7 +285,7 @@ export function CollapsibleTabsScreen<T extends string>({
 
   // Courbes partagées avec ParallaxScreen (Parallax Header de Reacticx). Position du titre dans l'image, mesurée :
   // la barre prend le relais au moment exact où il passe dessous.
-  const handoff = useTitleHandoff(heroHeight, barHeight)
+  const handoff = useTitleHandoff(heroHeight, barHeight, shown)
   const { start: titleStart, length: titleLength } = handoff
   const progress = useDerivedValue(() => compactBarProgress(scroll.value, titleStart.value, titleLength.value))
   const opaque = useAnimatedStyle(() => ({ opacity: progress.value }))
@@ -362,7 +354,7 @@ export function CollapsibleTabsScreen<T extends string>({
           onPageScroll={onPageScroll}
           {...refresh.tabProps}
           refreshIndicatorOffset={barHeight + tokens.space[5]}
-          heroHold={heroHold(heroHeight)}
+          heroReach={heroReach(heroHeight)}
           lazy
         />
       </Animated.View>
@@ -375,7 +367,7 @@ export function CollapsibleTabsScreen<T extends string>({
             left: 0,
             right: 0,
             top: 0,
-            height: heroHold(heroHeight) + EDGE_SOFTNESS,
+            height: heroReach(heroHeight) + EDGE_SOFTNESS,
             overflow: 'hidden',
             backgroundColor: hero.image === undefined ? colors.surface : undefined,
           },
@@ -392,7 +384,7 @@ export function CollapsibleTabsScreen<T extends string>({
         </Animated.View>
       </Animated.View>
 
-      {onRefresh && <PullIndicator pull={refresh.pull} refreshing={refresh.refreshing} top={barHeight} scroll={shown} />}
+      {onRefresh && <PullIndicator pull={refresh.pull} refreshing={refresh.refreshing} top={barHeight} scroll={shown} hold={heroHold(heroHeight)} />}
 
       {/* « Haut de page » sous les onglets collés, comme sur l'Accueil : toute page longue (Mur, Parties…) en profite. */}
       <ScrollToTopPill scroll={scroll} top={barHeight + tabBarHeight + tokens.space[2]} onPress={() => inner.current?.scrollToTop({ animated: true })} />

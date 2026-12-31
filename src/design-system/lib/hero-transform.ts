@@ -1,11 +1,22 @@
+import { PULL_THRESHOLD } from './pull-threshold'
+
 /** Zoom maximal de l'image d'en-tête quand le contenu est tiré ou retenu pendant la lecture. */
 export const HERO_MAX_SCALE = 1.2
 
-/** Place que garde le contenu sous une image pendant la lecture : exactement ce que le zoom maximal sait couvrir. */
-export function heroHold(height: number) {
+/** Course visible la plus longue sous une image : exactement ce que le zoom maximal sait couvrir. */
+export function heroReach(height: number) {
   'worklet'
   // Arrondi d'abord : 320 × (1,2 − 1) vaut 63,999….
   return Math.floor(Math.round(height * (HERO_MAX_SCALE - 1) * 100) / 100)
+}
+
+/**
+ * Place que garde le contenu sous une image pendant la lecture : celle où il se trouve quand la traction arme le
+ * rafraîchissement. Relâché plus bas, il y remonte ; il n'a jamais à descendre.
+ */
+export function heroHold(height: number) {
+  'worklet'
+  return heroPull(PULL_THRESHOLD, height)
 }
 
 /** Défilement sur lequel la place retenue pendant la lecture se referme. */
@@ -21,27 +32,30 @@ export function holdLift(held: number, y: number, size: number) {
 }
 
 /**
- * Course visible sous une image pour une traction brute `pull` : la résistance tend vers `heroHold` sans le dépasser.
+ * Course visible sous une image pour une traction brute `pull` : la résistance tend vers `heroReach` sans le dépasser.
  * La traction brute, elle, arme le rafraîchissement. Même formule dans le patch iOS des onglets.
  */
 export function heroPull(pull: number, height: number) {
   'worklet'
-  const cap = heroHold(height)
+  const cap = heroReach(height)
   return pull > 0 ? (pull * cap) / (pull + cap) : 0
 }
 
 /**
- * Défilement **visible** sous une image, pour un défilement natif `y` et une retenue `held` (0 → 1, pendant la
- * lecture). Au-dessus de 0, le rebond d'iOS résiste (`heroPull`) et la retenue mène à `heroHold` sans jamais le
- * dépasser ; plus bas, la place retenue se referme à mesure, sur `HOLD_RANGE` points, sans saut. Même règle que le patch iOS
- * des onglets.
+ * Place ouverte au-dessus du contenu sous une image, pour une traction brute `pull`, une retenue `held` (0 → 1, pendant
+ * la lecture) et un défilement `y`. La retenue part de la course atteinte au relâcher et mène à `heroHold` ; défiler
+ * la referme sur `HOLD_RANGE` points. Même règle que le patch iOS des onglets.
  */
+export function heroDrop(pull: number, held: number, y: number, height: number) {
+  'worklet'
+  const travel = heroPull(pull, height)
+  return travel + held * (holdLift(1, y, heroHold(height)) - travel)
+}
+
+/** Défilement **visible** sous une image, pour un défilement natif `y` (négatif au rebond d'iOS) et une retenue `held`. */
 export function heroScroll(y: number, held: number, height: number) {
   'worklet'
-  const cap = heroHold(height)
-  if (y >= 0) return y - holdLift(held, y, cap)
-  const shown = heroPull(-y, height)
-  return -(shown + held * (cap - shown))
+  return Math.max(y, 0) - heroDrop(-y, held, y, height)
 }
 
 /**

@@ -3,12 +3,20 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const ts = require('typescript')
 
-const module_ = { exports: {} }
-const code = ts.transpileModule(fs.readFileSync(require.resolve('../src/design-system/lib/hero-transform.ts'), 'utf8'), {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-}).outputText
-new Function('module', 'exports', code)(module_, module_.exports)
-const { collapseWidth, HERO_MAX_SCALE, heroHold, heroImageTransform, heroPull, heroScroll } = module_.exports
+const load = (file, requireFn) => {
+  const code = ts.transpileModule(fs.readFileSync(require.resolve(file), 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText
+  const mod = { exports: {} }
+  new Function('require', 'module', 'exports', code)(requireFn, mod, mod.exports)
+  return mod.exports
+}
+const threshold = load('../src/design-system/lib/pull-threshold.ts')
+const { PULL_THRESHOLD } = threshold
+const { collapseWidth, HERO_MAX_SCALE, heroDrop, heroHold, heroImageTransform, heroPull, heroReach, heroScroll } = load(
+  '../src/design-system/lib/hero-transform.ts',
+  () => threshold,
+)
 
 const HEIGHT = 320
 const read = (...args) => {
@@ -20,7 +28,7 @@ const read = (...args) => {
 test('held content: the image stays within the maximum zoom and leaves no gap', () => {
   const held = heroHold(HEIGHT)
   const { scale, top, bottom } = read(-held, false, HEIGHT)
-  assert.ok(scale <= HERO_MAX_SCALE && scale > 1.11)
+  assert.ok(scale <= HERO_MAX_SCALE && scale > 1)
   assert.ok(top <= -held + 1e-6 && bottom >= HEIGHT - 1e-6)
 })
 
@@ -38,12 +46,12 @@ test('unbounded pull: the content and the image stay within the maximum zoom', (
   assert.equal(heroScroll(50, 0, HEIGHT), 50)
   assert.equal(heroPull(0, HEIGHT), 0)
   for (const pull of [1, 72, 200, 10000]) {
-    assert.ok(heroPull(pull, HEIGHT) < heroHold(HEIGHT))
+    assert.ok(heroPull(pull, HEIGHT) < heroReach(HEIGHT))
     assert.ok(read(heroScroll(-pull, 0, HEIGHT), false, HEIGHT).scale <= HERO_MAX_SCALE)
   }
 })
 
-test('held while reading: continuous through a new pull and a scroll, never beyond the maximum', () => {
+test('held while reading: continuous through a new pull and a scroll, never beyond the hold', () => {
   const cap = heroHold(HEIGHT)
   let previous = heroScroll(-400, 1, HEIGHT)
   for (let y = -399; y <= 400; y++) {
@@ -53,6 +61,20 @@ test('held while reading: continuous through a new pull and a scroll, never beyo
     previous = next
   }
   assert.equal(heroScroll(0, 1, HEIGHT), -cap)
+})
+
+test('released past the threshold: the page only comes up to its hold, never down', () => {
+  for (const height of [300, 320, 336]) {
+    for (const pull of [PULL_THRESHOLD, 76, 120, 300]) {
+      let previous = heroPull(pull, height)
+      for (let step = 0; step <= 100; step++) {
+        const next = heroDrop(pull, step / 100, 0, height)
+        assert.ok(next <= previous + 1e-9, `down at ${pull}, ${step} %`)
+        previous = next
+      }
+      assert.ok(Math.abs(previous - heroHold(height)) < 1e-9)
+    }
+  }
 })
 
 test('a braked pull never exceeds the maximum zoom, and scrolling never zooms', () => {

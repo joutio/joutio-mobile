@@ -14,6 +14,7 @@ class JoutioRefreshModule : Module() {
       Prop("threshold") { view: JoutioRefreshView, value: Float -> view.threshold = value }
       Prop("pillTop") { view: JoutioRefreshView, value: Float -> view.pillTop = value }
       Prop("hold") { view: JoutioRefreshView, value: Float -> view.hold = value }
+      Prop("heroReach") { view: JoutioRefreshView, value: Float -> view.heroReach = value }
       Prop("heroHeight") { view: JoutioRefreshView, value: Float -> view.heroHeight = value }
       Prop("marks") { view: JoutioRefreshView, value: List<Double> -> view.marks = value }
       Prop("baseDuration") { view: JoutioRefreshView, value: Long -> view.baseDuration = value }

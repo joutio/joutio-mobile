@@ -28,8 +28,10 @@ class JoutioRefreshView(context: Context, appContext: AppContext) : ExpoView(con
   /** Haut de la pastille (dp). Pas `top` : React le lirait comme le style de mise en page. */
   var pillTop = 0f
   var marks: List<Double> = emptyList()
-  /** Place gardée pendant la lecture (dp) : la pastille et sa marge, ou ce que le zoom de l'image sait couvrir. */
+  /** Place gardée pendant la lecture (dp) : la pastille et sa marge ; sous une image, la course visible au seuil (`heroHold`). */
   var hold = 56f
+  /** Course la plus longue sous une image (dp) : ce que son zoom sait couvrir. */
+  var heroReach = 0f
   /** Hauteur de l'image d'en-tête (dp), 0 sans image. Sous une image, le contenu du défilement descend, pas la liste. */
   var heroHeight = 0f
   private var hero: View? = null
@@ -227,8 +229,8 @@ class JoutioRefreshView(context: Context, appContext: AppContext) : ExpoView(con
   /** Place retenue sous le contenu pendant la lecture, refermée par le défilement. */
   private fun lift() = held * hold * max(0f, 1f - max(0f, scrollDp()) / 120f)
 
-  /** Course visible pour cette traction : sous une image, elle tend vers `hold` sans le dépasser (`heroPull`). */
-  private fun shown(pulled: Float) = if (heroHeight > 0f && pulled > 0f) pulled * hold / (pulled + hold) else pulled
+  /** Course visible pour cette traction : sous une image, elle tend vers `heroReach` sans le dépasser (`heroPull`). */
+  private fun shown(pulled: Float) = if (heroHeight > 0f && pulled > 0f) pulled * heroReach / (pulled + heroReach) else pulled
 
   private fun shift() = max(lift(), shown(pull))
 
