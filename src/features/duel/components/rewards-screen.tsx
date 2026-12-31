@@ -1,10 +1,11 @@
 import { useResultScreen, type ResultScreen } from '@joutio/client/game'
-import { nextStreakMilestone, triableOf } from '@joutio/client/player'
+import { cosmeticLookOf, nextStreakMilestone } from '@joutio/client/player'
 import { titleLabel, type MasteryTier } from '@joutio/client/topics'
 import { useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
-import { BadgeUnlock, RankPromotion, StreakUnlock, TitleUnlock, tokens, UnlockSequence, UserCircleIcon, type TierCode } from '@/design-system'
+import { BadgeUnlock, CosmeticUnlock, RankPromotion, StreakUnlock, TitleUnlock, tokens, UnlockSequence, UserCircleIcon, type TierCode } from '@/design-system'
 import { openAvatarEditor } from '@/features/avatar'
+import { ArticleVisual } from '@/features/profile/components/article-list'
 import { badgeUnlockOf } from '@/features/profile/lib/badges'
 import { useShare } from '@/features/share'
 import { useWearTitle } from '@/features/topic/hooks/use-topic'
@@ -49,7 +50,9 @@ function Rewards({ data }: { data: ResultScreen }) {
             ? t('result.shareRank', { tier: tierLabel(current.tier) })
             : current.kind === 'badge'
               ? t('result.shareBadge', { badge: badgeUnlockOf(current.badge, t, language).name })
-              : t('result.shareTitle', { topic: topicName }),
+              : current.kind === 'cosmetic'
+                ? t('result.shareCosmetic', { cosmetic: cosmeticLookOf(current.cosmetic, t).title })
+                : t('result.shareTitle', { topic: topicName }),
     })
   const pages = unlocks.map((unlock) => {
     if (unlock.kind === 'streak')
@@ -71,7 +74,6 @@ function Rewards({ data }: { data: ResultScreen }) {
     }
     if (unlock.kind === 'badge') {
       const shown = badgeUnlockOf(unlock.badge, t, language)
-      const article = triableOf(unlock.badge.cosmetics)
       return (
         <BadgeUnlock
           key={`badge-${unlock.badge.code}`}
@@ -82,7 +84,24 @@ function Rewards({ data }: { data: ResultScreen }) {
           text={shown.text}
           next={shown.next}
           nextRule={shown.nextRule}
-          reward={article && { label: t('collection.try', { cosmetic: t(`collection.cosmetic.${article}`) }), icon: UserCircleIcon, onPress: openAvatarEditor }}
+        />
+      )
+    }
+    if (unlock.kind === 'cosmetic') {
+      const article = cosmeticLookOf(unlock.cosmetic, t)
+      return (
+        <CosmeticUnlock
+          key={`cosmetic-${article.code}`}
+          kind={article.type}
+          announcement={article.announcement}
+          visual={<ArticleVisual article={article} size="hero" />}
+          title={article.title}
+          text={article.use}
+          action={
+            article.emote
+              ? { label: t('collection.see'), onPress: () => router.push('/profile/collection', { withAnchor: true }) }
+              : { label: t('collection.try'), icon: UserCircleIcon, onPress: () => openAvatarEditor(article.avatarTrait?.trait) }
+          }
         />
       )
     }

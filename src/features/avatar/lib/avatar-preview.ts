@@ -1,6 +1,5 @@
 import { useSessionScreen } from '@joutio/client/account'
-import type { AvatarStyle, PlayerAvatar } from '@joutio/client/player'
-import { useCallback } from 'react'
+import type { AvatarStyle, AvatarTrait, CosmeticLook, PlayerAvatar } from '@joutio/client/player'
 import { defaultOptionsFor, type AvatarStyleId } from '@/shared/avatar/styles'
 import { playerAvatar } from '@/shared/utils/avatar'
 
@@ -21,15 +20,21 @@ export function withStyle(avatar: PlayerAvatar | null, style: AvatarStyle): Play
   return { style, traits: background ? { ...traits, backgroundColor: background } : traits }
 }
 
+/** L'avatar avec cette valeur d'un trait, dans le style où elle existe. */
+export function withTrait(avatar: PlayerAvatar | null, { style, trait, value }: AvatarTrait): PlayerAvatar {
+  const styled = withStyle(avatar, style)
+  return { ...styled, traits: { ...styled.traits, [trait]: value } }
+}
+
 /** SVG de l'avatar du joueur connecté (`SessionScreen.player`) ; `undefined` : initiales. */
 export function useMyAvatar(): string | undefined {
   return playerAvatar(useSessionScreen().data?.player)
 }
 
-/** Aperçu de chaque style à partir d'un avatar (par défaut celui du joueur connecté), pour les cartes de récompense. */
-export function useAvatarPreview(avatar?: PlayerAvatar | null) {
+/** Aperçu d'un article à partir de l'avatar du joueur connecté : dans son style, ou avec son trait ; `undefined` : initiales, ou une emote. */
+export function useAvatarPreview({ avatarStyle, avatarTrait }: Pick<CosmeticLook, 'avatarStyle' | 'avatarTrait'>): string | undefined {
   const player = useSessionScreen().data?.player
-  const base = avatar === undefined ? (player?.avatar ?? null) : avatar
-  const seed = player?.playerId ?? 'joutio'
-  return useCallback((style: AvatarStyle) => playerAvatar({ playerId: seed, avatar: withStyle(base, style) }), [base, seed])
+  const worn = player?.avatar ?? null
+  const avatar = avatarTrait ? withTrait(worn, avatarTrait) : avatarStyle ? withStyle(worn, avatarStyle) : null
+  return playerAvatar({ playerId: player?.playerId ?? 'joutio', avatar })
 }

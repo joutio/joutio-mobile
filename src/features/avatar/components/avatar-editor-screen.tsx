@@ -1,4 +1,5 @@
 import { router } from '@/shared/navigation/router'
+import { useLocalSearchParams } from 'expo-router'
 import { useMemo, useState, type ReactNode } from 'react'
 import { useWindowDimensions, View } from 'react-native'
 import {
@@ -15,7 +16,7 @@ import {
   type TabsScrollPage,
 } from '@/design-system'
 import { useSessionScreen } from '@joutio/client/account'
-import { cosmeticOf, useAvatarScreen, type CosmeticSummary, type PlayerAvatar } from '@joutio/client/player'
+import { cosmeticOf, traitCosmeticOf, useAvatarScreen, type CosmeticSummary, type PlayerAvatar } from '@joutio/client/player'
 import { ArticleSheet } from '@/features/profile/components/article-sheet'
 import { t as avatarT } from '@/shared/avatar/i18n'
 import { getAvatarStyle, humanizeVariant, NONE_LABEL_KEY, type AvatarStyleId, type AvatarStyleSection } from '@/shared/avatar/styles'
@@ -72,15 +73,20 @@ export function AvatarEditorScreen() {
   // Le choix part de l'avatar du brouillon, sinon de l'avatar porté ; tant que l'équipement n'est pas lu, il reste vide.
   const [picked, setChoice] = useState<PlayerAvatar | null>(null)
   const choice = picked ?? worn
-  const [tab, setTab] = useState<string>('style')
+  const params = useLocalSearchParams<{ tab?: string }>()
+  const [tab, setTab] = useState(params.tab ?? 'style')
   const seed = screen?.loadout.playerId ?? 'joutio'
   const style = choice.style
   const definition = style !== 'BASE' ? getAvatarStyle(style.toLowerCase() as AvatarStyleId) : undefined
   const changed = picked !== null && JSON.stringify(picked) !== JSON.stringify(worn)
   const render = (avatar: PlayerAvatar) => playerAvatar({ playerId: seed, avatar })
-  const styles = useMemo(() => (screen?.cosmetics ?? []).map((cosmetic) => cosmeticOf(cosmetic, t, language)), [screen, t, language])
+  const articles = useMemo(() => (screen?.cosmetics ?? []).map((cosmetic) => cosmeticOf(cosmetic, t, language)), [screen, t, language])
   const [locked, setLocked] = useState<CosmeticSummary>()
   const [lockedOpen, setLockedOpen] = useState(false)
+  const showLocked = (article?: CosmeticSummary) => {
+    setLocked(article)
+    setLockedOpen(true)
+  }
   const set = (patch: Record<string, string>) => setChoice({ ...choice, traits: { ...choice.traits, ...patch } })
 
   const section = (item: AvatarStyleSection) => (
@@ -90,13 +96,16 @@ export function AvatarEditorScreen() {
           {[...(item.allowsNone ? ['none'] : []), ...item.variants].map((variant) => {
             const field = item.variantField as string
             const current = choice.traits[field] ?? definition?.defaults[field]
+            const article = traitCosmeticOf(articles, { style, trait: field, value: variant })
             return (
               <OptionTile
                 key={variant}
                 label={variant === 'none' ? avatarT(NONE_LABEL_KEY) : variantLabel(item, variant)}
                 image={render({ ...choice, traits: { ...choice.traits, [field]: variant } }) ?? ''}
                 selected={current === variant}
+                locked={article && !article.usable}
                 onSelect={() => set({ [field]: variant })}
+                onLocked={() => showLocked(article)}
                 style={tile}
               />
             )
@@ -134,7 +143,7 @@ export function AvatarEditorScreen() {
     content: (
       <TabScrollView contentContainerStyle={PAGE}>
         <RadioGroup label={t('mobile.avatar.styleLabel')} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: TILE_GAP }}>
-          {styles.map((article) => {
+          {articles.map((article) => {
             const { avatarStyle } = article
             if (!avatarStyle) return null
             return (
@@ -146,10 +155,7 @@ export function AvatarEditorScreen() {
                 selected={avatarStyle === style}
                 locked={!article.usable}
                 onSelect={() => setChoice(withStyle(choice, avatarStyle))}
-                onLocked={() => {
-                  setLocked(article)
-                  setLockedOpen(true)
-                }}
+                onLocked={() => showLocked(article)}
                 style={tile}
               />
             )

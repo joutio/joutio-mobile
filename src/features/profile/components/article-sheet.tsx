@@ -49,7 +49,7 @@ export function ArticleSheet({ article, open, onClose }: { article?: CosmeticSum
   }
   const customize = () => {
     onClose()
-    openAvatarEditor()
+    openAvatarEditor(article?.avatarTrait?.trait)
   }
   return (
     <MobileSheet
@@ -58,7 +58,7 @@ export function ArticleSheet({ article, open, onClose }: { article?: CosmeticSum
       title={article?.title ?? ''}
       subtitle={article?.kind}
       footer={
-        article?.usable && article.avatarStyle ? (
+        article?.usable && !article.emote ? (
           <Button full onPress={customize}>
             {t('collection.customize')}
           </Button>
@@ -72,7 +72,7 @@ export function ArticleSheet({ article, open, onClose }: { article?: CosmeticSum
       {article && (
         <View style={{ gap: tokens.space[5] }}>
           <View style={{ alignItems: 'center' }}>
-            <ArticleVisual article={article} large />
+            <ArticleVisual article={article} usable={article.usable} size="xxl" />
           </View>
           {article.usable && <Text align="center">{article.use}</Text>}
           {article.premiumNote && (

@@ -169,6 +169,23 @@ export const tokens = {
       "icon": "lightbulb"
     }
   },
+  "cosmetic": {
+    "AVATAR_STYLE": {
+      "label": "Style d'avatar",
+      "color": "#A78BFA",
+      "colorLight": "#8B6BE8"
+    },
+    "AVATAR_TRAIT": {
+      "label": "Trait d'avatar",
+      "color": "#4CC9D6",
+      "colorLight": "#2BA6B4"
+    },
+    "EMOTE": {
+      "label": "Emote",
+      "color": "#E8B04A",
+      "colorLight": "#D99A2B"
+    }
+  },
   "tier": {
     "FER": {
       "label": "Fer",
@@ -549,4 +566,5 @@ export type ThemeName = keyof typeof tokens.color
 export type ColorName = keyof typeof tokens.color.dark
 export type CategoryCode = keyof typeof tokens.category
 export type TierCode = keyof typeof tokens.tier
+export type CosmeticKind = keyof typeof tokens.cosmetic
 export type TypographyName = keyof typeof tokens.typography

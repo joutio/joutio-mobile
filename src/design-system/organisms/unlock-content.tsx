@@ -65,11 +65,11 @@ function Hero({ motion, children }: { motion: HeroMotion; children: ReactNode })
   )
 }
 
-/** Couleur d'un déblocage sans rang (série) : halo, fil et mot d'appel. */
+/** Couleur d'un déblocage sans rang (série, cosmétique) : halo et mot d'appel ; `label` : le bout du fil. */
 export interface UnlockAccent {
   glow: string
   ink: string
-  label: string
+  label?: string
 }
 
 export interface UnlockContentProps {
@@ -78,7 +78,8 @@ export interface UnlockContentProps {
   accent?: UnlockAccent
   /** Devant le fil : avatar ou icône de famille. */
   crumbLead?: ReactNode
-  crumbFrom: string
+  /** Départ du fil ; absent, pas de fil. */
+  crumbFrom?: string
   hero: ReactNode
   heroMotion: HeroMotion
   eyebrow: string
@@ -111,16 +112,18 @@ export function UnlockContent({ tier, accent, crumbLead, crumbFrom, hero, heroMo
           experimental_backgroundImage: `radial-gradient(circle, ${alpha(glow, 0.34)}, ${alpha(glow, 0.08)} 45%, transparent 68%)`,
         }}
       />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.space[3] }}>
-        {crumbLead}
-        <Text variant="caption" weight="600" color="muted">
-          {crumbFrom}
-        </Text>
-        <ArrowRightIcon size={14} color={colors.muted} />
-        <Text variant="caption" weight="600" color={ink}>
-          {crumbTo}
-        </Text>
-      </View>
+      {crumbFrom && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.space[3] }}>
+          {crumbLead}
+          <Text variant="caption" weight="600" color="muted">
+            {crumbFrom}
+          </Text>
+          <ArrowRightIcon size={14} color={colors.muted} />
+          <Text variant="caption" weight="600" color={ink}>
+            {crumbTo}
+          </Text>
+        </View>
+      )}
       {/* Écran court : le héros (236 pt, surtout de l'air autour du ruban ou du cadre) se comprime, rien ne défile. */}
       <View style={{ flexBasis: 236, flexShrink: 1, minHeight: 0, alignItems: 'center', justifyContent: 'center' }}>
         <Hero motion={heroMotion}>{hero}</Hero>
