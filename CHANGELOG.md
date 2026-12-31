@@ -1,3 +1,14 @@
+## [0.45.0](https://github.com/joutio/joutio-mobile/compare/v0.44.0...v0.45.0) (2026-12-31)
+
+### Features
+
+* **profile:** show a chevron on the locker rows ([c6a9930](https://github.com/joutio/joutio-mobile/commit/c6a9930b0b13fb93bab3b43c0b59fadf63a44948))
+* **profile:** show the emotes and the Premium styles in the collection ([640c965](https://github.com/joutio/joutio-mobile/commit/640c9654637d816b9b5199b5bc9cae3391fe4781))
+
+### Bug Fixes
+
+* keep the hero and its title together while pulling to refresh ([65707ae](https://github.com/joutio/joutio-mobile/commit/65707ae0d200b582d9b2bd00ee9e6fe89cc9c1ba))
+
 ## [0.44.0](https://github.com/joutio/joutio-mobile/compare/v0.43.0...v0.44.0) (2026-12-31)
 
 ### Features
