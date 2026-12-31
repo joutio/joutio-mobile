@@ -1,3 +1,9 @@
+## [0.47.0](https://github.com/joutio/joutio-mobile/compare/v0.46.0...v0.47.0) (2026-12-31)
+
+### Features
+
+* **play:** show who arrives in the room and let both players cancel ([789dc95](https://github.com/joutio/joutio-mobile/commit/789dc95498822d8a49e7a87ffa67368db52df471))
+
 ## [0.46.0](https://github.com/joutio/joutio-mobile/compare/v0.45.0...v0.46.0) (2026-12-31)
 
 ### Features
