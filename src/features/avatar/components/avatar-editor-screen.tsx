@@ -80,7 +80,7 @@ export function AvatarEditorScreen() {
   const definition = style !== 'BASE' ? getAvatarStyle(style.toLowerCase() as AvatarStyleId) : undefined
   const changed = picked !== null && JSON.stringify(picked) !== JSON.stringify(worn)
   const render = (avatar: PlayerAvatar) => playerAvatar({ playerId: seed, avatar })
-  const styles = useMemo(() => (screen ? avatarStylesOf(screen.locker, screen.micah) : []), [screen])
+  const styles = useMemo(() => (screen ? avatarStylesOf(screen) : []), [screen])
   const set = (patch: Record<string, string>) => setChoice({ ...choice, traits: { ...choice.traits, ...patch } })
 
   const section = (item: AvatarStyleSection) => (

@@ -1,7 +1,6 @@
-import { badgeNameOf, type AvatarStyle, type MicahRewardItem, PlayerLocker } from '@joutio/client/player'
+import { acquisitionDay, articleOf, type AvatarScreen, type AvatarStyle } from '@joutio/client/player'
 import type { RewardState } from '@/design-system'
-import { formatNumber } from '@/features/topic/lib/format'
-import { currentLanguage, formatDate, t } from '@/lib/i18n'
+import { currentLanguage, t } from '@/lib/i18n'
 
 /** Styles d'avatar, dans l'ordre de l'éditeur. */
 export const AVATAR_STYLES = (): { style: AvatarStyle; title: string }[] => [
@@ -11,7 +10,7 @@ export const AVATAR_STYLES = (): { style: AvatarStyle; title: string }[] => [
   { style: 'NOTIONISTS', title: 'Notionists' },
 ]
 
-/** Un style dans l'éditeur ou sur une carte de récompense : son état, sa règle et, verrouillé, son avancement. */
+/** Un style dans l'éditeur : son état, sa règle et, verrouillé, son avancement. */
 export interface AvatarStyleEntry {
   style: AvatarStyle
   title: string
@@ -24,41 +23,21 @@ export interface AvatarStyleEntry {
 }
 
 /**
- * La carte Micah (`MicahRewardItem`) : débloquée par le badge d'assiduité, ou accessible par Premium. `usable` : le
- * joueur peut porter Micah ; `active` : il le porte.
+ * Chaque style pour le joueur, selon le casier (accès jugés par le serveur) : porté, débloqué, verrouillé ou Premium. La règle et
+ * l'avancement d'un style qui se gagne sont ceux de son article du Coffre.
  */
-export function micahEntry(micah: MicahRewardItem, { usable, active }: { usable: boolean; active: boolean }): AvatarStyleEntry {
-  const title = 'Micah'
-  const rule = t('avatar.ruleMicah', { badge: badgeNameOf(micah, t), count: formatNumber(micah.target) })
-  if (usable) {
-    const when = micah.unlocked
-      ? micah.earnedAt
-        ? ` ${t('avatar.unlockedOn', { date: formatDate(new Date(micah.earnedAt), currentLanguage(), { day: 'numeric', month: 'short' }) })}`
-        : ''
-      : ` ${t('avatar.rulePremium')}`
-    return { style: 'MICAH', title, state: active ? 'active' : 'unlocked', usable, rule: `${rule}${when}` }
-  }
-  const done = Math.min(micah.progress, micah.target)
-  return {
-    style: 'MICAH',
-    title,
-    state: 'locked',
-    usable,
-    rule,
-    progress: Math.round((done / Math.max(1, micah.target)) * 100),
-    progressLabel: t('mobile.common.progress', { done, target: micah.target }),
-  }
-}
-
-/** Chaque style pour le joueur, selon le casier (accès jugés par player) : porté, débloqué, verrouillé ou Premium. */
-export function avatarStylesOf(locker: PlayerLocker, micah: MicahRewardItem): AvatarStyleEntry[] {
+export function avatarStylesOf({ locker, articles }: AvatarScreen): AvatarStyleEntry[] {
   const worn = locker.avatar?.style ?? 'BASE'
+  const language = currentLanguage()
+  const earnable = articles.map((article) => articleOf(article, t, language))
   return AVATAR_STYLES().map(({ style, title }) => {
     const access = locker.styles.find((item) => item.style === style)?.state ?? 'PREMIUM_LOCKED'
     const usable = access === 'AVAILABLE'
-    const active = usable && style === worn
-    if (style === 'MICAH') return micahEntry(micah, { usable, active })
-    const state: RewardState = active ? 'active' : usable ? 'unlocked' : access === 'REWARD_LOCKED' ? 'locked' : 'premium'
-    return { style, title, state, usable, rule: style === 'BASE' ? t('avatar.ruleFree') : t('avatar.rulePremium') }
+    const state: RewardState = usable ? (style === worn ? 'active' : 'unlocked') : access === 'REWARD_LOCKED' ? 'locked' : 'premium'
+    const entry = { style, title, state, usable }
+    const article = earnable.find(({ avatarStyle }) => avatarStyle === style)
+    if (article?.acquiredAt) return { ...entry, rule: t('collection.earnedOn', { date: acquisitionDay(article.acquiredAt, language) }) }
+    if (article?.badge && !usable) return { ...entry, rule: article.badge.criterion, progress: article.badge.progress, progressLabel: article.badge.count }
+    return { ...entry, rule: style === 'BASE' ? t('avatar.ruleFree') : t('avatar.rulePremium') }
   })
 }

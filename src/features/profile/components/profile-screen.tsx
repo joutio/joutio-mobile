@@ -31,20 +31,23 @@ import { formatNumber, tierLabel } from '@/features/topic/lib/format'
 import { useShare } from '@/features/share'
 import { playerAvatar } from '@/shared/utils/avatar'
 import { tierOf } from '@/shared/utils/tier'
+import { useCollection } from '../hooks/use-collection'
 import { badgesSummary, familiesOf, type BadgeFamilySummary } from '../lib/badges'
 import { titleLabel } from '../lib/format'
+import { ArticleSheet } from './article-sheet'
+import { CollectionTab } from './collection-tab'
 import { BadgeFamilySheet, RanksSheet } from './profile-sheets'
 import { BadgesTab, GamesTab, StatsTab, TitlesTab } from './profile-tabs'
 import { StreakTab } from './streak-tab'
 import { currentLanguage, useLanguage, useT } from '@/lib/i18n'
 import { errorText } from '@/lib/errors'
 
-type Tab = 'games' | 'stats' | 'streak' | 'badges' | 'titles'
+type Tab = 'games' | 'stats' | 'streak' | 'badges' | 'titles' | 'collection'
 
 /**
  * Profil (`design/specs/screens/profil.md`) : bannière en parallaxe avec avatar et pseudonyme centrés, titre porté,
- * rang, pays et compteurs, puis onglets Parties, Statistiques, Série, Badges et Titres, lus sur `ProfileScreen` sauf la Série (écran
- * Série). C'est un onglet : pas de retour.
+ * rang, pays et compteurs, puis onglets Parties, Statistiques, Série, Badges, Titres et Coffre, lus sur `ProfileScreen` sauf la Série et
+ * le Coffre, qui ont leur écran. C'est un onglet : pas de retour.
  */
 export function ProfileScreen() {
   const t = useT()
@@ -52,6 +55,7 @@ export function ProfileScreen() {
   const staff = useSessionScreen().data?.staff ?? false
   const screen = useProfileScreen()
   const activity = useStreakScreen()
+  const collection = useCollection()
   const data = screen.data
   const player = data?.player ?? null
   const avatar = playerAvatar(player)
@@ -209,12 +213,18 @@ export function ProfileScreen() {
             label: t('workshop.titles'),
             content: <TitlesTab titles={data?.recentTitles} equipped={worn} onAll={() => router.push('/profile/titles')} />,
           },
+          {
+            value: 'collection',
+            label: t('collection.tab'),
+            content: <CollectionTab collection={collection} />,
+          },
         ]}
-        // Tout ce que la page affiche : l'écran du profil et celui de la série.
-        onRefresh={() => Promise.all([screen.refetch(), activity.refetch()])}
+        // Tout ce que la page affiche : les écrans du profil, de la série et du Coffre.
+        onRefresh={() => Promise.all([screen.refetch(), activity.refetch(), collection.screen.refetch()])}
       />
       <RanksSheet open={ranksOpen} onClose={() => setRanksOpen(false)} name={name} avatar={avatar} tier={tier} />
       <BadgeFamilySheet open={familyOpen} family={family} onClose={() => setFamilyOpen(false)} />
+      <ArticleSheet {...collection.sheet} />
     </>
   )
 }

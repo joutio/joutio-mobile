@@ -46,7 +46,7 @@ const ICONS: Record<BadgeFamily, Icon> = {
 /** Une famille de la collection avec son emblème, pour `BadgeFamilyRow` et `RankLadder`. */
 export type BadgeFamilySummary = FamilySummary & { icon: Icon }
 
-const iconOf = (family: BadgeFamily) => ICONS[family] ?? SparkleIcon
+export const iconOf = (family: BadgeFamily) => ICONS[family] ?? SparkleIcon
 
 export const familiesOf = (collection: BadgeCollection, t: Translator, language: string): BadgeFamilySummary[] =>
   badgeFamiliesOf(collection, t, language).map((family) => ({ ...family, icon: iconOf(family.family) }))

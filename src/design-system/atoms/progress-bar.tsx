@@ -13,11 +13,13 @@ export interface ProgressBarProps {
   /** Nom accessible quand `label` n'est pas affiché. */
   accessibilityLabel?: string
   showValue?: boolean
+  /** Posée sur un bloc `raised` : la piste s'en détache. */
+  onRaised?: boolean
   style?: StyleProp<ViewStyle>
 }
 
 /** Barre de progression, avec son libellé et sa valeur au-dessus. */
-export function ProgressBar({ value, tone = 'accent', label, accessibilityLabel, showValue = false, style }: ProgressBarProps) {
+export function ProgressBar({ value, tone = 'accent', label, accessibilityLabel, showValue = false, onRaised = false, style }: ProgressBarProps) {
   const { colors, radius } = useTheme()
   const percent = Math.min(100, Math.max(0, Math.round(value)))
   const color = tone === 'accent' ? colors.accent : tone === 'correct' ? colors.correct : tone === 'wrong' ? colors.wrong : tokens.tier[tone].hex
@@ -42,7 +44,7 @@ export function ProgressBar({ value, tone = 'accent', label, accessibilityLabel,
           )}
         </View>
       )}
-      <View style={{ height: 8, overflow: 'hidden', borderRadius: radius.xs, backgroundColor: colors.raised }}>
+      <View style={{ height: 8, overflow: 'hidden', borderRadius: radius.xs, backgroundColor: onRaised ? colors.border : colors.raised }}>
         <View style={{ width: `${percent}%`, height: '100%', backgroundColor: color }} />
       </View>
     </View>

@@ -1,0 +1,76 @@
+import { acquisitionDay, type ArticleSummary } from '@joutio/client/player'
+import { View } from 'react-native'
+import { Button, MobileSheet, ProgressBar, Text, TierMedal, tokens, useTheme } from '@/design-system'
+import { openAvatarEditor } from '@/features/avatar'
+import { useLanguage, useT } from '@/lib/i18n'
+import { iconOf } from '../lib/badges'
+import { ArticleVisual } from './article-list'
+
+/** Le badge qui donne l'article : gagné, son jour ; sinon, ce qu'il faut faire et où en est le joueur. */
+function Origin({ article }: { article: ArticleSummary }) {
+  const t = useT()
+  const language = useLanguage()
+  const { colors, radius } = useTheme()
+  const { badge, acquiredAt } = article
+  if (!badge) return null
+  return (
+    <View style={{ gap: tokens.space[4], borderRadius: radius.md, backgroundColor: colors.raised, padding: tokens.space[5] }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.space[4] }}>
+        <TierMedal tier={badge.tier} icon={iconOf(badge.family)} size={40} state={acquiredAt ? 'earned' : 'locked'} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text variant="callout" weight="600">
+            {acquiredAt ? t('collection.earnedOn', { date: acquisitionDay(acquiredAt, language) }) : badge.criterion}
+          </Text>
+          <Text variant="caption" color="muted" numberOfLines={1}>
+            {badge.name}
+          </Text>
+        </View>
+        {!acquiredAt && (
+          <Text variant="caption" color="muted" style={{ fontVariant: ['tabular-nums'] }}>
+            {badge.count}
+          </Text>
+        )}
+      </View>
+      {!acquiredAt && <ProgressBar onRaised value={badge.progress} accessibilityLabel={badge.criterion} />}
+    </View>
+  )
+}
+
+/** Un article du Coffre (`coffre.md` § 2) : à quoi il sert une fois utilisable, comment le gagner sinon. */
+export function ArticleSheet({ article, open, onClose }: { article?: ArticleSummary; open: boolean; onClose: () => void }) {
+  const t = useT()
+  const customize = () => {
+    onClose()
+    openAvatarEditor()
+  }
+  return (
+    <MobileSheet
+      open={open}
+      onClose={onClose}
+      title={article?.title ?? ''}
+      subtitle={article?.kind}
+      footer={
+        article?.usable && article.avatarStyle ? (
+          <Button full onPress={customize}>
+            {t('collection.customize')}
+          </Button>
+        ) : undefined
+      }
+    >
+      {article && (
+        <View style={{ gap: tokens.space[5] }}>
+          <View style={{ alignItems: 'center' }}>
+            <ArticleVisual article={article} large />
+          </View>
+          {article.usable && <Text align="center">{article.use}</Text>}
+          {article.lent && (
+            <Text variant="callout" color="muted" align="center">
+              {t('collection.lent')}
+            </Text>
+          )}
+          <Origin article={article} />
+        </View>
+      )}
+    </MobileSheet>
+  )
+}
