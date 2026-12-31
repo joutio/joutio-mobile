@@ -8,7 +8,6 @@ import {
   FormScreen,
   OptionTile,
   RadioGroup,
-  RewardCard,
   SectionHeader,
   TabScrollView,
   TabsScrollView,
@@ -16,15 +15,14 @@ import {
   type TabsScrollPage,
 } from '@/design-system'
 import { useSessionScreen } from '@joutio/client/account'
-import { useAvatarScreen, type PlayerAvatar } from '@joutio/client/player'
-import { usePremiumSheet } from '@/features/premium/premium-store'
+import { cosmeticOf, useAvatarScreen, type CosmeticSummary, type PlayerAvatar } from '@joutio/client/player'
+import { ArticleSheet } from '@/features/profile/components/article-sheet'
 import { t as avatarT } from '@/shared/avatar/i18n'
 import { getAvatarStyle, humanizeVariant, NONE_LABEL_KEY, type AvatarStyleId, type AvatarStyleSection } from '@/shared/avatar/styles'
 import { playerAvatar } from '@/shared/utils/avatar'
 import { useAvatarDraft } from '../lib/avatar-draft'
 import { BASE_AVATAR, withStyle } from '../lib/avatar-preview'
-import { avatarStylesOf } from '../lib/avatar-styles'
-import { useT } from '@/lib/i18n'
+import { useLanguage, useT } from '@/lib/i18n'
 
 const PAGE = { gap: tokens.space[6], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[2], paddingBottom: tokens.space[7] }
 /** Grille adaptative : largeur minimale de vignette, 3 colonnes sur un téléphone, davantage sur un écran déplié. */
@@ -64,12 +62,12 @@ function Section({ title, children }: { title?: string; children: ReactNode }) {
  */
 export function AvatarEditorScreen() {
   const t = useT()
+  const language = useLanguage()
   const { width: screenWidth } = useWindowDimensions()
   const tile = { width: tileWidth(screenWidth) }
   const pseudonym = useSessionScreen().data?.player?.pseudonym
   const screen = useAvatarScreen().data
   const draft = useAvatarDraft()
-  const showPremium = usePremiumSheet((state) => state.show)
   const worn = draft.picked ?? screen?.loadout.avatar ?? BASE_AVATAR
   // Le choix part de l'avatar du brouillon, sinon de l'avatar porté ; tant que l'équipement n'est pas lu, il reste vide.
   const [picked, setChoice] = useState<PlayerAvatar | null>(null)
@@ -80,7 +78,9 @@ export function AvatarEditorScreen() {
   const definition = style !== 'BASE' ? getAvatarStyle(style.toLowerCase() as AvatarStyleId) : undefined
   const changed = picked !== null && JSON.stringify(picked) !== JSON.stringify(worn)
   const render = (avatar: PlayerAvatar) => playerAvatar({ playerId: seed, avatar })
-  const styles = useMemo(() => (screen ? avatarStylesOf(screen) : []), [screen])
+  const styles = useMemo(() => (screen?.cosmetics ?? []).map((cosmetic) => cosmeticOf(cosmetic, t, language)), [screen, t, language])
+  const [locked, setLocked] = useState<CosmeticSummary>()
+  const [lockedOpen, setLockedOpen] = useState(false)
   const set = (patch: Record<string, string>) => setChoice({ ...choice, traits: { ...choice.traits, ...patch } })
 
   const section = (item: AvatarStyleSection) => (
@@ -132,22 +132,25 @@ export function AvatarEditorScreen() {
     value: 'style',
     label: avatarT('avatar.editor.style'),
     content: (
-      <TabScrollView contentContainerStyle={{ ...PAGE, gap: tokens.space[4] }}>
-        <RadioGroup label={t('mobile.avatar.styleLabel')} style={{ gap: tokens.space[4] }}>
-          {styles.map((entry) => {
-            const active = entry.style === style
+      <TabScrollView contentContainerStyle={PAGE}>
+        <RadioGroup label={t('mobile.avatar.styleLabel')} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: TILE_GAP }}>
+          {styles.map((article) => {
+            const { avatarStyle } = article
+            if (!avatarStyle) return null
             return (
-              <RewardCard
-                key={entry.style}
-                title={entry.title}
-                rule={entry.rule}
-                progress={entry.progress}
-                progressLabel={entry.progressLabel}
-                state={active ? 'active' : entry.usable ? 'unlocked' : entry.state}
-                image={render(withStyle(choice, entry.style))}
-                avatarName={pseudonym}
-                onSelect={entry.usable ? () => setChoice(withStyle(choice, entry.style)) : undefined}
-                cta={entry.state === 'premium' ? { label: t('profile.discoverPremium'), onPress: () => showPremium() } : undefined}
+              <OptionTile
+                key={article.code}
+                label={article.title}
+                name={pseudonym}
+                image={render(withStyle(choice, avatarStyle))}
+                selected={avatarStyle === style}
+                locked={!article.usable}
+                onSelect={() => setChoice(withStyle(choice, avatarStyle))}
+                onLocked={() => {
+                  setLocked(article)
+                  setLockedOpen(true)
+                }}
+                style={tile}
               />
             )
           })}
@@ -174,6 +177,7 @@ export function AvatarEditorScreen() {
       back={t('profile.edit')}
       onBack={() => router.back()}
       fill
+      overlay={<ArticleSheet article={locked} open={lockedOpen} onClose={() => setLockedOpen(false)} />}
       footer={
         <Button
           full

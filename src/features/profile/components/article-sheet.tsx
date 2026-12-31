@@ -1,7 +1,8 @@
 import { acquisitionDay, type CosmeticSummary } from '@joutio/client/player'
 import { View } from 'react-native'
 import { Button, MobileSheet, ProgressBar, Text, TierMedal, tokens, useTheme } from '@/design-system'
-import { openAvatarEditor } from '@/features/avatar'
+import { openAvatarEditor } from '@/features/avatar/lib/open-avatar-editor'
+import { usePremiumSheet } from '@/features/premium/premium-store'
 import { useLanguage, useT } from '@/lib/i18n'
 import { iconOf } from '../lib/badges'
 import { ArticleVisual } from './article-list'
@@ -39,6 +40,13 @@ function Origin({ article }: { article: CosmeticSummary }) {
 /** Un article du Coffre (`coffre.md` § 2) : à quoi il sert une fois utilisable, comment l'obtenir sinon. */
 export function ArticleSheet({ article, open, onClose }: { article?: CosmeticSummary; open: boolean; onClose: () => void }) {
   const t = useT()
+  const showPremium = usePremiumSheet((state) => state.show)
+  // Aucun badge ne le donne : Premium est la seule façon de l'avoir.
+  const premiumOnly = article !== undefined && !article.usable && !article.badge
+  const discoverPremium = () => {
+    onClose()
+    showPremium()
+  }
   const customize = () => {
     onClose()
     openAvatarEditor()
@@ -53,6 +61,10 @@ export function ArticleSheet({ article, open, onClose }: { article?: CosmeticSum
         article?.usable && article.avatarStyle ? (
           <Button full onPress={customize}>
             {t('collection.customize')}
+          </Button>
+        ) : premiumOnly ? (
+          <Button full onPress={discoverPremium}>
+            {t('profile.discoverPremium')}
           </Button>
         ) : undefined
       }

@@ -1,5 +1,5 @@
 import { COLLECTION_PREVIEW, filteredCollection } from '@joutio/client/player'
-import { Button, EmptyState, SectionHeader, Skeleton, TabScrollView, tokens, WarningCircleIcon } from '@/design-system'
+import { Button, EmptyState, ListGroup, ListRow, SectionHeader, Skeleton, TabScrollView, tokens, WarningCircleIcon } from '@/design-system'
 import { errorText } from '@/lib/errors'
 import { useT } from '@/lib/i18n'
 import { router } from '@/shared/navigation/router'
@@ -43,6 +43,11 @@ export function CollectionTab({ collection: { screen, articles, openArticle } }:
             }
           />
           <ArticleList articles={filteredCollection(articles).slice(0, COLLECTION_PREVIEW)} onOpen={openArticle} />
+          {articles.length > COLLECTION_PREVIEW && (
+            <ListGroup surface="surface">
+              <ListRow label={t('home.seeAll')} last onPress={() => router.push('/profile/collection')} />
+            </ListGroup>
+          )}
         </>
       )}
     </TabScrollView>

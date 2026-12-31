@@ -19,7 +19,6 @@ import {
   TOP_BAR_HEIGHT,
   tokens,
   TopBannerFrame,
-  TopicChip,
   useScreenTopInset,
   useTheme,
   WarningCircleIcon,
@@ -45,9 +44,6 @@ import { unlocksOf } from '../lib/unlocks'
  * téléphones (360 × 780) y passent, les téléphones de référence non.
  */
 const COMPACT_RESULT_HEIGHT = 690
-
-/** Sous cette hauteur (iPhone Duo plié), le sujet passe dans la barre du haut. */
-const SHORT_RESULT_HEIGHT = 600
 
 /** Chat d'après-duel (écran mocké, le serveur n'a pas de messagerie) : masqué jusqu'à une prochaine itération (2026-11-13). */
 const RESULT_CHAT_ENABLED = false
@@ -120,7 +116,6 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
   const [pageHeight, setPageHeight] = useState(0)
   // Zone des pages trop courte : résultat compact (`resultat.md` § 4 bis).
   const compact = pageHeight > 0 && pageHeight < COMPACT_RESULT_HEIGHT
-  const short = pageHeight > 0 && pageHeight < SHORT_RESULT_HEIGHT
   const [page, setPage] = useState(0)
 
   const { topic, me, opponent } = data
@@ -207,7 +202,6 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
               )}
               {rewards > 0 && <BarButton icon={GiftIcon} label={t('result.rewards')} onPress={openRewards} />}
             </View>
-            {short && <TopicChip topic={topicName} category={topic.category} style={{ flexShrink: 1, marginHorizontal: tokens.space[3] }} />}
             <BarButton icon={XIcon} label={t('result.quit')} onPress={() => router.back()} />
           </View>
           <View style={{ flex: 1 }} onLayout={(event) => setPageHeight(event.nativeEvent.layout.height)}>

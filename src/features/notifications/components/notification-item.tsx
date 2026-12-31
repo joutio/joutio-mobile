@@ -66,7 +66,7 @@ export function NotificationItem({ notification, last }: { notification: Notific
       icon={actor ? undefined : ICONS[notification.type]}
       player={actor ? { name, src: playerAvatar(actor) } : undefined}
       unread={!notification.read}
-      chevron={opensScreen(notification.type)}
+      chevron={opensScreen(notification)}
       onPress={() => void open(notification)}
       deleting={remove.isPending && remove.variables?.path.notificationId === notification.notificationId}
       onDelete={() =>

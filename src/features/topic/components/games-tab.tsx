@@ -1,6 +1,6 @@
 import type { MatchItem } from '@joutio/client/game'
 import { View } from 'react-native'
-import { Button, EmptyState, ListGroup, MatchRow, SectionHeader, Skeleton, SwordIcon, TabScrollView, Text, tokens } from '@/design-system'
+import { Button, EmptyState, ListGroup, ListRow, MatchRow, SectionHeader, Skeleton, SwordIcon, TabScrollView, Text, tokens } from '@/design-system'
 import { t, useT } from '@/lib/i18n'
 import { router } from '@/shared/navigation/router'
 import { finishedMatches, groupByDay, matchOutcome, matchScore, openMatchResult } from '@/shared/utils/match'
@@ -33,19 +33,23 @@ export function GamesTab({
     (date) => dayLabel(date),
   )
 
+  const openAll = () => router.push({ pathname: historyPath, params: { topicId, topicName, backLabel: t('pending.topic') } })
+
   return (
     <TabScrollView
       showsVerticalScrollIndicator={false}
-      contentContainerStyle={{ flexGrow: 1, gap: tokens.space[5], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[2], paddingBottom: tokens.space[7] }}
+      contentContainerStyle={{
+        flexGrow: 1,
+        gap: tokens.space[5],
+        paddingHorizontal: tokens.space[5],
+        paddingTop: tokens.space[2],
+        paddingBottom: tokens.space[7],
+      }}
     >
       <SectionHeader
         title={t('topic.lastGames')}
         action={
-          <Button
-            variant="plain"
-            size="S"
-            onPress={() => router.push({ pathname: historyPath, params: { topicId, topicName, backLabel: t('pending.topic') } })}
-          >
+          <Button variant="plain" size="S" onPress={openAll}>
             {t('home.seeAll')}
           </Button>
         }
@@ -83,6 +87,11 @@ export function GamesTab({
             </ListGroup>
           </View>
         ))
+      )}
+      {groups.length > 0 && (
+        <ListGroup surface="surface">
+          <ListRow label={t('home.seeAll')} last onPress={openAll} />
+        </ListGroup>
       )}
     </TabScrollView>
   )

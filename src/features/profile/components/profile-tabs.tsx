@@ -24,6 +24,7 @@ import {
   BadgeFamilyRow,
   useTabPageActive,
   type TierCode,
+  ListRow,
 } from '@/design-system'
 import type { MatchItem } from '@joutio/client/game'
 import type { EquippedTitleItem, ProfileScreen, TitleItem } from '@joutio/client/player'
@@ -253,7 +254,7 @@ export function TitlesTab({ titles, equipped, onAll }: TitlesTabProps) {
                   title={titleLabel(title, language)}
                   topic={title.topic?.name}
                   worn={worn}
-                  wearing={(worn && wear.takingOff) || (sameTitle(title, wear.wearing))}
+                  wearing={(worn && wear.takingOff) || sameTitle(title, wear.wearing)}
                   disabled={wear.isPending}
                   onWear={() => wear.mutate(worn ? null : { topicId: title.topicId, tier: title.tier })}
                   last={index === group.items.length - 1}
@@ -263,6 +264,9 @@ export function TitlesTab({ titles, equipped, onAll }: TitlesTabProps) {
           </ListGroup>
         </View>
       ))}
+      <ListGroup surface="surface">
+        <ListRow label={t('home.seeAll')} last onPress={onAll} />
+      </ListGroup>
     </TabScrollView>
   )
 }
@@ -289,12 +293,13 @@ export function GamesTab({ games }: GamesTabProps) {
     (game) => game.playedAt,
     (date) => dayLabel(date),
   )
+  const openAll = () => router.push({ pathname: '/profile/history', params: { backLabel: t('nav.profile') } })
   return (
     <TabScrollView contentContainerStyle={{ ...PAGE, gap: tokens.space[4] }}>
       <SectionHeader
         title={t('topic.lastGames')}
         action={
-          <Button variant="plain" size="S" onPress={() => router.push({ pathname: '/profile/history', params: { backLabel: t('nav.profile') } })}>
+          <Button variant="plain" size="S" onPress={openAll}>
             {t('home.seeAll')}
           </Button>
         }
@@ -323,6 +328,9 @@ export function GamesTab({ games }: GamesTabProps) {
           </ListGroup>
         </View>
       ))}
+      <ListGroup surface="surface">
+        <ListRow label={t('home.seeAll')} last onPress={openAll} />
+      </ListGroup>
     </TabScrollView>
   )
 }

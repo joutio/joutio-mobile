@@ -4,26 +4,32 @@ import { tokens } from '../tokens.generated'
 import { Avatar } from '../atoms/avatar'
 import { PressableScale } from '../atoms/pressable-scale'
 import { Text } from '../atoms/text'
+import { useT } from '@/lib/i18n'
 
 export interface OptionTileProps {
   label: string
-  /** Aperçu : URL ou SVG en ligne (avatar avec l'option appliquée). */
-  image: string
+  /** Aperçu : URL ou SVG en ligne (avatar avec l'option appliquée). Absent : les initiales de `name`, l'avatar de base. */
+  image?: string
+  name?: string
   selected?: boolean
+  /** Pas encore utilisable : grisée, avec un cadenas. La toucher ne choisit rien, elle appelle `onLocked`. */
+  locked?: boolean
   onSelect?: () => void
+  onLocked?: () => void
   style?: StyleProp<ViewStyle>
 }
 
 /** Choix visuel d'une option, dans un groupe à choix unique. Libellé sur deux lignes au plus : il reste lisible. */
-export function OptionTile({ label, image, selected = false, onSelect, style }: OptionTileProps) {
+export function OptionTile({ label, image, name = label, selected = false, locked = false, onSelect, onLocked, style }: OptionTileProps) {
+  const t = useT()
   const { colors, radius } = useTheme()
   return (
     <PressableScale
-      accessibilityRole="radio"
-      accessibilityLabel={label}
-      accessibilityState={{ checked: selected }}
+      accessibilityRole={locked ? 'button' : 'radio'}
+      accessibilityLabel={locked ? `${label}, ${t('common.locked')}` : label}
+      accessibilityState={locked ? undefined : { checked: selected }}
       haptic="selection"
-      onPress={onSelect}
+      onPress={locked ? onLocked : onSelect}
       style={[
         {
           alignItems: 'center',
@@ -37,7 +43,7 @@ export function OptionTile({ label, image, selected = false, onSelect, style }: 
         style,
       ]}
     >
-      <Avatar name={label} src={image} size="xl" decorative style={{ width: '100%', height: undefined, aspectRatio: 1 }} />
+      <Avatar name={name} src={image} size="xl" locked={locked} decorative style={{ width: '100%', height: undefined, aspectRatio: 1 }} />
       <Text
         variant="caption"
         weight={selected ? '600' : undefined}
