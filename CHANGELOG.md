@@ -1,3 +1,9 @@
+## [0.53.0](https://github.com/joutio/joutio-mobile/compare/v0.52.0...v0.53.0) (2027-01-01)
+
+### Features
+
+* **matchmaking:** search for one minute with training one tap away ([839626f](https://github.com/joutio/joutio-mobile/commit/839626f97f7bd3cb164e5f125f74023fc5cba8c2))
+
 ## [0.52.0](https://github.com/joutio/joutio-mobile/compare/v0.51.1...v0.52.0) (2027-01-01)
 
 ### Features
