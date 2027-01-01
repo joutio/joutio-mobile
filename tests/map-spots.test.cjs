@@ -64,7 +64,8 @@ test('pins are drawn on land, between the top bar and the bottom actions, withou
 })
 
 test('a country too far north or south is brought back between the top bar and the opponent card', () => {
-  assert.equal(foundLatitude(46.6), 46.6)
-  assert.equal(foundLatitude(64.5), 52)
+  assert.equal(foundLatitude(12.4), 12.4)
+  assert.equal(foundLatitude(46.6), 20)
+  assert.equal(foundLatitude(64.5), 20)
   assert.equal(foundLatitude(-34.6), -15)
 })

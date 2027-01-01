@@ -31,6 +31,7 @@ import {
   Text,
   tokens,
   TopicChip,
+  type CategoryCode,
   TopBannerFrame,
   useScreenTopInset,
   useTheme,
@@ -56,13 +57,9 @@ import { useVersusTransition } from '@/features/duel/lib/versus-transition'
 const FOUND_MS = 3000
 
 /*
- * Adversaire trouvé (`jo-found-lift`, `jo-found-fade` du lab) : sa carte monte en fondu à la place de la pilule de
- * recherche, et la pastille du sujet glisse avec elle. 48 : l'écart de hauteur entre la carte et la pilule.
+ * Adversaire trouvé (`jo-found-card` du lab) : sa carte monte en fondu à la place de la pilule de recherche. 48 : l'écart de hauteur entre la carte et la pilule.
  */
 const FOUND_EASING = Easing.bezier(...tokens.motion.shutter.easing.points)
-const FOUND_LIFT = new Keyframe({ 0: { transform: [{ translateY: 48 }] }, 100: { transform: [{ translateY: 0 }], easing: FOUND_EASING } }).duration(
-  tokens.motion.exit.duration,
-)
 const FOUND_CARD = new Keyframe({
   0: { opacity: 0, transform: [{ translateY: 48 }] },
   100: { opacity: 1, transform: [{ translateY: 0 }], easing: FOUND_EASING },
@@ -70,18 +67,19 @@ const FOUND_CARD = new Keyframe({
 /** Annonce de l'entraînement automatique avant son lancement : le temps de la lire, et de l'annuler. */
 const AUTO_TRAINING_MS = 4000
 
-/** Pastille « Partie classée », seule en haut : toutes les actions sont en bas, à portée de pouce. */
-function Chrome() {
+/** Mode et sujet de la partie, en haut : toutes les actions sont en bas, à portée de pouce. Sans `topic`, le panneau de l'état dit déjà le sujet, et monte jusque-là. */
+function Chrome({ topic }: { topic?: { name: string; category: CategoryCode } }) {
   const t = useT()
   const { colors, radius } = useTheme()
   const screenTop = useScreenTopInset()
   return (
-    <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: screenTop + tokens.space[4], alignItems: 'center' }}>
+    <View pointerEvents="none" style={{ position: 'absolute', left: tokens.space[5], right: tokens.space[5], top: screenTop + tokens.space[4], alignItems: 'center', gap: tokens.space[3] }}>
       <View style={{ paddingHorizontal: tokens.space[4], paddingVertical: tokens.space[2], borderRadius: radius.full, backgroundColor: colors.glass }}>
         <Text variant="caption" weight="600" color="muted">
           {t('mm.ranked')}
         </Text>
       </View>
+      {topic && <TopicChip topic={topic.name} category={topic.category} />}
     </View>
   )
 }
@@ -198,16 +196,11 @@ export function MatchmakingScreen() {
           onArrive={() => setArrivedFor(matchmakingId)}
           onPinned={() => setPinnedFor(matchmakingId)}
         />
-        {!presented && <Chrome />}
+        <Chrome topic={searching || found || (status === 'EXPIRED' && autoTrain.enabled) ? topic : undefined} />
 
         {(searching || found) && (
           // Même hauteur que l'entraînement automatique (2026-11-15) : le bouton Annuler au même endroit.
           <View style={[bottom, { bottom: insets.bottom + tokens.space[8], alignItems: 'center', gap: tokens.space[4] }]}>
-            {topic && (
-              <Animated.View key={presented ? 'found' : 'search'} entering={presented ? FOUND_LIFT : undefined}>
-                <TopicChip topic={topic.name} category={topic.category} />
-              </Animated.View>
-            )}
             {presented ? (
               <>
                 <Animated.View
