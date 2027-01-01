@@ -10,11 +10,13 @@ export interface TopicChipProps {
   category: CategoryCode
   /** Précision après le sujet, derrière un point médian (« 7 manches »). */
   detail?: string
+  /** Posée sur une image ou une carte : fond `glass`, sans filet, comme la pastille de mode du matchmaking. */
+  glass?: boolean
   style?: StyleProp<ViewStyle>
 }
 
 /** Le sujet d'un duel, partout le même : la pastille d'un univers sur `joutio.com`, son icône teintée puis le nom. */
-export function TopicChip({ topic, category, detail, style }: TopicChipProps) {
+export function TopicChip({ topic, category, detail, glass = false, style }: TopicChipProps) {
   const { colors, radius, categoryColor } = useTheme()
   return (
     <View
@@ -29,9 +31,9 @@ export function TopicChip({ topic, category, detail, style }: TopicChipProps) {
           paddingLeft: 6,
           paddingRight: tokens.space[5],
           borderRadius: radius.full,
-          borderWidth: 1,
+          borderWidth: glass ? 0 : 1,
           borderColor: colors.border,
-          backgroundColor: colors.surface,
+          backgroundColor: glass ? colors.glass : colors.surface,
         },
         style,
       ]}

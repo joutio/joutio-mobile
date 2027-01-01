@@ -79,7 +79,7 @@ function Chrome({ topic }: { topic?: { name: string; category: CategoryCode } })
           {t('mm.ranked')}
         </Text>
       </View>
-      {topic && <TopicChip topic={topic.name} category={topic.category} />}
+      {topic && <TopicChip glass topic={topic.name} category={topic.category} />}
     </View>
   )
 }
