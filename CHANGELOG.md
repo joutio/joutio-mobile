@@ -1,3 +1,10 @@
+## [0.52.0](https://github.com/joutio/joutio-mobile/compare/v0.51.1...v0.52.0) (2027-01-01)
+
+### Features
+
+* **matchmaking:** show the topic in a glass chip ([3af7e48](https://github.com/joutio/joutio-mobile/commit/3af7e487695dbd2352b88803ca61facc52c886fd))
+* **matchmaking:** show the topic under the ranked label and lower the map ([d6e4d83](https://github.com/joutio/joutio-mobile/commit/d6e4d83b81f46f0e3e11593df561cb375cc687b6))
+
 ## [0.51.1](https://github.com/joutio/joutio-mobile/compare/v0.51.0...v0.51.1) (2027-01-01)
 
 ### Bug Fixes
