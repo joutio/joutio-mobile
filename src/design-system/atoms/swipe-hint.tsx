@@ -64,7 +64,7 @@ export function SwipeHint({ direction, title, hint, label, accessibilityHint, on
         alignItems: 'center',
         gap: tokens.space[1],
         paddingHorizontal: tokens.space[5],
-        // Bandeau : l'écran pose l'écart, le même qu'entre ses autres blocs (2026-12-30).
+        // Bandeau : l'écran pose l'écart avec les actions, auxquelles il est collé (2027-01-01).
         paddingTop: banner ? 0 : tokens.space[2],
         // Collé au plus bas : la safe area seule, sans marge en plus (2026-11-14).
         paddingBottom: banner ? Math.max(bottomInset, tokens.space[3]) : tokens.space[2],

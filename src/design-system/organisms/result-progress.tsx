@@ -41,7 +41,7 @@ export function ResultProgress({ rank, mastery, style }: ResultProgressProps) {
   const pageStyle = { flex: 1, paddingTop: top, paddingHorizontal: tokens.space[5] }
 
   return (
-    <View style={[{ alignSelf: 'stretch', flexShrink: 1, minHeight: 0, gap: tokens.space[4] }, style]}>
+    <View style={[{ alignSelf: 'stretch', flexShrink: 1, minHeight: 0, gap: tokens.space[6] }, style]}>
       <View
         pointerEvents="none"
         importantForAccessibility="no-hide-descendants"

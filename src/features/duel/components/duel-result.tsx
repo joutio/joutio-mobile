@@ -269,60 +269,63 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
                       }}
                     />
                   )}
+                  {/* Actions collées au bandeau : un seul bloc en bas, l'espace libre va aux autres. */}
                   <View style={{ gap: tokens.space[3] }}>
-                    {chat && !short && (
-                      <Button full variant="gray" tone="neutral" icon={SmileyIcon} {...chat.interact}>
-                        {t('chat.interact')}
-                      </Button>
-                    )}
-                    <View style={{ flexDirection: 'row', gap: tokens.space[3] }}>
-                      {chat && short && iconRow && <IconButton size="L" variant="gray" icon={SmileyIcon} label={t('chat.interact')} {...chat.interact} />}
-                      <View style={{ flex: 1 }}>
-                        {bot ? (
+                    <View style={{ gap: tokens.space[3] }}>
+                      {chat && !short && (
+                        <Button full variant="gray" tone="neutral" icon={SmileyIcon} {...chat.interact}>
+                          {t('chat.interact')}
+                        </Button>
+                      )}
+                      <View style={{ flexDirection: 'row', gap: tokens.space[3] }}>
+                        {chat && short && iconRow && <IconButton size="L" variant="gray" icon={SmileyIcon} label={t('chat.interact')} {...chat.interact} />}
+                        <View style={{ flex: 1 }}>
+                          {bot ? (
+                            <Button
+                              full
+                              icon={LightningIcon}
+                              loading={training.isPending}
+                              disabled={matchmaking.isPending}
+                              onPress={() => training.mutate({ topicId: topic.topicId, difficulty })}
+                            >
+                              {t('result.replay')}
+                            </Button>
+                          ) : (
+                            <Button full icon={LightningIcon} loading={rematch.sending} disabled={rematch.state !== 'idle' || !opponentId} onPress={rematch.send}>
+                              {rematch.state === 'pending' && rematch.countdown
+                                ? t('result.rematchWaiting', { countdown: rematch.countdown })
+                                : rematch.state === 'refused'
+                                  ? t('result.rematchRefused')
+                                  : t('result.rematch')}
+                            </Button>
+                          )}
+                        </View>
+                        <View style={{ flex: 1 }}>
                           <Button
                             full
-                            icon={LightningIcon}
-                            loading={training.isPending}
-                            disabled={matchmaking.isPending}
-                            onPress={() => training.mutate({ topicId: topic.topicId, difficulty })}
+                            variant="gray"
+                            tone="neutral"
+                            // Le libellé tient sur la demi-largeur en prenant sur la marge, comme au lab (`nowrap`).
+                            style={{ paddingHorizontal: tokens.space[3] }}
+                            loading={matchmaking.isPending}
+                            disabled={training.isPending || rematch.sending}
+                            onPress={() => matchmaking.mutate(topic.topicId, { intro: true })}
                           >
-                            {t('result.replay')}
+                            {t('result.newOpponent')}
                           </Button>
-                        ) : (
-                          <Button full icon={LightningIcon} loading={rematch.sending} disabled={rematch.state !== 'idle' || !opponentId} onPress={rematch.send}>
-                            {rematch.state === 'pending' && rematch.countdown
-                              ? t('result.rematchWaiting', { countdown: rematch.countdown })
-                              : rematch.state === 'refused'
-                                ? t('result.rematchRefused')
-                                : t('result.rematch')}
-                          </Button>
-                        )}
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Button
-                          full
-                          variant="gray"
-                          tone="neutral"
-                          // Le libellé tient sur la demi-largeur en prenant sur la marge, comme au lab (`nowrap`).
-                          style={{ paddingHorizontal: tokens.space[3] }}
-                          loading={matchmaking.isPending}
-                          disabled={training.isPending || rematch.sending}
-                          onPress={() => matchmaking.mutate(topic.topicId, { intro: true })}
-                        >
-                          {t('result.newOpponent')}
-                        </Button>
+                        </View>
                       </View>
                     </View>
+                    <SwipeHint
+                      direction="up"
+                      title={t('result.details')}
+                      hint={t('result.swipeUp')}
+                      label={t('result.openDetails')}
+                      accessibilityHint={t('mobile.result.reviewA11y')}
+                      bottomInset={insets.bottom}
+                      onPress={() => setPage(1)}
+                    />
                   </View>
-                  <SwipeHint
-                    direction="up"
-                    title={t('result.details')}
-                    hint={t('result.swipeUp')}
-                    label={t('result.openDetails')}
-                    accessibilityHint={t('mobile.result.reviewA11y')}
-                    bottomInset={insets.bottom}
-                    onPress={() => setPage(1)}
-                  />
                 </View>
                 {/* Page 2 : Détails du duel. */}
                 <View style={{ flex: 1, paddingBottom: insets.bottom + tokens.space[3] }}>
