@@ -1,3 +1,9 @@
+## [0.54.0](https://github.com/joutio/joutio-mobile/compare/v0.53.0...v0.54.0) (2027-01-01)
+
+### Features
+
+* **social:** gather challenges, rooms and players in one screen ([3598a7a](https://github.com/joutio/joutio-mobile/commit/3598a7add5ef174f1f4db2c296776958e66a1ea1))
+
 ## [0.53.0](https://github.com/joutio/joutio-mobile/compare/v0.52.0...v0.53.0) (2027-01-01)
 
 ### Features
