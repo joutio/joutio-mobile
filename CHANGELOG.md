@@ -1,3 +1,9 @@
+## [0.51.1](https://github.com/joutio/joutio-mobile/compare/v0.51.0...v0.51.1) (2027-01-01)
+
+### Bug Fixes
+
+* **result:** keep the actions against the swipe hint and space the page dots ([f1043ce](https://github.com/joutio/joutio-mobile/commit/f1043ceec39b5bd382e1c7efcda01fc85918fab4))
+
 ## [0.51.0](https://github.com/joutio/joutio-mobile/compare/v0.50.0...v0.51.0) (2026-12-31)
 
 ### Features
