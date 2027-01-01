@@ -167,3 +167,7 @@ export * from './templates/parallax-screen'
 export * from './templates/screen'
 export * from './atoms/topic-visual'
 export { greyscaleSvg } from './theme/greyscale'
+// Jouer : les joueurs qui cherchent, en cartes.
+export * from './atoms/timer-ring'
+export * from './molecules/seeker-card'
+export * from './organisms/swipe-deck'
