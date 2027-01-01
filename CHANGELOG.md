@@ -1,3 +1,9 @@
+## [0.56.0](https://github.com/joutio/joutio-mobile/compare/v0.55.0...v0.56.0) (2027-01-01)
+
+### Features
+
+* **play:** open the searching players from the bolt of the tab bar ([4c49cd7](https://github.com/joutio/joutio-mobile/commit/4c49cd773f65f8d2b4467ffb1aa7a4518b4c8649))
+
 ## [0.55.0](https://github.com/joutio/joutio-mobile/compare/v0.54.0...v0.55.0) (2027-01-01)
 
 ### Features
