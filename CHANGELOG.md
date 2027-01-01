@@ -1,3 +1,9 @@
+## [0.57.0](https://github.com/joutio/joutio-mobile/compare/v0.56.0...v0.57.0) (2027-01-01)
+
+### Features
+
+* **play:** start a quick match from the bolt and call the player back by push ([80b3f96](https://github.com/joutio/joutio-mobile/commit/80b3f96d6d220deaeab356ead82a4b27b18a7982))
+
 ## [0.56.0](https://github.com/joutio/joutio-mobile/compare/v0.55.0...v0.56.0) (2027-01-01)
 
 ### Features
