@@ -4,7 +4,7 @@ import Animated, { useAnimatedStyle, useDerivedValue } from 'react-native-reanim
 import { LightningIcon } from '../icons'
 import { useReducedMotion } from '../motion'
 import { Text } from '../atoms/text'
-import { TopicChip, type TopicChipVisual } from '../molecules/topic-chip'
+import { TopicChip } from '../molecules/topic-chip'
 import { useTheme } from '../theme/theme-provider'
 import { useCovered } from './intro-stage'
 import { keyframe, SHUTTER, useTimeline } from '../timeline'
@@ -12,11 +12,13 @@ import { tokens, type CategoryCode } from '../tokens.generated'
 import { RoundDots, type RoundResult } from '../atoms/round-dots'
 import { useT } from '@/lib/i18n'
 
-export interface RoundIntroProps extends TopicChipVisual {
+export interface RoundIntroProps {
   round: number
   total: number
   topic: string
   category: CategoryCode
+  /** Sujet de l'équipe : badge officiel après son nom. */
+  official?: boolean
   results: readonly RoundResult[]
   /** Manche à points doublés. */
   bonus?: boolean
@@ -41,7 +43,6 @@ export function RoundIntro({
   total,
   topic,
   category,
-  pictogram,
   official,
   results,
   bonus = false,
@@ -121,7 +122,7 @@ export function RoundIntro({
           topPanel,
         ]}
       >
-        <TopicChip topic={topic} category={category} pictogram={pictogram} official={official} />
+        <TopicChip topic={topic} category={category} official={official} />
       </Animated.View>
       <Animated.View
         style={[

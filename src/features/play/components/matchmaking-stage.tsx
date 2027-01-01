@@ -1,5 +1,5 @@
 import { countryName, countryPosition } from '@joutio/client/core/geo'
-import type { SearchItem } from '@joutio/client/game'
+import type { DuelPlayerCard } from '@joutio/client/game'
 import type { TopicItem } from '@joutio/client/topics'
 import { useEffect, useEffectEvent, useState, type ReactNode } from 'react'
 import { useWindowDimensions, View } from 'react-native'
@@ -63,7 +63,7 @@ function Chrome({ topic }: { topic?: TopicItem | null }) {
           {t('mm.ranked')}
         </Text>
       </View>
-      {topic && <TopicChip glass topic={topic.name} category={topic.category} pictogram={topic.pictogramUrl ?? undefined} official={topic.official} />}
+      {topic && <TopicChip glass topic={topic.name} category={topic.category} official={topic.official} />}
       {topic === null && <RandomTopicChip glass />}
     </View>
   )
@@ -98,9 +98,11 @@ export interface MatchmakingStageProps {
   pins?: MapPlayer[]
   /** Adversaire trouvé : la carte file vers lui, puis le présente. */
   found?: boolean
-  opponent?: SearchItem['player'] | null
+  opponent?: DuelPlayerCard | null
   /** Panneau du bas pendant la recherche, et pendant le trajet vers l'adversaire. */
   searching?: ReactNode
+  /** Le joueur ne cherchait pas sur cet écran : pendant le trajet, ce qui se passe. */
+  announce?: string
   cancelling?: boolean
   onCancelMatch?: () => void
   /** Adversaire posé, et le temps d'annuler écoulé. */
@@ -121,6 +123,7 @@ export function MatchmakingStage({
   found = false,
   opponent,
   searching,
+  announce,
   cancelling = false,
   onCancelMatch,
   onSettled,
@@ -172,7 +175,7 @@ export function MatchmakingStage({
           onPinned={() => setPinned(true)}
         />
         <Chrome topic={topic} />
-        {(presented || searching) && (
+        {(presented || searching || announce) && (
           // Même hauteur dans les deux états : le bouton Annuler ne bouge pas.
           <View
             style={{
@@ -227,6 +230,14 @@ export function MatchmakingStage({
                   </CountdownButton>
                 </View>
               </>
+            ) : announce ? (
+              <View
+                style={{ height: 46, justifyContent: 'center', paddingHorizontal: tokens.space[5], borderRadius: radius.full, backgroundColor: colors.accent }}
+              >
+                <Text variant="callout" weight="600" color="onAccent">
+                  {announce}
+                </Text>
+              </View>
             ) : (
               searching
             )}

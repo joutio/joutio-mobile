@@ -186,7 +186,7 @@ function JoinContent({ roomId, signedIn }: { roomId: string; signedIn?: SignedIn
             <Text variant="title2" align="center">
               {t('join.invites')}
             </Text>
-            <TopicChip topic={topic.name} category={topic.category} pictogram={topic.pictogramUrl ?? undefined} official={topic.official} />
+            <TopicChip topic={topic.name} category={topic.category} official={topic.official} />
             <Text variant="callout" color="muted" align="center">
               {t('join.rules')}
             </Text>

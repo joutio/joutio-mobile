@@ -7,7 +7,7 @@ import { BubbleSlot } from '../molecules/bubble-slot'
 import { PlayerLink, PlayerName } from '../molecules/player-name'
 import type { MatchOutcome } from '../molecules/match-row'
 import { glyphLine, Text } from '../atoms/text'
-import { TopicChip, type TopicChipVisual } from '../molecules/topic-chip'
+import { TopicChip } from '../molecules/topic-chip'
 import { useTheme, type ThemeColors } from '../theme/theme-provider'
 import { tokens, type CategoryCode, type TierCode } from '../tokens.generated'
 import { t, useT } from '@/lib/i18n'
@@ -42,11 +42,13 @@ export interface ResultPlayer {
   onOpen?: () => void
 }
 
-export interface ResultHeaderProps extends TopicChipVisual {
+export interface ResultHeaderProps {
   outcome: MatchOutcome
   /** Sujet et univers sous l'issue. Absents sur un écran court ; très court, la barre du haut les porte. */
   topic?: string
   category?: CategoryCode
+  /** Sujet de l'équipe : badge officiel après son nom. */
+  official?: boolean
   me: ResultPlayer
   opponent: ResultPlayer
   /** `display: 'contents'` : l'écran espace lui-même l'issue et le face-à-face. */
@@ -108,7 +110,7 @@ function PlayerLabel({ player }: { player: ResultPlayer }) {
  * Issue, sujet, avatars, scores et manches de chaque joueur. Les scores réservent la place de 3 chiffres, calés
  * contre leur avatar ; leur taille suit la colonne centrale (48 pt au plus).
  */
-export function ResultHeader({ outcome, topic, category, pictogram, official, me, opponent, style }: ResultHeaderProps) {
+export function ResultHeader({ outcome, topic, category, official, me, opponent, style }: ResultHeaderProps) {
   const t = useT()
   const { colors } = useTheme()
   const tones = OUTCOMES()[outcome]
@@ -125,7 +127,7 @@ export function ResultHeader({ outcome, topic, category, pictogram, official, me
         <Text variant="hero" color={tones.tone} accessibilityRole="header">
           {tones.label}
         </Text>
-        {topic && category && <TopicChip topic={topic} category={category} pictogram={pictogram} official={official} style={{ maxWidth: TOPIC_MAX_WIDTH }} />}
+        {topic && category && <TopicChip topic={topic} category={category} official={official} style={{ maxWidth: TOPIC_MAX_WIDTH }} />}
       </View>
       <View style={{ alignSelf: 'stretch', gap: tokens.space[5] }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.space[4] }}>

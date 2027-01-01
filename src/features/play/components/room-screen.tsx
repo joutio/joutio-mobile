@@ -44,6 +44,7 @@ import {
 import { useSessionUserId } from '@/features/auth'
 import { useChat } from '@/features/chat'
 import { useShare } from '@/features/share'
+import { useBusyScreen } from '@/lib/busy'
 import { useT } from '@/lib/i18n'
 import { readServerNow, useServerClock } from '@/lib/realtime/server-clock'
 import { router } from '@/shared/navigation/router'
@@ -70,6 +71,7 @@ const FAILURE_TEXT = {
  * dans le salon tant que l'écran est ouvert (`useRoomPresence`).
  */
 export function RoomScreen() {
+  useBusyScreen()
   const { roomId, fromPush } = useLocalSearchParams<{ roomId: string; fromPush?: string }>()
   const t = useT()
   const { colors } = useTheme()
@@ -272,7 +274,7 @@ function Salon({
     >
       <View style={{ alignItems: 'center' }}>
         <View accessible accessibilityRole="header" accessibilityLabel={topic.name} style={{ maxWidth: '100%' }}>
-          <TopicChip topic={topic.name} category={topic.category} pictogram={topic.pictogramUrl ?? undefined} official={topic.official} />
+          <TopicChip topic={topic.name} category={topic.category} official={topic.official} />
         </View>
       </View>
       <RoomPlayers

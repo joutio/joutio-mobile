@@ -2,8 +2,9 @@ import { useSessionScreen } from '@joutio/client/account'
 import { moderationWaiting, useModerationHomeScreen } from '@joutio/client/moderation'
 import { Tabs } from 'expo-router/js-tabs'
 import type { ComponentProps } from 'react'
-import { HouseIcon, JoTabBar, LightningIcon, SquaresFourIcon, UserIcon, UsersThreeIcon, type Icon, useTheme } from '@/design-system'
-import { useShellScreen, useSomeoneSearching } from '@joutio/client/home'
+import { HouseIcon, JoTabBar, LightningIcon, ReadyPeek, SquaresFourIcon, UserIcon, UsersThreeIcon, type Icon, useReadyPeek, useTheme } from '@/design-system'
+import { useShellScreen } from '@joutio/client/home'
+import { PlayerSeekerCard, useMyQuickMatch } from '@/features/quick-match'
 import { useT, type MessageKey } from '@/lib/i18n'
 import { router } from '@/shared/navigation/router'
 
@@ -21,22 +22,34 @@ const ICONS = Object.fromEntries(TABS.map((tab) => [tab.name, tab.icon]))
 
 type TabBarProps = Omit<ComponentProps<typeof JoTabBar>, 'icons' | 'action'>
 
-/** La barre, et l'éclair au milieu : allumé quand quelqu'un cherche un adversaire. */
+/** La barre, et l'éclair au milieu : il ouvre Jouer, et un appui long rend partant ou non en montrant sa carte. */
 function TabBar(props: TabBarProps) {
   const t = useT()
-  const searching = useSomeoneSearching()
+  const mine = useMyQuickMatch()
+  const { hold, peek } = useReadyPeek({ ready: mine.ready, onToggle: mine.setReady })
+  const waiting = t(mine.waiting === 1 ? 'nav.playWaitingOne' : 'nav.playWaitingMany', { count: mine.waiting })
+  const readiness = mine.topic ? t('nav.playReadyOn', { topic: mine.topic.name }) : t('nav.playReadyRandom')
   return (
-    <JoTabBar
-      {...props}
-      icons={ICONS}
-      action={{
-        label: t('nav.play'),
-        icon: LightningIcon,
-        live: searching,
-        description: t(searching ? 'nav.playSearching' : 'nav.play'),
-        onPress: () => router.push('/quick-match'),
-      }}
-    />
+    <>
+      {mine.card && (
+        <ReadyPeek {...peek} ready={mine.ready}>
+          <PlayerSeekerCard seeker={mine.card} topic={mine.topic} />
+        </ReadyPeek>
+      )}
+      <JoTabBar
+        {...props}
+        icons={ICONS}
+        action={{
+          label: t('nav.play'),
+          icon: LightningIcon,
+          ready: mine.ready,
+          count: mine.waiting,
+          description: mine.ready ? readiness : mine.waiting > 0 ? waiting : t('nav.play'),
+          onPress: () => router.push('/quick-match'),
+          hold: mine.card ? hold : undefined,
+        }}
+      />
+    </>
   )
 }
 

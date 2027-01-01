@@ -33,6 +33,9 @@ export function useOpenNotification() {
         case 'room':
           router.push({ pathname: '/room/[roomId]', params: { roomId: target.id, fromPush: '1' } })
           return
+        case 'quick-match':
+          router.push('/quick-match')
+          return
         // Le résultat d'abord : le retour du chat y mène, et l'adversaire y voit le joueur présent.
         case 'chat':
           router.push({ pathname: '/result/[gameId]', params: { gameId: target.gameId } })

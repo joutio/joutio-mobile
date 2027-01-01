@@ -15,15 +15,17 @@ import { alpha } from '../theme/color'
 import { HAIRLINE } from '../theme/hairline'
 import { useTheme } from '../theme/theme-provider'
 import { tokens, type CategoryCode, type TierCode } from '../tokens.generated'
-import type { TopicChipVisual } from './topic-chip'
 import { TopicName } from './topic-name'
 
 /** Le sujet que le joueur a choisi. */
-type ChosenTopic = TopicChipVisual & {
+type ChosenTopic = {
   topic: string
   category: CategoryCode
   /** Bannière du sujet. Absente : son pictogramme, puis la couleur et l'icône de l'univers. */
   banner?: string
+  pictogram?: string
+  /** Sujet de l'équipe : badge officiel après son nom. */
+  official?: boolean
 }
 
 /** Sans `topic`, le sujet est au hasard : il n'est tiré qu'au début de la partie, la carte n'en montre donc rien. */
@@ -44,8 +46,8 @@ export type SeekerCardProps = (ChosenTopic | RandomTopic) & {
   games: string
   /** Elo gagné en cas de victoire. */
   stake: number
-  /** Secondes avant la fin de sa recherche. */
-  seconds: number
+  /** Secondes avant la fin de sa recherche. Absentes : il est partant, sans décompte. */
+  seconds?: number
   /** Durée d'une recherche, pour l'anneau. */
   total?: number
   /** Bonus d'XP de cette partie, déjà composé (« XP +50 % »). */
@@ -182,12 +184,14 @@ export function SeekerCard({
               </Text>
             </View>
           )}
-          <View style={[headerPill, { marginLeft: 'auto' }]}>
-            <TimerRing seconds={seconds} total={total} color={colors.onMedia} />
-            <Text variant="callout" weight="600" color="onMedia" style={{ fontVariant: ['tabular-nums'] }}>
-              {seconds} s
-            </Text>
-          </View>
+          {seconds !== undefined && (
+            <View style={[headerPill, { marginLeft: 'auto' }]}>
+              <TimerRing seconds={seconds} total={total} color={colors.onMedia} />
+              <Text variant="callout" weight="600" color="onMedia" style={{ fontVariant: ['tabular-nums'] }}>
+                {seconds} s
+              </Text>
+            </View>
+          )}
         </View>
         <View style={{ gap: tokens.space[2] }}>
           {topic !== undefined && category ? (

@@ -30,6 +30,7 @@ const ICONS: Record<NotificationType, Icon> = {
   CHALLENGE_DECLINED: XIcon,
   CHALLENGE_ACCEPTED: CheckIcon,
   WIZZ: LightningIcon,
+  OPPONENT_WAITING: LightningIcon,
   CHAT_MESSAGE: ChatCircleIcon,
   QUESTION_REPORTED: FlagIcon,
   TOPIC_UNPUBLISHED: WarningIcon,

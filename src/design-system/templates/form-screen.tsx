@@ -2,6 +2,7 @@ import { useCallback, useContext, useRef, type ReactNode, type Ref } from 'react
 import { Keyboard, ScrollView, View, type ScrollViewInstance, type ViewInstance } from 'react-native'
 import { createTabList } from 'react-native-collapsible-tabs-native'
 import { useKeyboardState } from 'react-native-keyboard-controller'
+import { useBusyScreen } from '@/lib/busy'
 import { FieldRevealContext } from '../lib/field-reveal'
 import { KeyboardGapContext } from '../lib/keyboard-gap'
 import { withActivePageScrollsToTop } from '../lib/tab-page'
@@ -105,6 +106,7 @@ export function FormScreen<T extends string>({
   fieldToolbar = false,
   children,
 }: FormScreenProps<T>) {
+  useBusyScreen()
   return (
     <Screen
       title={title}

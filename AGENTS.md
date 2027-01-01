@@ -92,7 +92,7 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
   - La barre reste sur toute la consultation (piles `(tabs)/*`) ; les **tâches ciblées** et le plein
     écran vivent dans `(app)` et la recouvrent : duel, matchmaking, salon, résultat, éditeurs,
     atelier, suppression de compte, modération.
-  - **L'éclair** (`action` de `BottomNav`) : une action, jamais un onglet ; il ouvre `/quick-match` et suit `useSomeoneSearching`, lu dans la barre, pas dans le layout.
+  - **L'éclair** (`action` de `BottomNav`) : une action, jamais un onglet ; l'appui court ouvre `/quick-match`, l'appui long (`useHold`, `ReadyPeek`) rend partant ou non. Son état est lu dans la barre, pas dans le layout.
   - La scène descend de 44 pt derrière la barre (`BOTTOM_NAV_OVERLAP`), pour se voir dans l'encoche de l'éclair. `useBottomInset()` donne la place basse à réserver, dans
     les onglets comme ailleurs (zone sûre) : déjà comptée par `Screen`, `ParallaxScreen`, `CollapsibleTabsScreen`. Une liste portée par l'écran (`scroll={false}`) la rend elle-même en fin de
     contenu (`ScrollEndContext`) : toujours `LoadMoreScrollView`, `TabScrollView`, `TabList` ou `TabFlashList` ; un `ScrollView` nu dans un onglet ajoute `useBottomInset()`.
@@ -231,9 +231,11 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
   ferme sur la recherche sans montrer le salon (`VersusTransitionHost`, `useRoomDuel`) et reste jusqu'au départ (`stays`), puis
   s'ouvre sur l'annonce de la manche 1 (`release` ; `handOver` par l'arène seulement si elle arrive en retard) ; adversaire absent ou échec, il
   s'ouvre sur « Duel abandonné » (`/matchmaking/aborted`), qui lit la raison sur le salon (`duelAbortOf`, sur la partie s'il y en a une). Contre le robot (fiche, résultat, « S'entraîner » pendant ou après une recherche, que `useSearchStop` annule d'abord), même chemin : `startFromRoom`.
-- **Jouer** (`quick-match-screen`, `/quick-match`) : ceux qui cherchent (`useSearchesScreen`) en cartes (`useSeekerDeck`, `SwipeDeck`). Une carte choisie montre l'adversaire trouvé sur le même écran
-  (`MatchmakingStage`, la scène partagée avec la recherche), puis `startFromRoom`. Sujet `null` : au hasard, sans entraînement ni défi. Retour d'iOS par le bord seulement
+- **Jouer** (`quick-match-screen`, `/quick-match`) : ceux qui attendent (`useSearchesScreen`) en cartes (`useSeekerDeck`, `SwipeDeck`). Une carte choisie montre l'adversaire trouvé sur le même écran
+  (`FoundMatch`, sur `MatchmakingStage`, la scène partagée avec la recherche), puis `startFromRoom`. Sujet `null` : au hasard, sans entraînement ni défi. Retour d'iOS par le bord seulement
   (`fullScreenGestureEnabled: false`) : au milieu, glisser à droite joue.
+- **Partie rapide** (`features/quick-match`) : `useMyQuickMatch` dit et change si le joueur est partant. `QuickMatchHost`, dans le layout `(app)`, suit la partie dans toute l'app et ouvre l'adversaire
+  depuis l'éclair (`FromBolt`). Un écran qui occupe le joueur appelle `useBusyScreen()` (`lib/busy` ; déjà dans `FormScreen`) ; `lib/touches` dit chaque toucher. App quittée : le push `OPPONENT_WAITING` ramène à Jouer.
 - **Départ d'un duel** : même chemin depuis un salon visible (défi, lien partagé). `useRoomDuel`, et l'arène après un
   rechargement (`useDuelReady`), disent le joueur prêt une fois le « VS » en place, le duel lu et la première image
   chargée (`loadImage`) ; partie annulée faute de préparation (`PLAYERS_NOT_READY`) : « Duel abandonné ».

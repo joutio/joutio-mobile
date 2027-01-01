@@ -222,7 +222,6 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
                     outcome={cancelled ? 'draw' : outcome}
                     topic={compact ? undefined : topicName}
                     category={topic.category}
-                    pictogram={topic.pictogramUrl ?? undefined}
                     official={topic.official}
                     me={{
                       name: myName,

@@ -129,13 +129,14 @@ Les entrées de la boîte de réception, les toasts et les push utilisent la mê
 | CHALLENGE_RECEIVED (dont revanche) | Défis |
 | CHALLENGE_ACCEPTED, CHALLENGE_DECLINED | Aucun : informative, marquée lue |
 | WIZZ | Salle ; elle décide ensuite du passage vers le duel |
+| OPPONENT_WAITING | Jouer ; revenir suffit à remontrer sa carte |
 | QUESTION_REPORTED | Modération du sujet, onglet Signalements |
 | TOPIC_UNPUBLISHED | Édition du sujet |
 | TOPIC_MEMBER_ADDED | Le sujet dans l'atelier (`sourceId`) |
 | ACCOUNT_SUSPENDED | Session suspendue |
 | PLAYER_REGISTERED (staff) | Fiche du nouveau joueur (`sourceId`) |
 
-Les push sont limités à CHALLENGE_RECEIVED, WIZZ, TOPIC_MEMBER_ADDED, CHAT_MESSAGE et, pour le staff, PLAYER_REGISTERED.
+Les push sont limités à CHALLENGE_RECEIVED, WIZZ, OPPONENT_WAITING, TOPIC_MEMBER_ADDED, CHAT_MESSAGE et, pour le staff, PLAYER_REGISTERED.
 Une cible absente ou expirée affiche une explication puis Défis pour une invitation, ou l’inbox sinon.
 Une lecture initiale vérifie les cibles joueur/auteur ; un échec réseau propose de réessayer via l’inbox.
 

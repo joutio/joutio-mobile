@@ -1,6 +1,7 @@
 import { ActiveGameBanner, BannerGameWatch } from '@/features/play/components/active-game-banner'
 import { SearchTransitionHost } from '@/features/play/components/search-transition'
 import { IncomingRematch } from '@/features/play/components/incoming-rematch'
+import { QuickMatchHost } from '@/features/play/components/quick-match-host'
 import { useSessionScreen } from '@joutio/client/account'
 import { Stack } from 'expo-router'
 import { useRef, useState } from 'react'
@@ -11,6 +12,7 @@ import { AcceptedChallengeRuntime } from '@/features/challenges/accepted-challen
 import { NotificationsRuntime } from '@/features/notifications/components/notifications-runtime'
 import { ArrivalsRuntime } from '@/features/social/components/arrivals-runtime'
 import { PremiumHost } from '@/features/premium/premium-host'
+import { touched } from '@/lib/touches'
 import { ConnectionBanner } from '@/shared/components/connection-banner'
 import { useConnectionBanner } from '@/shared/hooks/use-connection-banner'
 
@@ -29,7 +31,7 @@ export default function AppLayout() {
   const lastConnection = useRef(connection.state)
   if (connection.state !== 'hidden') lastConnection.current = connection.state
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors.bg }}>
+    <View style={{ flex: 1, backgroundColor: theme.colors.bg }} onTouchStart={touched}>
       {/* La bande est choisie ici et portée par chaque écran, en tête de sa mise en page (`TopBannerFrame`). */}
       <TopBannerProvider
         kind={kind}
@@ -71,6 +73,8 @@ export default function AppLayout() {
       </TopBannerProvider>
       {/* Transition « Défier le monde », au-dessus de la fiche puis de la recherche. */}
       <SearchTransitionHost />
+      {/* Partie rapide : l'adversaire qui choisit le joueur, au-dessus de tout écran, sous le face-à-face qui suit. */}
+      <QuickMatchHost />
       <VersusTransitionHost />
       <BannerGameWatch onChange={setBannerGame} />
       {/* Toasts des notifications reçues ; la pastille suit l'écran de la coque. */}

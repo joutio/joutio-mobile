@@ -44,6 +44,7 @@ test('validates payloads and only accepts known notification types', () => {
   assert.deepEqual(targets.parsePushNotice(notice), notice)
   assert.deepEqual(targets.parsePushNotice({ ...notice, type: 'TOPIC_MEMBER_ADDED' }), { ...notice, type: 'TOPIC_MEMBER_ADDED' })
   assert.deepEqual(targets.parsePushNotice({ ...notice, type: 'PLAYER_REGISTERED' }), { ...notice, type: 'PLAYER_REGISTERED' })
+  assert.deepEqual(targets.parsePushNotice({ ...notice, type: 'OPPONENT_WAITING' }), { ...notice, type: 'OPPONENT_WAITING' })
   const message = { ...notice, type: 'CHAT_MESSAGE', roomId: 'r' }
   assert.deepEqual(targets.parsePushNotice(message), message)
   assert.equal(targets.parsePushNotice({ ...message, roomId: {} }), null)

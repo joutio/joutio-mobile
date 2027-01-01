@@ -6,11 +6,14 @@ import { PULL_HAPTIC_REST, pullHapticStep, type PullTick } from './pull-haptic-s
 
 const NAMES: Record<PullTick, HapticName> = { selection: 'selection', light: 'light', medium: 'medium', armed: 'heavy', disarm: 'selection' }
 
+/** Joue un cran : tiré pour rafraîchir, ou appui long. */
+export const playPullTick = (tick: PullTick) => haptic(NAMES[tick])
+
 /** Joue un cran, et retient dans `felt` si l'armement est ressenti. */
 function playTick(tick: PullTick, felt: RefObject<boolean>) {
   if (tick === 'armed') felt.current = true
   if (tick === 'disarm') felt.current = false
-  haptic(NAMES[tick])
+  playPullTick(tick)
 }
 
 /**

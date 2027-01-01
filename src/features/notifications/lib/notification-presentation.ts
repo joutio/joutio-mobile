@@ -15,6 +15,8 @@ export function notificationTitle(notification: Pick<NotificationItem, 'type' | 
       return t('notifications.accepted', { name })
     case 'WIZZ':
       return t('notifications.wizz', { name })
+    case 'OPPONENT_WAITING':
+      return t('notifications.opponentWaiting', { name })
     case 'CHAT_MESSAGE':
       return notification.emote ? t('notifications.emote', { name }) : t('notifications.message', { name, message: messageText(notification, t) })
     case 'QUESTION_REPORTED':

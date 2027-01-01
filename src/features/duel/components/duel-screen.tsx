@@ -1,3 +1,4 @@
+import { useBusyScreen } from '@/lib/busy'
 import { toastError } from '@/lib/errors'
 import {
   LATE_JOIN_MS,
@@ -98,6 +99,7 @@ const Held = memo(
  * (`sceneAt`) : face-à-face → manche → question → révélation → … → résultat. Le retour système ouvre l'abandon.
  */
 export function DuelScreen() {
+  useBusyScreen()
   const t = useT()
   const { gameId } = useLocalSearchParams<{ gameId: string }>()
   useServerClock()
@@ -192,7 +194,7 @@ export function DuelScreen() {
     if (abandoned) router.back()
   }, [abandoned])
 
-  const { topic, category, pictogram, official, myName, opponentName, mySeat, opponentSeat, versus: faces } = useDuelFaces(duel)
+  const { topic, category, official, myName, opponentName, mySeat, opponentSeat, versus: faces } = useDuelFaces(duel)
   // Arrivé par le salon : le face-à-face est joué par la transition, au-dessus des écrans.
   const introduced = useVersusTransition((state) => state.played === gameId)
   // Partie relue sans transition (rechargement) : c'est le face-à-face de l'arène qui dit quand le joueur est prêt.
@@ -345,7 +347,6 @@ export function DuelScreen() {
             total={ROUNDS}
             topic={topic}
             category={category}
-            pictogram={pictogram}
             official={official}
             results={results}
             bonus={isBonusRound(introRound)}

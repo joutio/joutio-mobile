@@ -1,7 +1,19 @@
 import type { BottomTabBarProps } from 'expo-router/js-tabs'
-import { View, type StyleProp, type ViewStyle } from 'react-native'
+import { useEffect } from 'react'
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
+import Animated, {
+  Easing,
+  ReduceMotion,
+  useAnimatedProps,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withRepeat,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import Svg, { Path } from 'react-native-svg'
+import Svg, { Circle, Path } from 'react-native-svg'
 import type { Icon } from '../icons'
 import { CountBadge } from '../atoms/count-badge'
 import { PressableScale } from '../atoms/pressable-scale'
@@ -10,6 +22,8 @@ import { useTheme } from '../theme/theme-provider'
 import { tokens } from '../tokens.generated'
 import { GlassBackground } from '../atoms/glass'
 import { useT } from '@/lib/i18n'
+import { useReducedMotion } from '../motion'
+import { useHold, type Hold } from '../lib/use-hold'
 import { BOTTOM_NAV_HEIGHT, BOTTOM_NAV_OVERLAP, BOTTOM_NAV_RISE } from '../lib/tab-bar-inset'
 
 /** Même géométrie sur iOS et Android, celle du lab (`navigation.md` § BottomNav) ; seule la zone sûre basse diffère. */
@@ -29,11 +43,15 @@ export interface BottomNavItem<K extends string> {
 export interface BottomNavAction {
   label: string
   icon: Icon
-  /** En jaune quand il se passe quelque chose, en gris sinon. Il se touche dans les deux cas. */
-  live: boolean
-  /** Lu à la place du libellé par un lecteur d'écran (« Jouer, quelqu'un cherche un adversaire »). */
+  /** Le joueur est partant : l'éclair clignote, du jaune au gris. Gris sinon. */
+  ready?: boolean
+  /** Joueurs qui attendent un adversaire, en pastille ; absente à 0. */
+  count?: number
+  /** Lu à la place du libellé par un lecteur d'écran (« Jouer, 3 joueurs attendent »). */
   description: string
   onPress: () => void
+  /** Appui long ; ce qu'il fait doit aussi se trouver sur l'écran que l'appui court ouvre. */
+  hold?: Hold
 }
 
 export interface BottomNavProps<K extends string> {
@@ -79,17 +97,48 @@ function NotchedBackground() {
   )
 }
 
-/** L'éclair, dans l'encoche. Sa cible couvre le disque entier, qui dépasse des onglets. */
-function CenterAction({ label, icon: IconComponent, live, description, onPress }: BottomNavAction) {
+const AnimatedCircle = Animated.createAnimatedComponent(Circle)
+const HOLD_RADIUS = DISC / 2 + DISC_RING / 2
+const HOLD_LENGTH = 2 * Math.PI * HOLD_RADIUS
+
+/** Partant, l'éclair tient un instant chaque couleur, et passe de l'une à l'autre (`jo-ready` du lab). */
+const BLINK_HOLD_MS = 240
+const BLINK_MS = 560
+
+/** L'éclair jaune, par-dessus le gris : il s'efface et revient. Fixe sous mouvement réduit. */
+function ReadyBolt({ icon: IconComponent }: Pick<BottomNavAction, 'icon'>) {
+  const { colors, radius } = useTheme()
+  const reduced = useReducedMotion()
+  const opacity = useSharedValue(1)
+  useEffect(() => {
+    opacity.value = 1
+    if (reduced) return
+    const fade = (to: number) =>
+      withDelay(BLINK_HOLD_MS, withTiming(to, { duration: BLINK_MS, easing: Easing.inOut(Easing.ease), reduceMotion: ReduceMotion.Never }))
+    opacity.value = withRepeat(withSequence(fade(0), fade(1)), -1)
+  }, [opacity, reduced])
+  const style = useAnimatedStyle(() => ({ opacity: opacity.value }))
+  return (
+    <Animated.View
+      style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', borderRadius: radius.full, backgroundColor: colors.accent }, style]}
+    >
+      <IconComponent size={28} weight="fill" color={colors.onAccent} />
+    </Animated.View>
+  )
+}
+
+/** L'éclair, dans l'encoche ; un appui long remplit sa bordure. Sa cible couvre le disque entier, qui dépasse des onglets. */
+function CenterAction({ label, icon: IconComponent, ready = false, count = 0, description, onPress, hold }: BottomNavAction) {
   const { colors, radius } = useTheme()
   const ring = DISC + 2 * DISC_RING
+  const { holding, progress, handlers } = useHold({ onPress, hold })
+  const arc = useAnimatedProps(() => ({ strokeDashoffset: HOLD_LENGTH * (1 - progress.value) }))
   return (
     <PressableScale
       accessibilityRole="button"
       accessibilityLabel={description}
       pressedScale={0.94}
-      haptic="selection"
-      onPress={onPress}
+      {...handlers}
       style={{ flex: 1, height: BOTTOM_NAV_HEIGHT + BOTTOM_NAV_RISE, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 18 }}
     >
       <View
@@ -107,6 +156,20 @@ function CenterAction({ label, icon: IconComponent, live, description, onPress }
         }}
       >
         <GlassBackground />
+        {holding && (
+          <Svg width={ring} height={ring} style={{ position: 'absolute', transform: [{ rotate: '-90deg' }] }}>
+            <AnimatedCircle
+              cx={ring / 2}
+              cy={ring / 2}
+              r={HOLD_RADIUS}
+              fill="none"
+              stroke={colors.accent}
+              strokeWidth={DISC_RING}
+              strokeDasharray={HOLD_LENGTH}
+              animatedProps={arc}
+            />
+          </Svg>
+        )}
         <View
           style={{
             width: DISC,
@@ -114,13 +177,15 @@ function CenterAction({ label, icon: IconComponent, live, description, onPress }
             borderRadius: radius.full,
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: live ? colors.accent : colors.raised,
+            backgroundColor: colors.raised,
           }}
         >
-          <IconComponent size={28} weight="fill" color={live ? colors.onAccent : colors.muted} />
+          <IconComponent size={28} weight="fill" color={colors.muted} />
+          {ready && <ReadyBolt icon={IconComponent} />}
         </View>
       </View>
-      <Text variant="caption" weight={live ? '600' : undefined} color={live ? 'text' : 'muted'} numberOfLines={1}>
+      <CountBadge count={count} outlined style={{ position: 'absolute', top: -1, left: '50%', marginLeft: 10 }} />
+      <Text variant="caption" weight={ready ? '600' : undefined} color={ready ? 'text' : 'muted'} numberOfLines={1}>
         {label}
       </Text>
     </PressableScale>

@@ -46,7 +46,6 @@ export function IncomingRematch() {
         src={playerAvatar(request.challenger)}
         topic={request.topic.name}
         category={request.topic.category}
-        pictogram={request.topic.pictogramUrl ?? undefined}
         official={request.topic.official}
         seconds={seconds}
         accepting={accept.isPending}

@@ -1,18 +1,7 @@
 import { useConnectionStatus } from '@joutio/client/core'
-import { countryFlag, countryName } from '@joutio/client/core/geo'
-import {
-  searchRefusalOf,
-  searchSecondsOf,
-  useCancelRoom,
-  useRoomScreen,
-  useSearchesScreen,
-  useSeekerDeck,
-  winRateOf,
-  type SearchItem,
-} from '@joutio/client/game'
-import { titleLabel } from '@joutio/client/topics'
+import { searchRefusalOf, searchSecondsOf, useSearchesScreen, useSeekerDeck, waitingPlayersOf, type WaitingPlayer } from '@joutio/client/game'
 import { useNavigation } from 'expo-router'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ScrollView, View } from 'react-native'
 import {
   BottomActions,
@@ -24,137 +13,77 @@ import {
   RandomTopicRow,
   Screen,
   SectionHeader,
-  SeekerCard,
   SwipeDeck,
   SwipeDeckSkeleton,
+  Switch,
   Text,
   toast,
   tokens,
   TopicRow,
-  useToastSuppression,
+  useTheme,
   WarningCircleIcon,
   WifiSlashIcon,
 } from '@/design-system'
-import { useVersusTransition } from '@/features/duel/lib/versus-transition'
-import { formatNumber } from '@/features/topic/lib/format'
+import { PlayerSeekerCard, useMyQuickMatch } from '@/features/quick-match'
 import { TopicPickerSheet } from '@/features/topics/components/topic-picker-sheet'
 import { errorText, toastError } from '@/lib/errors'
-import { currentLanguage, useT } from '@/lib/i18n'
+import { useT, type MessageKey } from '@/lib/i18n'
 import { useServerClock } from '@/lib/realtime/server-clock'
 import { useOnline } from '@/shared/hooks/use-online'
 import { router } from '@/shared/navigation/router'
 import { playerAvatar } from '@/shared/utils/avatar'
 import { tierOf } from '@/shared/utils/tier'
-import { useStartMatchmaking } from '../hooks/use-play'
-import { MatchmakingStage } from './matchmaking-stage'
+import { FoundMatch } from './found-match'
 
-/** La carte d'un joueur qui cherche. */
-function Seeker({ search, secondsLeft }: { search: SearchItem; secondsLeft: number }) {
-  const language = currentLanguage()
-  const { topic, player: seeker } = search
-  const { player, rating, country } = seeker
-  const winRate = winRateOf(search)
-  const card = {
-    name: player.pseudonym,
-    src: playerAvatar(player),
-    tier: tierOf(rating ?? 0),
-    rating: rating ?? 0,
-    country: country ? `${countryFlag(country)} ${countryName(country, language)}` : undefined,
-    title: search.title ? titleLabel(search.title, language) : undefined,
-    wins: winRate === null ? '–' : new Intl.NumberFormat(language, { style: 'percent', maximumFractionDigits: 0 }).format(winRate),
-    games: formatNumber(search.duels),
-    stake: search.ratingToWin,
-    seconds: secondsLeft,
-    total: searchSecondsOf(search) ?? undefined,
-  }
-  return topic ? (
-    <SeekerCard
-      {...card}
-      topic={topic.name}
-      category={topic.category}
-      banner={topic.bannerUrl ?? undefined}
-      pictogram={topic.pictogramUrl ?? undefined}
-      official={topic.official}
-    />
-  ) : (
-    <SeekerCard {...card} />
-  )
-}
+type Found = { roomId: string; player: WaitingPlayer }
 
-/** La pile finie : plus de carte, la page elle-même. Ce qui se passe, puis de quoi continuer tout de suite. */
-function AfterDeck({ title, description, children }: { title: string; description: string; children: ReactNode }) {
-  return (
-    <ScrollView
-      showsVerticalScrollIndicator={false}
-      contentContainerStyle={{ gap: tokens.space[5], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[3], paddingBottom: tokens.space[6] }}
-    >
-      <View style={{ gap: tokens.space[2] }}>
-        <SectionHeader title={title} />
-        <Text variant="callout" color="muted">
-          {description}
-        </Text>
-      </View>
-      <ListGroup surface="surface">{children}</ListGroup>
-    </ScrollView>
-  )
-}
-
-type Found = { roomId: string; search: SearchItem }
-
-/** Le joueur choisi, avant le face-à-face : la partie s'annule encore. Au hasard, le sujet est celui que le salon a tiré. */
-function FoundMatch({ roomId, search, onCancelled }: Found & { onCancelled: () => void }) {
-  const t = useT()
-  useToastSuppression()
+/** Le joueur choisi. Comme pendant une recherche : on annule la partie par son bouton, pas en quittant l'écran d'un geste. */
+function Chosen({ roomId, player, onCancelled }: Found & { onCancelled: () => void }) {
   const navigation = useNavigation()
-  // Comme pendant une recherche : on annule la partie par son bouton, pas en quittant l'écran d'un geste.
   useEffect(() => {
     navigation.setOptions({ gestureEnabled: false })
     return () => navigation.setOptions({ gestureEnabled: true })
   }, [navigation])
-  const room = useRoomScreen(roomId)
-  const startFromRoom = useVersusTransition((versus) => versus.startFromRoom)
-  const cancel = useCancelRoom()
-  return (
-    <MatchmakingStage
-      found
-      topic={search.topic ?? room.data?.topic ?? null}
-      opponent={search.player}
-      cancelling={cancel.isPending || cancel.isSuccess}
-      onCancelMatch={() => cancel.mutate({ path: { roomId } }, { onSuccess: onCancelled, onError: (error) => toastError(error, t('mm.cancelMatchFailed')) })}
-      onSettled={() => startFromRoom(roomId, { replace: true })}
-    />
-  )
+  return <FoundMatch roomId={roomId} opponent={player.seeker.player} topic={player.topic} replace onCancelled={onCancelled} />
+}
+
+/** Ce que je suis, et combien attendent avec moi. */
+function statusOf(ready: boolean, others: number): MessageKey {
+  if (others === 0) return ready ? 'quickMatch.readyAlone' : 'quickMatch.notReady'
+  if (ready) return others === 1 ? 'quickMatch.readyOne' : 'quickMatch.readyMany'
+  return others === 1 ? 'quickMatch.one' : 'quickMatch.many'
 }
 
 /**
- * Jouer (`jouer.md`, lab `jouer.tsx`), ouvert par l'éclair de la barre : les joueurs qui cherchent en ce moment, en cartes à
- * glisser ; à défaut, sa propre recherche. Choisir un joueur ouvre son salon : l'adversaire trouvé, puis le face-à-face.
+ * Jouer (`jouer.md`, lab `jouer.tsx`), ouvert par l'éclair de la barre : mon annonce en haut (mon sujet, et si je suis partant), puis ceux
+ * qui attendent un adversaire, en cartes à glisser ; seul, ma propre carte. Choisir un joueur ouvre son salon : l'adversaire, puis le face-à-face.
  */
 export function QuickMatchScreen() {
   const t = useT()
+  const { colors, radius } = useTheme()
   useServerClock()
   const online = useOnline()
   const offline = useConnectionStatus() === 'offline' || !online
   const screen = useSearchesScreen()
-  const launch = useStartMatchmaking()
+  const mine = useMyQuickMatch()
   const [found, setFound] = useState<Found | null>(null)
   const [picking, setPicking] = useState(false)
-  const deck = useSeekerDeck(screen.data?.searches ?? [], {
-    onFound: (roomId, search) => setFound({ roomId, search }),
-    onRefused: (error, search) => {
+  const players = useMemo(() => (screen.data ? waitingPlayersOf(screen.data) : []), [screen.data])
+  const deck = useSeekerDeck(players, {
+    onFound: (roomId, player) => setFound({ roomId, player }),
+    onRefused: (error, { seeker }) => {
       const refusal = searchRefusalOf(error.type)
-      if (refusal) toast.info(t(refusal === 'TAKEN' ? 'quickMatch.taken' : 'quickMatch.over', { name: search.player.player.pseudonym }))
+      if (refusal) toast.info(t(refusal === 'TAKEN' ? 'quickMatch.taken' : 'quickMatch.over', { name: seeker.player.player.pseudonym }))
       else toastError(error, t('play.matchmakingError'))
     },
   })
 
-  if (found) return <FoundMatch {...found} onCancelled={() => setFound(null)} />
+  if (found) return <Chosen {...found} onCancelled={() => setFound(null)} />
 
   const failed = offline || (screen.isError && !screen.data)
   // Le choix est parti sans carte dessous : la pile attend sa réponse.
-  const loading = !failed && (screen.isPending || (deck.choosing && deck.cards.length === 0))
-  const count = failed ? 0 : deck.searching.length
-  const search = (topicId: string | null) => launch.mutate(topicId, { intro: true, onSuccess: () => setPicking(false) })
+  const loading = !failed && (screen.isPending || !mine.known || (deck.choosing && deck.cards.length === 0))
+  const others = failed ? 0 : deck.waiting.length
 
   const actions = () => {
     if (!failed && (loading || deck.cards.length > 0))
@@ -168,24 +97,15 @@ export function QuickMatchScreen() {
           </Button>
         </View>
       )
-    if (count > 0)
-      return (
-        <View style={{ flexDirection: 'row', gap: tokens.space[3] }}>
-          <Button style={{ flex: 2 }} variant="gray" tone="neutral" onPress={() => deck.review()}>
-            {t('quickMatch.review')}
-          </Button>
-          {/* Sans icône : à deux sur la ligne, le libellé prend toute la largeur d'un petit écran. */}
-          <Button style={{ flex: 3 }} onPress={() => setPicking(true)}>
-            {t('quickMatch.launch')}
-          </Button>
-        </View>
-      )
     return (
-      <Button full icon={LightningIcon} disabled={offline} onPress={() => setPicking(true)}>
-        {t('quickMatch.launch')}
-      </Button>
+      others > 0 && (
+        <Button full variant="gray" tone="neutral" onPress={() => deck.review()}>
+          {t('quickMatch.review')}
+        </Button>
+      )
     )
   }
+  const buttons = actions()
 
   const content = () => {
     if (offline) return <EmptyState icon={WifiSlashIcon} title={t('quickMatch.offlineTitle')} description={t('quickMatch.offlineText')} />
@@ -209,7 +129,10 @@ export function QuickMatchScreen() {
         <View style={{ flex: 1 }} pointerEvents={deck.choosing ? 'none' : 'auto'}>
           <SwipeDeck
             style={{ flex: 1 }}
-            cards={deck.cards.map((card) => ({ key: card.search.matchmakingId, content: <Seeker {...card} /> }))}
+            cards={deck.cards.map(({ player, secondsLeft }) => ({
+              key: player.key,
+              content: <PlayerSeekerCard seeker={player.seeker} topic={player.topic} secondsLeft={secondsLeft} total={searchSecondsOf(player) ?? undefined} />,
+            }))}
             labels={{ left: t('quickMatch.pass'), right: t('quickMatch.play') }}
             exit={deck.exit}
             onRelease={deck.onRelease}
@@ -217,64 +140,114 @@ export function QuickMatchScreen() {
           />
         </View>
       )
-    if (count > 0)
+    if (others > 0)
       return (
-        <AfterDeck title={t('quickMatch.seenTitle')} description={t('quickMatch.seenText')}>
-          {deck.searching.map(({ search: seen, secondsLeft }, index) => (
-            // Toucher la ligne remet sa carte dans la pile.
-            <PlayerRow
-              key={seen.matchmakingId}
-              name={seen.player.player.pseudonym}
-              premium={seen.player.player.premium}
-              src={playerAvatar(seen.player.player)}
-              tier={tierOf(seen.player.rating ?? 0)}
-              sub={seen.topic?.name ?? t('ds.randomTopic')}
-              trail={t('ds.seconds', { value: secondsLeft })}
-              last={index === count - 1}
-              onPress={() => deck.review(seen.matchmakingId)}
-            />
-          ))}
-        </AfterDeck>
+        // La pile finie : plus de carte, la page elle-même.
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{ gap: tokens.space[5], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[3], paddingBottom: tokens.space[6] }}
+        >
+          <View style={{ gap: tokens.space[2] }}>
+            <SectionHeader title={t('quickMatch.seenTitle')} />
+            <Text variant="callout" color="muted">
+              {t('quickMatch.seenText')}
+            </Text>
+          </View>
+          <ListGroup surface="surface">
+            {deck.waiting.map(({ player, secondsLeft }, index) => (
+              // Toucher la ligne remet sa carte dans la pile.
+              <PlayerRow
+                key={player.key}
+                name={player.seeker.player.player.pseudonym}
+                premium={player.seeker.player.player.premium}
+                src={playerAvatar(player.seeker.player.player)}
+                tier={tierOf(player.seeker.player.rating ?? 0)}
+                sub={player.topic?.name ?? t('ds.randomTopic')}
+                trail={secondsLeft === null ? undefined : t('ds.seconds', { value: secondsLeft })}
+                last={index === others - 1}
+                onPress={() => deck.review(player.key)}
+              />
+            ))}
+          </ListGroup>
+        </ScrollView>
       )
-    const topics = screen.data?.topics ?? []
     return (
-      <AfterDeck title={t('quickMatch.emptyTitle')} description={t('quickMatch.emptyText')}>
-        <RandomTopicRow last={topics.length === 0} disabled={launch.isPending} onPress={() => search(null)} />
-        {topics.map((topic, index) => (
-          <TopicRow
-            key={topic.topicId}
-            title={topic.name}
-            official={topic.official}
-            category={topic.category}
-            pictogram={topic.pictogramUrl ?? undefined}
-            image={topic.bannerUrl ?? undefined}
-            last={index === topics.length - 1}
-            disabled={launch.isPending}
-            onPress={() => search(topic.topicId)}
-          />
-        ))}
-      </AfterDeck>
+      <View
+        style={{
+          flex: 1,
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: tokens.space[4],
+          paddingHorizontal: tokens.space[5],
+          paddingTop: tokens.space[3],
+          paddingBottom: tokens.space[5],
+        }}
+      >
+        {mine.card && (
+          <View style={{ width: '100%', maxWidth: 392, flexShrink: 1, flexBasis: 432, opacity: mine.ready ? 1 : 0.4 }}>
+            <PlayerSeekerCard seeker={mine.card} topic={mine.topic} />
+          </View>
+        )}
+        <Text variant="callout" color="muted" align="center">
+          {t(mine.ready ? 'quickMatch.mine' : 'quickMatch.mineOff')}
+        </Text>
+      </View>
     )
   }
 
+  const row = { last: true, style: { flex: 1 }, onPress: () => setPicking(true) }
   return (
     <Screen
       scroll={false}
       compact
       title={t('quickMatch.title')}
-      subtitle={count > 0 ? t(count > 1 ? 'quickMatch.many' : 'quickMatch.one', { count }) : undefined}
+      subtitle={loading || failed ? undefined : t(statusOf(mine.ready, others), { count: others })}
       back={t('nav.home')}
       onBack={() => router.back()}
-      bottomBar={<BottomActions>{actions()}</BottomActions>}
+      sticky={
+        <View style={{ paddingHorizontal: tokens.space[5], paddingVertical: tokens.space[3] }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              overflow: 'hidden',
+              paddingRight: tokens.space[5],
+              borderRadius: radius.lg,
+              backgroundColor: colors.surface,
+            }}
+          >
+            {mine.topic ? (
+              <TopicRow
+                {...row}
+                title={mine.topic.name}
+                category={mine.topic.category}
+                official={mine.topic.official}
+                pictogram={mine.topic.pictogramUrl ?? undefined}
+                image={mine.topic.bannerUrl ?? undefined}
+                sub={t('quickMatch.topicText')}
+              />
+            ) : (
+              <RandomTopicRow {...row} sub={t('quickMatch.randomText')} />
+            )}
+            <Switch checked={mine.ready} onChange={mine.setReady} loading={mine.pending} disabled={offline || !mine.known} label={t('quickMatch.ready')} />
+          </View>
+        </View>
+      }
+      bottomBar={buttons ? <BottomActions>{buttons}</BottomActions> : undefined}
       overlay={
         <TopicPickerSheet
           open={picking}
           onClose={() => setPicking(false)}
-          title={t('quickMatch.launch')}
-          subtitle={t('quickMatch.launchText')}
-          busy={launch.isPending}
-          onPick={(topic) => search(topic.topicId)}
-          onRandom={() => search(null)}
+          title={t('quickMatch.pickTitle')}
+          subtitle={t('quickMatch.pickText')}
+          onPick={(topic) => {
+            mine.setTopic(topic)
+            setPicking(false)
+          }}
+          onRandom={() => {
+            mine.setTopic(null)
+            setPicking(false)
+          }}
         />
       }
     >

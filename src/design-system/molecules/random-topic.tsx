@@ -1,4 +1,4 @@
-import { View } from 'react-native'
+import { View, type StyleProp, type ViewStyle } from 'react-native'
 import { useT } from '@/lib/i18n'
 import { PressableScale } from '../atoms/pressable-scale'
 import { RandomTopicVisual } from '../atoms/random-topic-visual'
@@ -10,36 +10,42 @@ import { useTheme } from '../theme/theme-provider'
 import { tokens } from '../tokens.generated'
 
 export interface RandomTopicRowProps {
+  /** À la place de « Tu le découvres au début de la partie ». */
+  sub?: string
   /** Dernière ligne de la liste : sans filet. */
   last?: boolean
   disabled?: boolean
   /** Envoi déclenché par la ligne : spinner à la place du chevron, ligne désactivée. */
   loading?: boolean
   onPress?: () => void
+  style?: StyleProp<ViewStyle>
 }
 
 /** « Sujet au hasard », en tête d'une liste de `TopicRow` : même gabarit. */
-export function RandomTopicRow({ last = false, disabled = false, loading = false, onPress }: RandomTopicRowProps) {
+export function RandomTopicRow({ sub, last = false, disabled = false, loading = false, onPress, style }: RandomTopicRowProps) {
   const t = useT()
   const { colors } = useTheme()
   return (
     <PressableScale
       accessibilityRole="button"
-      accessibilityLabel={`${t('ds.randomTopic')}, ${t('ds.randomTopicText')}`}
+      accessibilityLabel={`${t('ds.randomTopic')}, ${sub ?? t('ds.randomTopicText')}`}
       accessibilityState={{ busy: loading }}
       disabled={disabled || loading}
       pressedScale={1}
       ripple
       onPress={onPress}
-      style={({ pressed }) => ({
-        minHeight: 64,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: tokens.space[4],
-        paddingHorizontal: tokens.space[5],
-        paddingVertical: tokens.space[3],
-        backgroundColor: pressed ? colors.hover : 'transparent',
-      })}
+      style={({ pressed }) => [
+        {
+          minHeight: 64,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: tokens.space[4],
+          paddingHorizontal: tokens.space[5],
+          paddingVertical: tokens.space[3],
+          backgroundColor: pressed ? colors.hover : 'transparent',
+        },
+        style,
+      ]}
     >
       <RandomTopicVisual />
       <View style={{ flex: 1, minWidth: 0 }}>
@@ -47,7 +53,7 @@ export function RandomTopicRow({ last = false, disabled = false, loading = false
           {t('ds.randomTopic')}
         </Text>
         <Text variant="caption" color="muted" numberOfLines={1}>
-          {t('ds.randomTopicText')}
+          {sub ?? t('ds.randomTopicText')}
         </Text>
       </View>
       {loading ? <Spinner size={20} color={colors.muted} /> : <CaretRightIcon size={20} color={colors.muted} />}
