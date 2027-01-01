@@ -1,48 +1,45 @@
 import { router } from '@/shared/navigation/router'
-import { Button, EmptyState, ListGroup, Podium, PlayerRow, SectionHeader, Skeleton, TabScrollView, Text, tokens, TrophyIcon } from '@/design-system'
-import type { LeaderboardRowItem } from '@joutio/client/topics'
+import { Button, EmptyState, ListGroup, Podium, PlayerRow, RankingGap, SectionHeader, Skeleton, TabScrollView, Text, tokens, TrophyIcon } from '@/design-system'
+import { rankBeyond, type LeaderboardRowItem, type RankBeyond } from '@joutio/client/topics'
 import { useOpenPlayer } from '@/features/me'
 import { formatNumber } from '../lib/format'
 import { playerAvatar } from '@/shared/utils/avatar'
-import { t, useT } from '@/lib/i18n'
+import { useT } from '@/lib/i18n'
 
-/** Rang à partir duquel la ligne du joueur passe en barre fixe (hors du top 10). */
-export const BOARD_TOP = 10
-
-/** Ligne du joueur connecté, en barre fixe au-dessus de la barre d'onglets. */
-export function MyBoardRow({
-  entry,
-  sub = t('topic.totalXp', { xp: formatNumber(entry.xp) }),
-  trail = formatNumber(entry.xp),
-}: {
-  entry: LeaderboardRowItem
-  sub?: string
-  trail?: string
-}) {
+/** Une ligne de classement : ouvre la fiche du joueur. */
+export function BoardRow({ entry, highlight, last }: { entry: LeaderboardRowItem; highlight: boolean; last: boolean }) {
   const openPlayer = useOpenPlayer()
   return (
     <PlayerRow
-      highlight
-      last
       rank={entry.rank}
       name={entry.player.pseudonym}
       premium={entry.player.premium}
       onPress={openPlayer(entry.player.playerId)}
       src={playerAvatar(entry.player)}
-      sub={sub}
-      trail={trail}
+      trail={formatNumber(entry.xp)}
+      highlight={highlight}
+      last={last}
     />
   )
 }
 
-/** Onglet Classement : Top 10 depuis toujours (`TopicScreen.leaderboard`), podium puis rangs 4 à 10. */
+/** Le joueur connecté, classé plus loin que les rangs affichés : il ferme la liste, après « … » (`RankingList` du lab). */
+export function BeyondRow({ beyond }: { beyond: RankBeyond }) {
+  return (
+    <>
+      {beyond.skipped && <RankingGap {...beyond.skipped} />}
+      <BoardRow entry={beyond.me} highlight last />
+    </>
+  )
+}
+
+/** Onglet Classement : Top 10 depuis toujours (`TopicScreen.leaderboard`), podium, rangs 4 à 10, puis le joueur s'il est plus loin. */
 export function BoardTab({
   topicId,
   topicName,
   rows,
   me,
   rankingsPath,
-  bottomInset,
 }: {
   topicId: string
   topicName: string
@@ -50,12 +47,12 @@ export function BoardTab({
   rows: readonly LeaderboardRowItem[] | undefined
   me: LeaderboardRowItem | null
   rankingsPath: '/home/rankings' | '/topics/rankings' | '/profile/rankings' | '/social/rankings'
-  bottomInset: number
 }) {
   const t = useT()
   const openPlayer = useOpenPlayer()
   const entries = rows ?? []
   const [first, second, third, ...rest] = entries
+  const beyond = rankBeyond(entries, me)
   const podium = [first, second, third].filter((entry): entry is LeaderboardRowItem => entry !== undefined)
 
   return (
@@ -66,7 +63,7 @@ export function BoardTab({
         gap: tokens.space[4],
         paddingHorizontal: tokens.space[5],
         paddingTop: tokens.space[2],
-        paddingBottom: tokens.space[7] + bottomInset,
+        paddingBottom: tokens.space[7],
       }}
     >
       <SectionHeader
@@ -106,18 +103,9 @@ export function BoardTab({
           {rest.length > 0 && (
             <ListGroup surface="surface">
               {rest.map((entry, index) => (
-                <PlayerRow
-                  key={entry.player.playerId}
-                  rank={entry.rank}
-                  name={entry.player.pseudonym}
-                  premium={entry.player.premium}
-                  onPress={openPlayer(entry.player.playerId)}
-                  src={playerAvatar(entry.player)}
-                  trail={formatNumber(entry.xp)}
-                  highlight={entry.player.playerId === me?.player.playerId}
-                  last={index === rest.length - 1}
-                />
+                <BoardRow key={entry.player.playerId} entry={entry} highlight={entry.player.playerId === me?.player.playerId} last={index === rest.length - 1 && !beyond} />
               ))}
+              {beyond && <BeyondRow beyond={beyond} />}
             </ListGroup>
           )}
         </>

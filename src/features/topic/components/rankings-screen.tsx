@@ -13,22 +13,21 @@ import {
   FeedFooter,
   BarButton,
   LoadMoreScrollView,
+  ListGroupCell,
   Podium,
-  PlayerRow,
   Screen,
   Skeleton,
   SlidersHorizontalIcon,
   Text,
   tokens,
   TrophyIcon,
-  useTheme,
   WarningCircleIcon,
 } from '@/design-system'
 import { contentOfPages } from '@joutio/client/core'
-import { useLeaderboardScreen, type LeaderboardRowItem } from '@joutio/client/topics'
+import { rankBeyond, useLeaderboardScreen, type LeaderboardRowItem } from '@joutio/client/topics'
 import { useOpenPlayer } from '@/features/me'
 import { formatNumber, monthlyLegend, monthName } from '../lib/format'
-import { MyBoardRow } from './board-tab'
+import { BeyondRow, BoardRow } from './board-tab'
 import { RankingsFiltersSheet, type RankingFilterState } from './rankings-filters-sheet'
 import { playerAvatar } from '@/shared/utils/avatar'
 import { feedFooterProps, pagedQuery } from '@/shared/utils/paging'
@@ -60,7 +59,8 @@ function Loading() {
 }
 
 /**
- * Page complète des classements d'un sujet (`classements.md`) : podium, pagination de 20, filtres période/portée. Le
+ * Page complète des classements d'un sujet (`classements.md`) : podium, 10 joueurs par page, filtres période/portée. Le joueur
+ * connecté est à sa place, ou en dernière ligne après « … ». Le
  * mois d'un classement mensuel est celui du serveur (UTC).
  */
 export function RankingsScreen() {
@@ -68,7 +68,6 @@ export function RankingsScreen() {
   const openPlayer = useOpenPlayer()
   const params = useLocalSearchParams<RankingsRouteParams>()
   const topicId = params.topicId
-  const { colors, radius } = useTheme()
   const [filters, setFilters] = useState<RankingFilterState>(DEFAULT_FILTERS)
   const [sheetOpen, setSheetOpen] = useState(false)
   const listRef = useRef<FlashListRef<LeaderboardRowItem>>(null)
@@ -91,7 +90,7 @@ export function RankingsScreen() {
   const meEntry = screen?.me ?? null
   const podium = entries.slice(0, 3)
   const rest = entries.slice(3)
-  const showMeBar = Boolean(meEntry && !entries.some((entry) => entry.player.playerId === meEntry.player.playerId))
+  const beyond = rankBeyond(entries, meEntry)
   const scopeLabel =
     filters.scope === 'WORLD'
       ? t('mobile.rankings.world')
@@ -118,7 +117,7 @@ export function RankingsScreen() {
   return (
     <Screen
       scroll={false}
-      title={t('topic.allRankings')}
+      title={t('topic.tabBoard')}
       subtitle={params.topicName}
       back={params.backLabel ?? t('pending.topic')}
       onBack={() => router.back()}
@@ -132,19 +131,6 @@ export function RankingsScreen() {
           onReset={reset}
           hasCountry={country !== null}
         />
-      }
-      bottomBar={
-        showMeBar && meEntry ? (
-          <MyBoardRow
-            entry={meEntry}
-            sub={
-              filters.period === 'MONTHLY'
-                ? t('mobile.rankings.xpMonth', { xp: formatNumber(meEntry.xp) })
-                : t('topic.totalXp', { xp: formatNumber(meEntry.xp) })
-            }
-            trail={formatNumber(meEntry.xp)}
-          />
-        ) : undefined
       }
       contentStyle={{ flex: 1 }}
     >
@@ -187,6 +173,7 @@ export function RankingsScreen() {
                 maintainVisibleContentPosition={{ disabled: true }}
                 style={{ flex: 1 }}
                 data={rest}
+                extraData={meEntry}
                 keyExtractor={(entry) => entry.player.playerId}
                 showsVerticalScrollIndicator={false}
                 contentContainerStyle={{ paddingTop: tokens.space[3], paddingBottom: tokens.space[7] }}
@@ -211,34 +198,22 @@ export function RankingsScreen() {
                     )}
                   </View>
                 }
-                ListFooterComponent={<FeedFooter style={{ marginHorizontal: GUTTER }} {...feedFooterProps(pagedQuery(list))} endLabel={t('board.end')} />}
+                ListFooterComponent={
+                  <>
+                    {beyond && rest.length > 0 && (
+                      <ListGroupCell surface="surface" first={false} last style={{ marginHorizontal: GUTTER }}>
+                        <BeyondRow beyond={beyond} />
+                      </ListGroupCell>
+                    )}
+                    <FeedFooter style={{ marginHorizontal: GUTTER }} {...feedFooterProps(pagedQuery(list))} endLabel={t('board.end')} />
+                  </>
+                }
                 renderItem={({ item: entry, index }) => {
-                  const first = index === 0
-                  const last = index === rest.length - 1
+                  const last = index === rest.length - 1 && !beyond
                   return (
-                    <View
-                      style={{
-                        marginHorizontal: GUTTER,
-                        backgroundColor: colors.surface,
-                        borderTopLeftRadius: first ? radius.lg : 0,
-                        borderTopRightRadius: first ? radius.lg : 0,
-                        borderBottomLeftRadius: last ? radius.lg : 0,
-                        borderBottomRightRadius: last ? radius.lg : 0,
-                        overflow: 'hidden',
-                      }}
-                    >
-                      <PlayerRow
-                        rank={entry.rank}
-                        name={entry.player.pseudonym}
-                        premium={entry.player.premium}
-                        onPress={openPlayer(entry.player.playerId)}
-                        chevron
-                        src={playerAvatar(entry.player)}
-                        trail={formatNumber(entry.xp)}
-                        highlight={entry.player.playerId === meEntry?.player.playerId}
-                        last={last}
-                      />
-                    </View>
+                    <ListGroupCell surface="surface" first={index === 0} last={last} style={{ marginHorizontal: GUTTER }}>
+                      <BoardRow entry={entry} highlight={entry.player.playerId === meEntry?.player.playerId} last={last} />
+                    </ListGroupCell>
                   )
                 }}
               />

@@ -34,7 +34,7 @@ import { useTopicScreen, type TopicItem } from '@joutio/client/topics'
 import { useFollowTopic } from '../hooks/use-topic'
 import { formatNumber, tierLabel } from '../lib/format'
 import type { WallPostMock } from '../lib/wall-mocks'
-import { BOARD_TOP, BoardTab, MyBoardRow } from './board-tab'
+import { BoardTab } from './board-tab'
 import { DuelSheet } from './duel-sheet'
 import { GamesTab } from './games-tab'
 import { ProgressTab } from './progress-tab'
@@ -112,11 +112,6 @@ export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
   const category = data?.category ?? toCategoryCode(params.category)
   const image = data ? (data.bannerUrl ?? undefined) : params.image
   const followed = data?.following ?? false
-
-  const myEntry = data?.me
-  // Ligne du joueur sous le classement, quand il est hors du top : l'onglet affiché est lu par `bottomBar`, l'écran ne
-  // tient pas d'état d'onglet (changer d'onglet ne le rend pas de nouveau).
-  const myRowBelow = myEntry !== undefined && myEntry !== null && myEntry.rank > BOARD_TOP
 
   const toggleFollow = () => {
     // Une requête en cours : on ignore les appuis répétés.
@@ -243,9 +238,8 @@ export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
                 topicId={topicId}
                 topicName={name}
                 rows={data?.leaderboard}
-                me={myEntry ?? null}
+                me={data?.me ?? null}
                 rankingsPath={RANKINGS_PATH[stack]}
-                bottomInset={myRowBelow ? 64 : 0}
               />
             ),
           },
@@ -268,7 +262,6 @@ export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
             />
           ) : undefined
         }
-        bottomBar={(active) => (active === 'board' && myRowBelow ? <MyBoardRow entry={myEntry} /> : undefined)}
         onRefresh={() => screen.refetch()}
       />
       <DuelSheet open={duelOpen} onClose={() => setDuelOpen(false)} topic={{ topicId, name, category }} />
