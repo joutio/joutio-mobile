@@ -65,7 +65,7 @@ const FAILURE_TEXT = {
 } as const satisfies Record<RoomFailureKind, string>
 
 /**
- * Salon de préparation (`defis.md` § 2) : **un seul écran pour toute salle** (partagée, défi, revanche, appariement,
+ * Salon de préparation (`salon.md`) : **un seul écran pour toute salle** (partagée, défi, revanche, appariement,
  * bot). L'écran vient du serveur (`useRoomScreen`) ; le joueur est
  * dans le salon tant que l'écran est ouvert (`useRoomPresence`).
  */
@@ -84,11 +84,11 @@ export function RoomScreen() {
   const gone = refusal === 'GONE' || (screen.error !== null && roomRefusalOf(screen.error.type) === 'GONE')
   const ended = gone || (status !== undefined && TERMINAL.includes(status))
 
-  // Ouvert depuis une notification sur un salon déjà fini : retour aux Défis plutôt qu'un écran de fin.
+  // Ouvert depuis une notification sur un salon déjà fini : retour aux Salons plutôt qu'un écran de fin.
   useEffect(() => {
     if (fromPush !== '1' || !ended || closing) return
     toast.info(t('mobile.room.unavailable'))
-    router.replace('/challenges')
+    router.dismissTo({ pathname: '/social', params: { tab: 'rooms' } })
   }, [fromPush, ended, closing, t])
 
   if (gone && !closing) return <Ended title={t('room.notFoundTitle')} description={t('room.notFoundText')} />

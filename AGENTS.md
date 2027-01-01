@@ -129,7 +129,7 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
     chaque bascule. Le lire dans un composant feuille qui remonte une valeur stable (`BannerGameWatch`).
   - Page d'onglet interne active : `useTabPageActive()`, jamais un état d'onglet tenu par l'écran. `TabsScrollView` et
     `CollapsibleTabsScreen` gardent l'onglet choisi (`initialValue`) ; un onglet imposé (paramètre, notification) passe
-    par `tabsRef.current?.setIndex`. `bottomBar` et `floating` sont une fonction de l'onglet actif.
+    par `tabsRef.current?.setIndex`. Seul Social tient le sien (`value`) : sa loupe n'existe que sur Joueurs. `bottomBar` et `floating` sont une fonction de l'onglet actif.
   - Un minuteur d'écran d'onglet ne tourne qu'au premier plan (`useFocusEffect`).
   - **Aucune animation décorative sans fin** sur un élément répété ou dans une page d'onglet (reflet des badges : deux
     passages à l'apparition) : les pages gardées continuent de s'animer et saturent le thread UI.
@@ -217,7 +217,8 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
   - La coque (`useShellScreen`) porte la pastille des notifications, celle des défis reçus, la revanche reçue et les
     parties en cours. Les toasts de notification lisent `/user/queue/notifications` (`useNotificationToasts`,
     `NotificationsRuntime`) ; celui d'un joueur suivi qui arrive, `/user/queue/presence` (`useArrivalToasts`, `ArrivalsRuntime`).
-- **Défis** : écran `useChallengesScreen` (onglets Reçus, Envoyés, Salons ; Reçus triés par `CHALLENGE_SORTS` ; pastilles sur Reçus et sur Salons, celle-ci pour les seuls défis acceptés). Accepter =
+- **Social** : onglets Défis, Salons, Joueurs (`/social?tab=` depuis une notification ; sinon `openingSection` choisit une fois). Défis et Salons lisent `useChallengeList`
+  (`useChallengesScreen`), Joueurs `useSocialScreen` ; tous les défis reçus : `/social/challenges`. Pastilles : défis reçus, et défis acceptés sur Salons ; leur somme est celle de l'onglet Social. Accepter =
   `useAcceptChallenge` puis le salon que le serveur crée (`useAcceptedChallengeStore.follow`) ; Refuser, Annuler, Relancer
   = `useDeclineChallenge`, `useCancelChallenge`, `useRemindChallenge` ; Tout refuser attend chaque refus. Revanche :
   `useRematchRequest` (`useIssueChallenge`, puis `useSentChallenge` et `useAcceptedChallenge`, échéance du serveur) ;

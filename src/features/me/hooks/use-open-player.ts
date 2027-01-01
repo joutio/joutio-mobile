@@ -15,14 +15,14 @@ type Stack = keyof typeof PLAYER_PATHS
 
 /**
  * Ouvrir la fiche d'un joueur (`primitives.md` § Identité d'un joueur) dans la pile de l'onglet courant (Accueil hors
- * onglets, Social depuis Défis), le Profil pour soi. Les écrans immersifs (duel, salon, matchmaking) ne l'utilisent
+ * onglets), le Profil pour soi. Les écrans immersifs (duel, salon, matchmaking) ne l'utilisent
  * pas. Le badge Premium vient de la carte du joueur (`PlayerCard.premium`).
  */
 export function useOpenPlayer() {
   const myId = useSessionUserId()
   const segments = useSegments() as string[]
   const tab = segments[segments.indexOf('(tabs)') + 1]
-  const stack: Stack = segments.includes('(tabs)') ? (tab === 'challenges' ? 'social' : tab && tab in PLAYER_PATHS ? (tab as Stack) : 'home') : 'home'
+  const stack: Stack = segments.includes('(tabs)') ? tab && tab in PLAYER_PATHS ? (tab as Stack) : 'home' : 'home'
 
   return useCallback(
     (playerId: string | null | undefined): (() => void) | undefined => {

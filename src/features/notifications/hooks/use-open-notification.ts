@@ -27,8 +27,8 @@ export function useOpenNotification() {
         case 'player':
           router.push({ pathname: '/home/player/[id]', params: { id: target.id } })
           return
-        case 'challenges':
-          router.navigate({ pathname: '/challenges', params: { tab: target.tab } })
+        case 'social':
+          router.navigate({ pathname: '/social', params: { tab: target.section } })
           return
         case 'room':
           router.push({ pathname: '/room/[roomId]', params: { roomId: target.id, fromPush: '1' } })
@@ -55,7 +55,7 @@ export function useOpenNotification() {
           await clearSession('suspended')
           return
         case 'fallback':
-          if (target.challenges) router.navigate({ pathname: '/challenges', params: { tab: target.challenges } })
+          if (target.social) router.navigate({ pathname: '/social', params: { tab: target.social } })
           else router.navigate('/home/notifications')
           toast.info(target.expired ? t('notifications.expired') : t('mobile.notifications.gone'))
       }

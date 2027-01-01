@@ -5,7 +5,7 @@ import { t } from '@/lib/i18n'
 import { router } from '@/shared/navigation/router'
 
 /**
- * Limite atteinte (`defis.md` § 3) : `Dialog` Voir mes défis, Passer Premium (quand Premium monte le plafond), Fermer.
+ * Limite atteinte (`social.md` § 3) : `Dialog` Voir mes défis, Passer Premium (quand Premium monte le plafond), Fermer.
  * Le plafond vient du refus.
  * `onLeave` ferme les feuilles de l'écran quitté par « Voir mes défis » : un onglet reste monté, sa feuille resterait
  * par-dessus les défis. Vrai si l'erreur était un dépassement (défis en attente ou salons ouverts), déjà affiché.
@@ -28,7 +28,7 @@ export function showQuotaDialog(error: unknown, onLeave?: () => void): boolean {
         tone: 'accent',
         onPress: () => {
           onLeave?.()
-          router.navigate({ pathname: '/challenges', params: { tab: 'sent' } })
+          router.navigate({ pathname: '/social', params: { tab: rooms ? 'rooms' : 'challenges' } })
         },
       },
       ...(offer

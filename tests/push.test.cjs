@@ -443,7 +443,7 @@ test('opening a notification marks read and routes at once, without a preliminar
   })
   const open = mod.useOpenNotification()
   await open(notice)
-  assert.deepEqual(routes, [{ pathname: '/challenges', params: { tab: 'received' } }])
+  assert.deepEqual(routes, [{ pathname: '/social', params: { tab: 'challenges' } }])
   assert.deepEqual(reads, ['n'])
   await open({ ...notice, type: 'WIZZ' })
   assert.deepEqual(routes.at(-1), { pathname: '/room/[roomId]', params: { roomId: 's', fromPush: '1' } })
@@ -462,7 +462,7 @@ test('opening a notification marks read and routes at once, without a preliminar
   ])
   // Expirée : retombée sur l'onglet des défis, avec son message.
   await open({ ...notice, expiresAt: new Date(Date.now() - 1000).toISOString() })
-  assert.deepEqual(routes.at(-1), { pathname: '/challenges', params: { tab: 'received' } })
+  assert.deepEqual(routes.at(-1), { pathname: '/social', params: { tab: 'challenges' } })
   assert.equal(messages.length, 1)
   const count = routes.length
   await open(notice, 'other')
