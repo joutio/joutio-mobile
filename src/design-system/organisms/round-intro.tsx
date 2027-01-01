@@ -4,7 +4,7 @@ import Animated, { useAnimatedStyle, useDerivedValue } from 'react-native-reanim
 import { LightningIcon } from '../icons'
 import { useReducedMotion } from '../motion'
 import { Text } from '../atoms/text'
-import { TopicChip } from '../molecules/topic-chip'
+import { TopicChip, type TopicChipVisual } from '../molecules/topic-chip'
 import { useTheme } from '../theme/theme-provider'
 import { useCovered } from './intro-stage'
 import { keyframe, SHUTTER, useTimeline } from '../timeline'
@@ -12,7 +12,7 @@ import { tokens, type CategoryCode } from '../tokens.generated'
 import { RoundDots, type RoundResult } from '../atoms/round-dots'
 import { useT } from '@/lib/i18n'
 
-export interface RoundIntroProps {
+export interface RoundIntroProps extends TopicChipVisual {
   round: number
   total: number
   topic: string
@@ -41,6 +41,8 @@ export function RoundIntro({
   total,
   topic,
   category,
+  pictogram,
+  official,
   results,
   bonus = false,
   animated = false,
@@ -119,7 +121,7 @@ export function RoundIntro({
           topPanel,
         ]}
       >
-        <TopicChip topic={topic} category={category} />
+        <TopicChip topic={topic} category={category} pictogram={pictogram} official={official} />
       </Animated.View>
       <Animated.View
         style={[

@@ -9,10 +9,10 @@ import { Button } from '../atoms/button'
 import { Text } from '../atoms/text'
 import { useTheme } from '../theme/theme-provider'
 import { tokens, type CategoryCode, type TierCode } from '../tokens.generated'
-import { TopicChip } from '../molecules/topic-chip'
+import { TopicChip, type TopicChipVisual } from '../molecules/topic-chip'
 import { useT } from '@/lib/i18n'
 
-export interface RematchPromptProps {
+export interface RematchPromptProps extends TopicChipVisual {
   name: string
   premium?: boolean
   tier?: TierCode
@@ -45,6 +45,8 @@ export function RematchPrompt({
   src,
   topic,
   category,
+  pictogram,
+  official,
   seconds,
   total = 10,
   lowAt = 3,
@@ -119,7 +121,7 @@ export function RematchPrompt({
         <Text variant="callout" color="muted">
           {t('ds.sameTopic')}
         </Text>
-        <TopicChip topic={topic} category={category} />
+        <TopicChip topic={topic} category={category} pictogram={pictogram} official={official} />
       </View>
       <View style={{ alignSelf: 'stretch', flexDirection: 'row', gap: tokens.space[3], marginTop: tokens.space[2] }}>
         <View style={{ flex: 1 }}>

@@ -192,7 +192,7 @@ export function DuelScreen() {
     if (abandoned) router.back()
   }, [abandoned])
 
-  const { topic, category, myName, opponentName, mySeat, opponentSeat, versus: faces } = useDuelFaces(duel)
+  const { topic, category, pictogram, official, myName, opponentName, mySeat, opponentSeat, versus: faces } = useDuelFaces(duel)
   // Arrivé par le salon : le face-à-face est joué par la transition, au-dessus des écrans.
   const introduced = useVersusTransition((state) => state.played === gameId)
   // Partie relue sans transition (rechargement) : c'est le face-à-face de l'arène qui dit quand le joueur est prêt.
@@ -345,6 +345,8 @@ export function DuelScreen() {
             total={ROUNDS}
             topic={topic}
             category={category}
+            pictogram={pictogram}
+            official={official}
             results={results}
             bonus={isBonusRound(introRound)}
             animated={introPlaying}

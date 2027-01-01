@@ -13,6 +13,7 @@ import {
   useSearchStart,
   useSearchStop,
 } from '@joutio/client/game'
+import type { TopicItem } from '@joutio/client/topics'
 import { useLocalSearchParams } from 'expo-router'
 import { useEffect, useRef, useState } from 'react'
 import { useWindowDimensions, View } from 'react-native'
@@ -31,7 +32,6 @@ import {
   Text,
   tokens,
   TopicChip,
-  type CategoryCode,
   TopBannerFrame,
   useScreenTopInset,
   useTheme,
@@ -66,7 +66,7 @@ const FOUND_CARD = new Keyframe({
 }).duration(tokens.motion.exit.duration)
 
 /** Mode et sujet de la partie, en haut : toutes les actions sont en bas, à portée de pouce. Sans `topic`, le panneau de l'état dit déjà le sujet, et monte jusque-là. */
-function Chrome({ topic }: { topic?: { name: string; category: CategoryCode } }) {
+function Chrome({ topic }: { topic?: TopicItem }) {
   const t = useT()
   const { colors, radius } = useTheme()
   const screenTop = useScreenTopInset()
@@ -77,7 +77,7 @@ function Chrome({ topic }: { topic?: { name: string; category: CategoryCode } })
           {t('mm.ranked')}
         </Text>
       </View>
-      {topic && <TopicChip glass topic={topic.name} category={topic.category} />}
+      {topic && <TopicChip glass topic={topic.name} category={topic.category} pictogram={topic.pictogramUrl ?? undefined} official={topic.official} />}
     </View>
   )
 }

@@ -19,6 +19,8 @@ export function useDuelFaces(duel: DuelSides | null) {
   const bot = duel?.botDifficulty != null
   const topic = duel?.topic.name ?? t('pending.duel')
   const category = duel?.topic.category ?? 'GENERAL'
+  const pictogram = duel?.topic.pictogramUrl ?? undefined
+  const official = duel?.topic.official ?? false
   const myName = duel?.me.player.pseudonym ?? t('common.me')
   const opponentName = bot ? t('topic.bot') : (duel?.opponent?.player.pseudonym ?? t('topic.opponent'))
   const mySeat = seatOf(duel?.me)
@@ -40,5 +42,5 @@ export function useDuelFaces(duel: DuelSides | null) {
     topic,
     rounds: ROUNDS,
   }
-  return { bot, topic, category, myName, opponentName, mySeat, opponentSeat, versus }
+  return { bot, topic, category, pictogram, official, myName, opponentName, mySeat, opponentSeat, versus }
 }

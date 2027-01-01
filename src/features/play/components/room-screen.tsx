@@ -272,7 +272,7 @@ function Salon({
     >
       <View style={{ alignItems: 'center' }}>
         <View accessible accessibilityRole="header" accessibilityLabel={topic.name} style={{ maxWidth: '100%' }}>
-          <TopicChip topic={topic.name} category={topic.category} />
+          <TopicChip topic={topic.name} category={topic.category} pictogram={topic.pictogramUrl ?? undefined} official={topic.official} />
         </View>
       </View>
       <RoomPlayers
