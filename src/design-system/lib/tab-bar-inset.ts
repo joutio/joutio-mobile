@@ -1,5 +1,5 @@
 import { BottomTabBarHeightContext } from 'expo-router/js-tabs'
-import { useContext } from 'react'
+import { createContext, useContext } from 'react'
 import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { tokens } from '../tokens.generated'
@@ -7,23 +7,44 @@ import { tokens } from '../tokens.generated'
 /** Hauteur des onglets de la `JoTabBar`, hors filet et zone sûre. */
 export const BOTTOM_NAV_HEIGHT = 80
 
+/** L'éclair et sa bordure dépassent d'autant au-dessus des onglets. */
+export const BOTTOM_NAV_RISE = 29
+
+/** L'éclair seul, sans sa bordure : ce qui est fixe au-dessus de la barre s'en écarte. */
+export const BOLT_RISE = 24
+
 /**
- * Zone sûre basse que l'écran doit réserver : sous la `JoTabBar`, qui occupe sa place et la porte déjà, rien ;
- * ailleurs, l'indicateur d'accueil (ou la barre de gestes).
+ * L'écran descend d'autant derrière la `JoTabBar`, pour se voir dans l'encoche de l'éclair : ce qui défile rend cette
+ * hauteur en fin de contenu, ce qui est fixe s'en écarte.
+ */
+export const BOTTOM_NAV_OVERLAP = 44
+
+/** L'écran est au-dessus de la `JoTabBar`. */
+export const useAboveTabBar = () => useContext(BottomTabBarHeightContext) !== undefined
+
+/**
+ * Place basse que l'écran doit réserver : dans les onglets, ce qui passe derrière la `JoTabBar`, qui porte déjà la zone
+ * sûre ; ailleurs, l'indicateur d'accueil (ou la barre de gestes).
  */
 export function useBottomInset(): number {
   const insets = useSafeAreaInsets()
-  return useContext(BottomTabBarHeightContext) === undefined ? insets.bottom : 0
+  return useAboveTabBar() ? BOTTOM_NAV_OVERLAP : insets.bottom
 }
 
 /**
- * Marge basse d'une `BottomBar` : rien au-dessus de la `JoTabBar` ; ailleurs, la zone sûre et 16 pt de plus, pour que
- * le dernier bouton reste à portée de pouce.
+ * Marge basse d'une `BottomBar` : au-dessus de la `JoTabBar`, ce qui passe derrière elle et la place de l'éclair ;
+ * ailleurs, la zone sûre et 16 pt de plus, pour que le dernier bouton reste à portée de pouce.
  */
 export function useBottomBarInset(): number {
   const insets = useSafeAreaInsets()
-  return useContext(BottomTabBarHeightContext) === undefined ? insets.bottom + tokens.space[5] : 0
+  return useAboveTabBar() ? BOTTOM_NAV_OVERLAP + BOLT_RISE : insets.bottom + tokens.space[5]
 }
+
+/**
+ * Place à rendre en fin de liste quand l'écran ne défile pas lui-même : sa liste va jusque derrière la `JoTabBar`. Posée par
+ * les gabarits, lue par chaque défilement (`LoadMoreScrollView`, `TabScrollView`, `TabList`) ; remise à 0 dans une feuille.
+ */
+export const ScrollEndContext = createContext(0)
 
 /** Ajoute `extra` au padding bas d'un style de contenu (`paddingBottom`, sinon `paddingVertical`, sinon `padding`). */
 export function withBottomInset(style: StyleProp<ViewStyle>, extra: number): StyleProp<ViewStyle> {

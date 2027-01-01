@@ -20,7 +20,7 @@ export interface TabsScrollPage<T extends string> {
   label: string
   /** Pastille de l'onglet (`Segmented`). */
   badge?: number
-  /** `TabScrollView`, `TabList` ou `TabSectionList` (décalés sous l'en-tête). */
+  /** `TabScrollView`, `TabList` ou `TabFlashList` (décalés sous l'en-tête). */
   content: ReactNode
 }
 

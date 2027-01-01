@@ -1,4 +1,3 @@
-import { countryName, countryPosition } from '@joutio/client/core/geo'
 import {
   duelAbortOf,
   duelSidesOf,
@@ -13,74 +12,22 @@ import {
   useSearchStart,
   useSearchStop,
 } from '@joutio/client/game'
-import type { TopicItem } from '@joutio/client/topics'
 import { useLocalSearchParams } from 'expo-router'
 import { useEffect, useRef, useState } from 'react'
-import { useWindowDimensions, View } from 'react-native'
-import Animated, { Easing, Keyframe } from 'react-native-reanimated'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import {
-  Avatar,
-  Button,
-  CheckCircleIcon,
-  CountdownButton,
-  EmptyState,
-  haptic,
-  MatchmakingMap,
-  PlayerName,
-  RobotIcon,
-  Text,
-  tokens,
-  TopicChip,
-  TopBannerFrame,
-  useScreenTopInset,
-  useTheme,
-  useToastSuppression,
-  WarningCircleIcon,
-} from '@/design-system'
+import { View } from 'react-native'
+import { Button, EmptyState, MagnifyingGlassIcon, RobotIcon, Text, tokens, useTheme, useToastSuppression, WarningCircleIcon } from '@/design-system'
 import { BotLevelSheet, PlayerPickerSheet } from '@/features/topic/components/duel-sheet'
-import { formatNumber } from '@/features/topic/lib/format'
-import { currentLanguage, tierKey, useT } from '@/lib/i18n'
+import { useT } from '@/lib/i18n'
 import { useServerClock } from '@/lib/realtime/server-clock'
 import { useSessionUserId } from '@/features/auth'
 import { router } from '@/shared/navigation/router'
-import { playerAvatar } from '@/shared/utils/avatar'
-import { tierOf } from '@/shared/utils/tier'
 import { botRoomError, useBotDifficulty } from '../hooks/use-play'
 import { useServerNow } from '../lib/countdown'
+import { MatchmakingStage, StagePanel } from './matchmaking-stage'
 import { searchPlayers } from '../lib/search-players'
 import { toastError } from '@/lib/errors'
 import { useRevealSearch, useSearchTransition } from '../lib/search-transition'
 import { useVersusTransition } from '@/features/duel/lib/versus-transition'
-
-/** Carte de l'adversaire trouvé avant le face-à-face : le temps de la lire, et d'annuler la partie. */
-const FOUND_MS = 3000
-
-/*
- * Adversaire trouvé (`jo-found-card` du lab) : sa carte monte en fondu à la place de la pilule de recherche. 48 : l'écart de hauteur entre la carte et la pilule.
- */
-const FOUND_EASING = Easing.bezier(...tokens.motion.shutter.easing.points)
-const FOUND_CARD = new Keyframe({
-  0: { opacity: 0, transform: [{ translateY: 48 }] },
-  100: { opacity: 1, transform: [{ translateY: 0 }], easing: FOUND_EASING },
-}).duration(tokens.motion.exit.duration)
-
-/** Mode et sujet de la partie, en haut : toutes les actions sont en bas, à portée de pouce. Sans `topic`, le panneau de l'état dit déjà le sujet, et monte jusque-là. */
-function Chrome({ topic }: { topic?: TopicItem }) {
-  const t = useT()
-  const { colors, radius } = useTheme()
-  const screenTop = useScreenTopInset()
-  return (
-    <View pointerEvents="none" style={{ position: 'absolute', left: tokens.space[5], right: tokens.space[5], top: screenTop + tokens.space[4], alignItems: 'center', gap: tokens.space[3] }}>
-      <View style={{ paddingHorizontal: tokens.space[4], paddingVertical: tokens.space[2], borderRadius: radius.full, backgroundColor: colors.glass }}>
-        <Text variant="caption" weight="600" color="muted">
-          {t('mm.ranked')}
-        </Text>
-      </View>
-      {topic && <TopicChip glass topic={topic.name} category={topic.category} pictogram={topic.pictogramUrl ?? undefined} official={topic.official} />}
-    </View>
-  )
-}
 
 /**
  * Recherche d'adversaire (`matchmaking.md`) : plein écran, carte en fond. L'écran vient du serveur
@@ -94,8 +41,6 @@ export function MatchmakingScreen() {
   useServerClock()
   const { matchmakingId } = useLocalSearchParams<{ matchmakingId: string }>()
   const { colors, radius } = useTheme()
-  const insets = useSafeAreaInsets()
-  const { width, height } = useWindowDimensions()
   const search = useMatchmakingScreen(matchmakingId)
   const { data: screen, isError } = search
   useRevealSearch(screen !== undefined || isError)
@@ -115,24 +60,7 @@ export function MatchmakingScreen() {
   const [pickerOpen, setPickerOpen] = useState(false)
   const [levelOpen, setLevelOpen] = useState(false)
 
-  const opponent = screen?.opponent ?? null
-  const opponentName = opponent?.player.pseudonym ?? t('topic.opponent')
-  const opponentTier = opponent?.rating == null ? undefined : tierOf(opponent.rating)
-  const opponentMeta = [
-    opponentTier ? t(tierKey(opponentTier)) : undefined,
-    opponent?.rating == null ? undefined : formatNumber(opponent.rating),
-    opponent?.country ? countryName(opponent.country, currentLanguage()) : undefined,
-  ]
-    .filter(Boolean)
-    .join(' · ')
-
-  // La carte file vers l'adversaire : il est présenté à l'arrivée. Pendant le trajet, ou le
-  // temps que l'entraînement se prépare, le décompte reste où il en était.
-  const [arrivedFor, setArrivedFor] = useState<string | null>(null)
-  const presented = status === 'COMPLETED' && arrivedFor === matchmakingId
-  // Le temps pour annuler part une fois l'épingle posée.
-  const [pinnedFor, setPinnedFor] = useState<string | null>(null)
-  const settled = presented && pinnedFor === matchmakingId
+  // Pendant le trajet vers l'adversaire, ou le temps que l'entraînement se prépare, le décompte reste où il en était.
   const [lastSeconds, setLastSeconds] = useState<number | null>(null)
   const running = status === 'PREPARING' || status === 'SEARCHING'
   if (running && seconds !== lastSeconds) setLastSeconds(seconds)
@@ -141,23 +69,14 @@ export function MatchmakingScreen() {
   const found = status === 'COMPLETED'
   if (found && levelOpen) setLevelOpen(false)
 
-  // Adversaire présenté : un temps sur sa carte, puis le face-à-face, qui se ferme sur elle. La partie annulée, il ne vient pas.
   const startFromRoom = useVersusTransition((versus) => versus.startFromRoom)
   const cancelRoom = useCancelRoom()
   const cancelling = cancelRoom.isPending || cancelRoom.isSuccess
-  useEffect(() => {
-    if (presented) haptic('light')
-  }, [presented])
-  useEffect(() => {
-    if (!settled || !roomId || cancelling) return
-    const timer = setTimeout(() => startFromRoom(roomId, { replace: true }), FOUND_MS)
-    return () => clearTimeout(timer)
-  }, [settled, roomId, cancelling, startFromRoom])
   const cancelMatch = () => {
     if (roomId) cancelRoom.mutate({ path: { roomId } }, { onSuccess: () => router.back(), onError: (error) => toastError(error, t('mm.cancelMatchFailed')) })
   }
 
-  const retry = (topicId: string) =>
+  const retry = (topicId: string | null) =>
     restart.mutate(
       { body: { topicId } },
       {
@@ -166,218 +85,161 @@ export function MatchmakingScreen() {
       },
     )
 
-  const bottom = { position: 'absolute' as const, left: tokens.space[5], right: tokens.space[5], bottom: insets.bottom + tokens.space[5] }
   const failure = status === 'PREPARING' ? start.failure : null
   // Recherche arrêtée pour s'entraîner : elle reste à l'écran jusqu'au face-à-face.
   const searching = (running && !failure) || (status === 'CANCELLED' && training.isPending)
   const scene = searching || found
   // Ticket disparu : « Réessayer » en crée un autre ; sujet retiré : il n'y a plus rien à réessayer.
   const retrying = failure === 'GONE' ? restart.isPending : start.retrying
-  const again = () => (failure === 'GONE' && topic ? retry(topic.topicId) : start.retry())
+  const again = () => (failure === 'GONE' && screen ? retry(topic?.topicId ?? null) : start.retry())
 
   return (
-    <TopBannerFrame style={{ backgroundColor: colors.bg }}>
-      <View style={{ flex: 1, backgroundColor: colors.bg }}>
-        <MatchmakingMap
-          width={width}
-          height={height}
-          state={found ? 'found' : 'search'}
-          pins={scene ? players : []}
-          opponent={found ? { name: opponentName, src: playerAvatar(opponent?.player), ...countryPosition(opponent?.country), label: opponent?.player.pseudonym } : undefined}
-          onArrive={() => setArrivedFor(matchmakingId)}
-          onPinned={() => setPinnedFor(matchmakingId)}
-        />
-        <Chrome topic={scene ? topic : undefined} />
-
-        {scene && (
-          // Même hauteur dans les deux états : le bouton Annuler ne bouge pas.
-          <View style={[bottom, { bottom: insets.bottom + tokens.space[8], alignItems: 'center', gap: tokens.space[4] }]}>
-            {presented ? (
-              <>
-                <Animated.View
-                  entering={FOUND_CARD}
-                  style={{
-                    alignSelf: 'stretch',
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: tokens.space[5],
-                    padding: tokens.space[5],
-                    borderRadius: radius.lg,
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                    backgroundColor: colors.surface,
-                  }}
+    <MatchmakingStage
+      topic={scene ? topic : undefined}
+      pins={scene ? players : undefined}
+      found={found}
+      opponent={screen?.opponent}
+      cancelling={cancelling}
+      onCancelMatch={cancelMatch}
+      // Un temps sur la carte de l'adversaire, puis le face-à-face, qui se ferme sur elle.
+      onSettled={() => roomId && startFromRoom(roomId, { replace: true })}
+      searching={
+        scene && (
+          <>
+            <View
+              accessible
+              accessibilityRole="timer"
+              accessibilityLabel={shownSeconds === null ? t('mm.preparing') : t('mm.searchingA11y', { seconds: shownSeconds })}
+              style={{
+                height: 46,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: tokens.space[4],
+                paddingHorizontal: tokens.space[5],
+                borderRadius: radius.full,
+                backgroundColor: colors.accent,
+              }}
+            >
+              <Text variant="callout" weight="600" color="onAccent">
+                {t(shownSeconds === null ? 'mm.preparing' : 'mm.searching')}
+              </Text>
+              {shownSeconds !== null && (
+                <Text variant="callout" weight="600" mono color="onAccent">
+                  {shownSeconds} s
+                </Text>
+              )}
+            </View>
+            {/* Au-dessus de la carte qui monte, et opaques : elle passe dessous sans gêner l'appui. S'entraîner demande un sujet. */}
+            {topic !== null && (
+              <View style={{ zIndex: 1, alignSelf: 'stretch', borderRadius: radius.sm, backgroundColor: colors.bg }}>
+                <Button
+                  full
+                  size="L"
+                  variant="tinted"
+                  icon={RobotIcon}
+                  loading={training.isPending}
+                  disabled={found || !topic}
+                  onPress={() => setLevelOpen(true)}
                 >
-                  <Avatar name={opponentName} src={playerAvatar(opponent?.player)} tier={opponentTier} size="lg" decorative />
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text variant="caption" weight="600" color="correct">
-                      {t('mm.found')}
-                    </Text>
-                    <PlayerName name={opponentName} premium={opponent?.player.premium ?? false} />
-                    <Text variant="caption" color="muted" numberOfLines={1}>
-                      {opponentMeta}
-                    </Text>
-                  </View>
-                  <CheckCircleIcon size={30} weight="fill" color={colors.correct} />
-                </Animated.View>
-                <View style={{ zIndex: 1, alignSelf: 'stretch', borderRadius: radius.sm, backgroundColor: colors.bg }}>
-                  <CountdownButton
-                    countdown={FOUND_MS}
-                    running={settled}
-                    full
-                    size="L"
-                    variant="tinted"
-                    tone="destructive"
-                    loading={cancelling}
-                    onPress={cancelMatch}
-                  >
-                    {t('mm.cancelMatch')}
-                  </CountdownButton>
-                </View>
-              </>
-            ) : (
-              <>
-                <View
-                  accessible
-                  accessibilityRole="timer"
-                  accessibilityLabel={shownSeconds === null ? t('mm.preparing') : t('mm.searchingA11y', { seconds: shownSeconds })}
-                  style={{
-                    height: 46,
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: tokens.space[4],
-                    paddingHorizontal: tokens.space[5],
-                    borderRadius: radius.full,
-                    backgroundColor: colors.accent,
-                  }}
-                >
-                  <Text variant="callout" weight="600" color="onAccent">
-                    {t(shownSeconds === null ? 'mm.preparing' : 'mm.searching')}
-                  </Text>
-                  {shownSeconds !== null && (
-                    <Text variant="callout" weight="600" mono color="onAccent">
-                      {shownSeconds} s
-                    </Text>
-                  )}
-                </View>
-                {/* Au-dessus de la carte qui monte, et opaques : elle passe dessous sans gêner l'appui. */}
-                <View style={{ zIndex: 1, alignSelf: 'stretch', borderRadius: radius.sm, backgroundColor: colors.bg }}>
-                  <Button full size="L" variant="tinted" icon={RobotIcon} loading={training.isPending} disabled={found || !topic} onPress={() => setLevelOpen(true)}>
-                    {t('play.modeTraining')}
-                  </Button>
-                </View>
-                {/* Adversaire déjà apparié, carte encore en route : annuler, c'est annuler la partie. */}
-                <View style={{ zIndex: 1, alignSelf: 'stretch', borderRadius: radius.sm, backgroundColor: colors.bg }}>
-                  <Button full size="L" variant="tinted" tone="destructive" loading={found && cancelling} onPress={found ? cancelMatch : () => router.back()}>
-                    {t('mm.cancel')}
-                  </Button>
-                </View>
-              </>
+                  {t('play.modeTraining')}
+                </Button>
+              </View>
             )}
-          </View>
-        )}
-
-        {failure && (
-          <View
-            style={[
-              bottom,
-              {
-                borderRadius: radius.xl,
-                borderWidth: 1,
-                borderColor: colors.border,
-                backgroundColor: colors.surface,
-              },
-            ]}
-          >
-            <EmptyState
-              style={{ paddingVertical: tokens.space[6] }}
-              icon={WarningCircleIcon}
-              title={t('mm.startFailed')}
-              description={failure === 'WITHDRAWN' ? t('mm.withdrawnText', { topic: topic?.name ?? '' }) : t('mm.startFailedText')}
-              action={
-                <View style={{ alignSelf: 'stretch', gap: tokens.space[3] }}>
-                  {failure !== 'WITHDRAWN' && (
-                    <Button full size="L" loading={retrying} onPress={again}>
-                      {t('common.retry')}
-                    </Button>
-                  )}
-                  <Button full variant="plain" tone="neutral" disabled={retrying} onPress={() => router.back()}>
-                    {t('play.close')}
+            {/* Adversaire déjà apparié, carte encore en route : annuler, c'est annuler la partie. */}
+            <View style={{ zIndex: 1, alignSelf: 'stretch', borderRadius: radius.sm, backgroundColor: colors.bg }}>
+              <Button full size="L" variant="tinted" tone="destructive" loading={found && cancelling} onPress={found ? cancelMatch : () => router.back()}>
+                {t('mm.cancel')}
+              </Button>
+            </View>
+          </>
+        )
+      }
+    >
+      {failure && (
+        <StagePanel>
+          <EmptyState
+            style={{ paddingVertical: tokens.space[6] }}
+            icon={WarningCircleIcon}
+            title={t('mm.startFailed')}
+            description={failure === 'WITHDRAWN' ? t('mm.withdrawnText', { topic: topic?.name ?? '' }) : t('mm.startFailedText')}
+            action={
+              <View style={{ alignSelf: 'stretch', gap: tokens.space[3] }}>
+                {failure !== 'WITHDRAWN' && (
+                  <Button full size="L" loading={retrying} onPress={again}>
+                    {t('common.retry')}
                   </Button>
-                </View>
-              }
-            />
-          </View>
-        )}
+                )}
+                <Button full variant="plain" tone="neutral" disabled={retrying} onPress={() => router.back()}>
+                  {t('play.close')}
+                </Button>
+              </View>
+            }
+          />
+        </StagePanel>
+      )}
 
-        {!scene && !failure && (
-          <View
-            style={[
-              bottom,
-              {
-                borderRadius: radius.xl,
-                borderWidth: 1,
-                borderColor: colors.border,
-                backgroundColor: colors.surface,
-              },
-            ]}
-          >
-            <EmptyState
-              style={{ paddingVertical: tokens.space[6] }}
-              icon={RobotIcon}
-              title={t('mm.noneTitle')}
-              description={t('mm.noneText', { topic: topic?.name ?? '', seconds: duration ?? 0 })}
-              action={
-                <View style={{ alignSelf: 'stretch', gap: tokens.space[3] }}>
-                  <Button full size="L" icon={RobotIcon} loading={training.isPending} disabled={!topic} onPress={() => setLevelOpen(true)}>
+      {!scene && !failure && (
+        <StagePanel>
+          <EmptyState
+            style={{ paddingVertical: tokens.space[6] }}
+            icon={topic ? RobotIcon : MagnifyingGlassIcon}
+            title={t('mm.noneTitle')}
+            description={topic ? t('mm.noneText', { topic: topic.name, seconds: duration ?? 0 }) : t('mm.noneRandomText', { seconds: duration ?? 0 })}
+            action={
+              <View style={{ alignSelf: 'stretch', gap: tokens.space[3] }}>
+                {topic && (
+                  <Button full size="L" icon={RobotIcon} loading={training.isPending} onPress={() => setLevelOpen(true)}>
                     {t('mm.train')}
                   </Button>
-                  <Button
-                    full
-                    variant="tinted"
-                    loading={restart.isPending || restart.isSuccess}
-                    disabled={!topic}
-                    onPress={() => topic && retry(topic.topicId)}
-                  >
-                    {t('mm.retry')}
-                  </Button>
+                )}
+                <Button
+                  full
+                  variant={topic ? 'tinted' : 'filled'}
+                  size={topic ? 'M' : 'L'}
+                  loading={restart.isPending || restart.isSuccess}
+                  disabled={!screen}
+                  onPress={() => retry(topic?.topicId ?? null)}
+                >
+                  {t('mm.retry')}
+                </Button>
+                {topic && (
                   <Button full variant="gray" tone="neutral" onPress={() => setPickerOpen(true)}>
                     {t('mm.friend')}
                   </Button>
-                  <Button full variant="plain" tone="neutral" onPress={() => router.back()}>
-                    {t('play.close')}
-                  </Button>
-                </View>
-              }
-            />
-          </View>
-        )}
-
-        {topic && (
-          <BotLevelSheet
-            open={levelOpen}
-            onClose={() => setLevelOpen(false)}
-            topicName={topic.name}
-            onStart={() => {
-              setLevelOpen(false)
-              void training.start(topic.topicId, stop)
-            }}
+                )}
+                <Button full variant="plain" tone="neutral" onPress={() => router.back()}>
+                  {t('play.close')}
+                </Button>
+              </View>
+            }
           />
-        )}
+        </StagePanel>
+      )}
 
-        {topic && (
-          <PlayerPickerSheet
-            open={pickerOpen}
-            onClose={() => setPickerOpen(false)}
-            topic={topic}
-            onSent={() => {
-              setPickerOpen(false)
-              router.back()
-            }}
-          />
-        )}
-      </View>
-    </TopBannerFrame>
+      {topic && (
+        <BotLevelSheet
+          open={levelOpen}
+          onClose={() => setLevelOpen(false)}
+          topicName={topic.name}
+          onStart={() => {
+            setLevelOpen(false)
+            void training.start(topic.topicId, stop)
+          }}
+        />
+      )}
+
+      {topic && (
+        <PlayerPickerSheet
+          open={pickerOpen}
+          onClose={() => setPickerOpen(false)}
+          topic={topic}
+          onSent={() => {
+            setPickerOpen(false)
+            router.back()
+          }}
+        />
+      )}
+    </MatchmakingStage>
   )
 }
 
@@ -389,9 +251,6 @@ export function AbortedDuelScreen() {
   const t = useT()
   useToastSuppression()
   const { roomId } = useLocalSearchParams<{ roomId: string }>()
-  const { colors, radius } = useTheme()
-  const insets = useSafeAreaInsets()
-  const { width, height } = useWindowDimensions()
   const playerId = useSessionUserId() ?? ''
   const { data: room, isError } = useRoomScreen(roomId)
   const restart = useCreateMatchmaking()
@@ -423,60 +282,45 @@ export function AbortedDuelScreen() {
     )
 
   return (
-    <TopBannerFrame style={{ backgroundColor: colors.bg }}>
-      <View style={{ flex: 1, backgroundColor: colors.bg }}>
-        <MatchmakingMap width={width} height={height} />
-        <Chrome />
-        {content && (
-          <View
-            style={{
-              position: 'absolute',
-              left: tokens.space[5],
-              right: tokens.space[5],
-              bottom: insets.bottom + tokens.space[5],
-              borderRadius: radius.xl,
-              borderWidth: 1,
-              borderColor: colors.border,
-              backgroundColor: colors.surface,
-            }}
-          >
-            <EmptyState
-              style={{ paddingVertical: tokens.space[6] }}
-              icon={WarningCircleIcon}
-              {...content}
-              action={
-                <View style={{ alignSelf: 'stretch', gap: tokens.space[3] }}>
-                  {again && (
-                    <>
-                      <Button full size="L" loading={restart.isPending || restart.isSuccess} onPress={() => relaunch(again.topicId)}>
-                        {t('mm.retry')}
-                      </Button>
-                      <Button full variant="tinted" icon={RobotIcon} loading={training.isPending} onPress={() => setLevelOpen(true)}>
-                        {t('mm.train')}
-                      </Button>
-                    </>
-                  )}
-                  <Button full variant="plain" tone="neutral" onPress={() => router.back()}>
-                    {t('play.close')}
-                  </Button>
-                </View>
-              }
-            />
-          </View>
-        )}
-        {again && (
-          <BotLevelSheet
-            open={levelOpen}
-            onClose={() => setLevelOpen(false)}
-            topicName={again.name}
-            onStart={() => {
-              setLevelOpen(false)
-              void training.start(again.topicId)
-            }}
+    <MatchmakingStage>
+      {content && (
+        <StagePanel>
+          <EmptyState
+            style={{ paddingVertical: tokens.space[6] }}
+            icon={WarningCircleIcon}
+            {...content}
+            action={
+              <View style={{ alignSelf: 'stretch', gap: tokens.space[3] }}>
+                {again && (
+                  <>
+                    <Button full size="L" loading={restart.isPending || restart.isSuccess} onPress={() => relaunch(again.topicId)}>
+                      {t('mm.retry')}
+                    </Button>
+                    <Button full variant="tinted" icon={RobotIcon} loading={training.isPending} onPress={() => setLevelOpen(true)}>
+                      {t('mm.train')}
+                    </Button>
+                  </>
+                )}
+                <Button full variant="plain" tone="neutral" onPress={() => router.back()}>
+                  {t('play.close')}
+                </Button>
+              </View>
+            }
           />
-        )}
-      </View>
-    </TopBannerFrame>
+        </StagePanel>
+      )}
+      {again && (
+        <BotLevelSheet
+          open={levelOpen}
+          onClose={() => setLevelOpen(false)}
+          topicName={again.name}
+          onStart={() => {
+            setLevelOpen(false)
+            void training.start(again.topicId)
+          }}
+        />
+      )}
+    </MatchmakingStage>
   )
 }
 

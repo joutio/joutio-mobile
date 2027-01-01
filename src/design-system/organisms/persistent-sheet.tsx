@@ -3,6 +3,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { ScrollView, useWindowDimensions, View, type ScrollViewInstance } from 'react-native'
 import { HAIRLINE } from '../theme/hairline'
 import { useTheme } from '../theme/theme-provider'
+import { ScrollEndContext } from '../lib/tab-bar-inset'
 import { tokens } from '../tokens.generated'
 import { FLOATING_SHEET, SHEET_GRABBER } from './mobile-sheet'
 import { useT } from '@/lib/i18n'
@@ -62,68 +63,71 @@ export function PersistentSheet({ label, detent, onDetentChange, header, footer,
   }
 
   return (
-    <TrueSheet
-      ref={sheet}
-      detents={locked ? ['peek'] : [...DETENTS]}
-      initialDetentIndex={index}
-      initialDetentAnimated={false}
-      dismissible={false}
-      dimmed={false}
-      // Android : le retour matériel revient à l'écran précédent (la feuille suit la navigation).
-      onBackPress={() => false}
-      cornerRadius={radius.xl}
-      backgroundColor={colors.surface}
-      grabber={!locked}
-      grabberOptions={{ ...SHEET_GRABBER, color: colors.border }}
-      accessibilityOptions={{
-        paneTitle: label,
-        grabberLabel: t('ds.detentHeight', { label }),
-        collapsedValue: t('ds.detentPeek'),
-        detentValue: t('ds.detentHalf'),
-        expandedValue: t('ds.detentFull'),
-      }}
-      scrollableRef={scroller}
-      insetAdjustment={FLOATING_SHEET ? 'never' : 'automatic'}
-      header={
-        <View
-          style={{
-            paddingHorizontal: tokens.space[5],
-            paddingTop: locked ? tokens.space[5] : SHEET_GRABBER.topMargin + SHEET_GRABBER.height + tokens.space[4],
-            paddingBottom: tokens.space[4],
-          }}
-        >
-          {header}
-        </View>
-      }
-      footerOptions={footer ? { position: 'absolute' } : undefined}
-      footerStyle={footer ? { backgroundColor: colors.surface } : undefined}
-      footer={
-        footer ? (
+    // Une feuille ouverte depuis un onglet n'est pas au-dessus de sa barre.
+    <ScrollEndContext.Provider value={0}>
+      <TrueSheet
+        ref={sheet}
+        detents={locked ? ['peek'] : [...DETENTS]}
+        initialDetentIndex={index}
+        initialDetentAnimated={false}
+        dismissible={false}
+        dimmed={false}
+        // Android : le retour matériel revient à l'écran précédent (la feuille suit la navigation).
+        onBackPress={() => false}
+        cornerRadius={radius.xl}
+        backgroundColor={colors.surface}
+        grabber={!locked}
+        grabberOptions={{ ...SHEET_GRABBER, color: colors.border }}
+        accessibilityOptions={{
+          paneTitle: label,
+          grabberLabel: t('ds.detentHeight', { label }),
+          collapsedValue: t('ds.detentPeek'),
+          detentValue: t('ds.detentHalf'),
+          expandedValue: t('ds.detentFull'),
+        }}
+        scrollableRef={scroller}
+        insetAdjustment={FLOATING_SHEET ? 'never' : 'automatic'}
+        header={
           <View
             style={{
               paddingHorizontal: tokens.space[5],
-              paddingTop: tokens.space[4],
-              paddingBottom: tokens.space[6],
-              borderTopWidth: HAIRLINE,
-              borderColor: colors.border,
-              backgroundColor: colors.surface,
+              paddingTop: locked ? tokens.space[5] : SHEET_GRABBER.topMargin + SHEET_GRABBER.height + tokens.space[4],
+              paddingBottom: tokens.space[4],
             }}
           >
-            {footer}
+            {header}
           </View>
-        ) : undefined
-      }
-      onDidPresent={(event) => settle(event.nativeEvent)}
-      onDetentChange={(event) => settle(event.nativeEvent)}
-    >
-      <ScrollView
-        ref={scroller}
-        nestedScrollEnabled
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ gap: tokens.space[3], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[1], paddingBottom: tokens.space[4] }}
+        }
+        footerOptions={footer ? { position: 'absolute' } : undefined}
+        footerStyle={footer ? { backgroundColor: colors.surface } : undefined}
+        footer={
+          footer ? (
+            <View
+              style={{
+                paddingHorizontal: tokens.space[5],
+                paddingTop: tokens.space[4],
+                paddingBottom: tokens.space[6],
+                borderTopWidth: HAIRLINE,
+                borderColor: colors.border,
+                backgroundColor: colors.surface,
+              }}
+            >
+              {footer}
+            </View>
+          ) : undefined
+        }
+        onDidPresent={(event) => settle(event.nativeEvent)}
+        onDetentChange={(event) => settle(event.nativeEvent)}
       >
-        {children}
-      </ScrollView>
-    </TrueSheet>
+        <ScrollView
+          ref={scroller}
+          nestedScrollEnabled
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{ gap: tokens.space[3], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[1], paddingBottom: tokens.space[4] }}
+        >
+          {children}
+        </ScrollView>
+      </TrueSheet>
+    </ScrollEndContext.Provider>
   )
 }

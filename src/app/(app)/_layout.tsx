@@ -50,6 +50,8 @@ export default function AppLayout() {
           <Stack.Protected guard={staff}>
             <Stack.Screen name="moderation" />
           </Stack.Protected>
+          {/* Jouer : les cartes se glissent à droite. iOS 26 revient en glissant n'importe où : ici, du bord seulement. */}
+          <Stack.Screen name="quick-match" options={{ animation: 'slide_from_right', fullScreenGestureEnabled: false }} />
           {/* Salon : page classique avec retour. Matchmaking et duel gardent leur présentation immersive. */}
           <Stack.Screen name="room/[roomId]/index" options={{ presentation: 'card' }} />
           {/* Chat de partie : écran poussé, le retour retrouve le salon ou le résultat. */}

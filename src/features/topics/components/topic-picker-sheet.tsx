@@ -7,6 +7,7 @@ import {
   ListGroup,
   MagnifyingGlassIcon,
   MobileSheet,
+  RandomTopicRow,
   SearchField,
   Skeleton,
   TopicRow,
@@ -31,6 +32,7 @@ export function TopicPickerSheet({
   subtitle,
   busy = false,
   onPick,
+  onRandom,
 }: {
   open: boolean
   onClose: () => void
@@ -39,6 +41,8 @@ export function TopicPickerSheet({
   /** Envoi en cours : les lignes ne répondent plus. */
   busy?: boolean
   onPick: (topic: TopicItem) => void
+  /** « Sujet au hasard » en tête, tant que rien n'est cherché. */
+  onRandom?: () => void
 }) {
   const t = useT()
   const [query, setQuery] = useState('')
@@ -89,6 +93,7 @@ export function TopicPickerSheet({
       ) : (
         <View style={{ gap: tokens.space[4] }}>
           <ListGroup>
+            {onRandom && search === '' && <RandomTopicRow disabled={busy} onPress={onRandom} />}
             {list.map((topic, index) => (
               <TopicRow
                 key={topic.topicId}

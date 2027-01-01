@@ -78,7 +78,8 @@ export function useStartTraining({ replace = false }: LaunchOptions = {}) {
 
 /**
  * « Défier le monde » : la recherche est créée, puis son écran s'ouvre et la démarre. Depuis la fiche sujet (`intro`), `SearchIntro`
- * couvre l'attente : la feuille se ferme tout de suite, et un échec rouvre les volets sur la fiche avec un toast.
+ * couvre l'attente : la feuille se ferme tout de suite, et un échec rouvre les volets sur la fiche avec un toast. Sans sujet
+ * (`null`), il est tiré au hasard avec l'adversaire.
  */
 export function useStartMatchmaking({ replace = false }: LaunchOptions = {}) {
   const start = useCreateMatchmaking()
@@ -86,7 +87,7 @@ export function useStartMatchmaking({ replace = false }: LaunchOptions = {}) {
   useResetOnReturn(start.reset)
   return {
     isPending: start.isPending || start.isSuccess,
-    mutate: (topicId: string, { intro, ...then }: Then & { intro?: boolean } = {}) => {
+    mutate: (topicId: string | null, { intro, ...then }: Then & { intro?: boolean } = {}) => {
       const launch = () => {
         // Le temps de la réponse sert à dessiner les avatars de la carte, sans retarder la requête.
         requestIdleCallback(() => searchPlayers())

@@ -7,6 +7,7 @@ import { ScrollView, View, type ScrollViewInstance, type ScrollViewProps, type S
 import { createTabList } from 'react-native-collapsible-tabs-native'
 import { withActivePageScrollsToTop } from '../lib/tab-page'
 import { assignRef } from '../lib/assign-ref'
+import { ScrollEndContext } from '../lib/tab-bar-inset'
 
 export interface LoadMoreOptions {
   /** Une page suivante existe (et la précédente n'a pas échoué). */
@@ -108,7 +109,14 @@ function TitleLoadMoreScrollView({ scrollY, ref, ...props }: ScrollViewProps & {
   return <PlainLoadMoreScrollView {...props} ref={attach} />
 }
 
-function PlainLoadMoreScrollView({ ref, ...props }: ScrollViewProps & { ref?: Ref<ScrollViewInstance | null> }) {
-  return <ScrollView {...props} ref={ref} scrollEventThrottle={props.scrollEventThrottle ?? 16} />
+function PlainLoadMoreScrollView({ ref, children, ...props }: ScrollViewProps & { ref?: Ref<ScrollViewInstance | null> }) {
+  const scrollEnd = useContext(ScrollEndContext)
+  return (
+    <ScrollView {...props} ref={ref} scrollEventThrottle={props.scrollEventThrottle ?? 16}>
+      {children}
+      {/* Une vue, pas une marge : FlashList mesure et place son contenu sans compter celle du défilement. */}
+      {scrollEnd > 0 && <View style={{ height: scrollEnd }} />}
+    </ScrollView>
+  )
 }
 export const TabLoadMoreScrollView = withActivePageScrollsToTop(createTabList(LoadMoreScrollView))

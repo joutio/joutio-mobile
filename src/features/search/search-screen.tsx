@@ -19,6 +19,7 @@ import {
   WarningCircleIcon,
   WifiSlashIcon,
   TopBannerFrame,
+  useBottomInset,
   useScreenTopInset,
 } from '@/design-system'
 import type { PlayerRowItem } from '@joutio/client/player'
@@ -80,6 +81,7 @@ export function SearchScreen({ stack }: { stack: SearchStack }) {
   const t = useT()
   const { colors } = useTheme()
   const screenTop = useScreenTopInset()
+  const bottomInset = useBottomInset()
   const online = useOnline()
   const { q } = useLocalSearchParams<{ q?: string }>()
   const [query, setQuery] = useState(q ?? '')
@@ -187,7 +189,7 @@ export function SearchScreen({ stack }: { stack: SearchStack }) {
             gap: tokens.space[6],
             paddingHorizontal: tokens.space[5],
             paddingTop: tokens.space[2],
-            paddingBottom: tokens.space[7],
+            paddingBottom: tokens.space[7] + bottomInset,
           }}
         >
           {content()}

@@ -36,8 +36,8 @@ export type SeekerCardProps = (ChosenTopic | RandomTopic) & {
   rating: number
   /** Pays déjà formaté (« 🇫🇷 France ») ; absent si le joueur ne l'affiche pas. */
   country?: string
-  /** Titre porté (« Alchimiste »). */
-  title: string
+  /** Titre porté (« Alchimiste ») ; absent s'il n'en porte pas. */
+  title?: string
   /** Sa part de victoires, déjà composée (« 58 % »). */
   wins: string
   /** Ses parties jouées, tous sujets, déjà composées (« 1 204 »). */
@@ -67,7 +67,25 @@ const CELL: ViewStyle = { borderRadius: 0, backgroundColor: 'transparent', paddi
  * l'image franche, fondue au pied, l'univers et le nom dessus. Dessous, contre qui, dans un bloc d'un autre ton : le joueur,
  * puis ses chiffres et l'Elo à gagner. La taille vient de `SwipeDeck` ; sur un écran court, seul le haut cède de la hauteur.
  */
-export function SeekerCard({ name, src, tier, rating, country, title, topic, category, banner, pictogram, official = false, wins, games, stake, seconds, total = 60, bonus }: SeekerCardProps) {
+export function SeekerCard({
+  name,
+  src,
+  tier,
+  rating,
+  country,
+  title,
+  topic,
+  category,
+  banner,
+  pictogram,
+  official = false,
+  wins,
+  games,
+  stake,
+  seconds,
+  total = 60,
+  bonus,
+}: SeekerCardProps) {
   const t = useT()
   const { colors, radius, categoryColor } = useTheme()
   const [failed, setFailed] = useState<readonly string[]>([])
@@ -88,7 +106,11 @@ export function SeekerCard({ name, src, tier, rating, country, title, topic, cat
         <View
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
-          style={[StyleSheet.absoluteFill, { overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }, category && !image ? { backgroundColor: categoryColor(category) } : undefined]}
+          style={[
+            StyleSheet.absoluteFill,
+            { overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+            category && !image ? { backgroundColor: categoryColor(category) } : undefined,
+          ]}
         >
           {image ? (
             <Image source={{ uri: image }} contentFit="cover" style={StyleSheet.absoluteFill} onError={() => setFailed((list) => [...list, image])} />
@@ -99,7 +121,10 @@ export function SeekerCard({ name, src, tier, rating, country, title, topic, cat
               {WALL.map((row, index) => (
                 <View key={index} style={{ flexDirection: 'row' }}>
                   {row.map((universe, column) => (
-                    <View key={column} style={{ flex: 1, aspectRatio: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: categoryColor(universe) }}>
+                    <View
+                      key={column}
+                      style={{ flex: 1, aspectRatio: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: categoryColor(universe) }}
+                    >
                       <CategoryIcon category={universe} size={26} weight="fill" color={colors.onAccent} style={{ opacity: 0.8 }} />
                     </View>
                   ))}
@@ -114,15 +139,39 @@ export function SeekerCard({ name, src, tier, rating, country, title, topic, cat
           ferait qu'une bande.
         */}
         {(image !== undefined || !category) && (
-          <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 80, experimental_backgroundImage: `linear-gradient(to bottom, ${alpha(colors.bg, 0.8)}, ${alpha(colors.bg, 0)})` }} />
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              right: 0,
+              height: 80,
+              experimental_backgroundImage: `linear-gradient(to bottom, ${alpha(colors.bg, 0.8)}, ${alpha(colors.bg, 0)})`,
+            }}
+          />
         )}
         <View
           pointerEvents="none"
-          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: -1, experimental_backgroundImage: `linear-gradient(to top, ${colors.bg}, ${alpha(colors.bg, 0.4)}, ${alpha(colors.bg, 0)})` }}
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: -1,
+            experimental_backgroundImage: `linear-gradient(to top, ${colors.bg}, ${alpha(colors.bg, 0.4)}, ${alpha(colors.bg, 0)})`,
+          }}
         />
         <View
           pointerEvents="none"
-          style={{ position: 'absolute', left: 0, right: 0, bottom: -1, height: '50%', experimental_backgroundImage: `linear-gradient(to top, ${colors.bg}, ${alpha(colors.bg, 0)})` }}
+          style={{
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            bottom: -1,
+            height: '50%',
+            experimental_backgroundImage: `linear-gradient(to top, ${colors.bg}, ${alpha(colors.bg, 0)})`,
+          }}
         />
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           {bonus && (
@@ -167,9 +216,11 @@ export function SeekerCard({ name, src, tier, rating, country, title, topic, cat
             <Text variant="title2" numberOfLines={1}>
               {name}
             </Text>
-            <Text variant="callout" color="muted" numberOfLines={1}>
-              {title}
-            </Text>
+            {title && (
+              <Text variant="callout" color="muted" numberOfLines={1}>
+                {title}
+              </Text>
+            )}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.space[3], marginTop: tokens.space[3] }}>
               <Badge variant="tier" tier={tier}>
                 {`${t(tierKey(tier))} · ${rating}`}

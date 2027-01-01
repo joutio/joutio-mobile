@@ -2,11 +2,10 @@ import { BarProgressProvider } from '../lib/bar-progress'
 import { Image } from 'expo-image'
 import { BottomBar } from '../organisms/bottom-bar'
 import { TopBannerFrame, useScreenTopInset } from '../organisms/top-banner'
-import { memo, useState, type ReactNode, type Ref } from 'react'
-import { Platform, SectionList, StyleSheet, View } from 'react-native'
+import { memo, useContext, useState, type ComponentType, type ReactNode, type Ref } from 'react'
+import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
 import {
   CollapsibleTabView,
-  createTabList,
   TabFlatList,
   TabScrollView as NativeTabScrollView,
   type CollapsibleTabsRef,
@@ -19,7 +18,7 @@ import { useTheme } from '../theme/theme-provider'
 import { tokens } from '../tokens.generated'
 import { TOP_BAR_HEIGHT } from '../lib/top-bar'
 import { usePageRefresh } from '../organisms/page-refresh'
-import { useBottomInset } from '../lib/tab-bar-inset'
+import { ScrollEndContext, useAboveTabBar, useBottomInset, withBottomInset } from '../lib/tab-bar-inset'
 import { FloatingSlot } from '../atoms/floating-slot'
 import { PullIndicator, useRefreshHold } from '../organisms/pull-to-refresh'
 import { useTransitionDone } from '../lib/use-transition-done'
@@ -48,9 +47,16 @@ export type { CollapsibleTabsRef }
  * Listes d'un onglet : à utiliser **directement** comme contenu de `tabs[].content`. Chacune est virtualisée et
  * décalée sous l'en-tête (`react-native-collapsible-tabs-native`, qui replie l'en-tête en natif).
  */
-export const TabList = withActivePageScrollsToTop(TabFlatList) as typeof TabFlatList
-export const TabSectionList = withActivePageScrollsToTop(createTabList(SectionList)) as typeof SectionList
-export const TabScrollView = withActivePageScrollsToTop(NativeTabScrollView)
+export const TabList = withActivePageScrollsToTop(withScrollEnd(TabFlatList)) as typeof TabFlatList
+export const TabScrollView = withActivePageScrollsToTop(withScrollEnd(NativeTabScrollView))
+
+/** Finit au-dessus de la barre d'onglets, derrière laquelle la page descend (`ScrollEndContext`). */
+function withScrollEnd<P extends { contentContainerStyle?: StyleProp<ViewStyle> }>(List: ComponentType<P>) {
+  return function ScrollEnd(props: P) {
+    const scrollEnd = useContext(ScrollEndContext)
+    return <List {...props} contentContainerStyle={withBottomInset(props.contentContainerStyle, scrollEnd)} />
+  }
+}
 
 /** Page en attente (transition d'entrée) : squelettes génériques, décalés sous l'en-tête comme une vraie page. */
 export function TabSkeleton() {
@@ -66,7 +72,7 @@ export function TabSkeleton() {
 export interface CollapsibleTab<T extends string> {
   value: T
   label: string
-  /** `TabList`, `TabSectionList` ou `TabScrollView`. */
+  /** `TabList`, `TabFlashList` ou `TabScrollView`. */
   content: ReactNode
 }
 
@@ -240,8 +246,8 @@ export function CollapsibleTabsScreen<T extends string>({
   ...hero
 }: CollapsibleTabsScreenProps<T>) {
   const { colors } = useTheme()
-  // Dans un onglet, la barre d'onglets porte déjà la zone sûre du bas.
   const bottomInset = useBottomInset()
+  const aboveTabBar = useAboveTabBar()
   // Sous la bande du haut, la barre compacte n'a plus de safe area à couvrir.
   const barHeight = useScreenTopInset() + TOP_BAR_HEIGHT
   const [rightWidth, setRightWidth] = useState(0)
@@ -342,7 +348,9 @@ export function CollapsibleTabsScreen<T extends string>({
           navigationState={{ index, routes }}
           onIndexChange={changeIndex}
           renderScene={({ route }) => (
-            <TabScene active={route.key === routes[index]?.key} ready={ready} content={tabs.find((tab) => tab.value === route.key)?.content ?? null} />
+            <ScrollEndContext.Provider value={aboveTabBar ? bottomInset : 0}>
+              <TabScene active={route.key === routes[index]?.key} ready={ready} content={tabs.find((tab) => tab.value === route.key)?.content ?? null} />
+            </ScrollEndContext.Provider>
           )}
           renderHeader={() => (
             <Hero {...hero} back={back} rightWidth={rightWidth} heroHeight={heroHeight} title={title} scroll={scroll} hold={hold} handoff={handoff} />
@@ -413,7 +421,9 @@ export function CollapsibleTabsScreen<T extends string>({
         centered={hero.centered}
       />
 
-      <FloatingSlot bottom={bottomInset + (bottomBarContent ? bottomBarHeight : 0)}>{floatingContent}</FloatingSlot>
+      <FloatingSlot bottom={bottomBarContent ? bottomBarHeight : bottomInset} aboveBar={Boolean(bottomBarContent)}>
+        {floatingContent}
+      </FloatingSlot>
       {bottomBarContent && (
         <BottomBar onLayout={(event) => setBottomBarHeight(event.nativeEvent.layout.height)} style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}>
           {bottomBarContent}

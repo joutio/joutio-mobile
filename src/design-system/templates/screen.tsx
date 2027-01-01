@@ -1,6 +1,6 @@
 import { BottomBar } from '../organisms/bottom-bar'
 import { TopBannerFrame, useScreenTopInset } from '../organisms/top-banner'
-import { useBottomInset, withBottomInset } from '../lib/tab-bar-inset'
+import { ScrollEndContext, useAboveTabBar, useBottomInset, withBottomInset } from '../lib/tab-bar-inset'
 import { FloatingSlot, ReservedBottomContext, useFloatingInset } from '../atoms/floating-slot'
 import { useCallback, useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
 import { FieldRevealContext } from '../lib/field-reveal'
@@ -128,7 +128,10 @@ export function Screen({
   const screenTop = useScreenTopInset()
   const safeBottom = useBottomInset()
   const bottom = bottomBar ? 0 : safeBottom
-  const floatingBottom = useFloatingInset(bottom)
+  const floatingBottom = useFloatingInset(bottom, Boolean(bottomBar))
+  // Dans les onglets, une liste portée par l'écran va jusque derrière la barre, et rend elle-même la place en fin de contenu.
+  const scrollEnd = useAboveTabBar() ? bottom : 0
+  const reserved = bottom - scrollEnd
   // Hauteur des actions d'une barre qui suit le clavier, sans sa zone sûre.
   const [stickyHeight, setStickyHeight] = useState(0)
   const toolbarHeight = fieldToolbar ? FIELD_TOOLBAR_HEIGHT : 0
@@ -251,9 +254,11 @@ export function Screen({
   const content = scroll ? (
     scroller
   ) : (
-    <View style={[{ flex: 1, paddingBottom: bottom }, contentStyle]}>
-      <ReservedBottomContext.Provider value={bottom}>
-        <LargeTitleContext.Provider value={titleState}>{children}</LargeTitleContext.Provider>
+    <View style={[{ flex: 1, paddingBottom: reserved }, contentStyle]}>
+      <ReservedBottomContext.Provider value={reserved}>
+        <ScrollEndContext.Provider value={scrollEnd}>
+          <LargeTitleContext.Provider value={titleState}>{children}</LargeTitleContext.Provider>
+        </ScrollEndContext.Provider>
       </ReservedBottomContext.Provider>
     </View>
   )
@@ -290,7 +295,9 @@ export function Screen({
         {/* Le contenu passe sous le grand titre, dont le bloc collé garde la place. */}
         {hasSticky ? <View style={{ flex: 1, marginTop: -overlap }}>{content}</View> : content}
         <View style={{ height: 0, zIndex: 10 }}>
-          <FloatingSlot bottom={bottom}>{floating}</FloatingSlot>
+          <FloatingSlot bottom={bottom} aboveBar={Boolean(bottomBar)}>
+            {floating}
+          </FloatingSlot>
         </View>
         {extras}
       </KeyboardGapContext.Provider>
