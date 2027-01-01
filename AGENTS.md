@@ -227,7 +227,7 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
   adversaire »), les volets se ferment dès le geste (`intro`). Apparié, `VersusIntro` se
   ferme sur la recherche sans montrer le salon (`VersusTransitionHost`, `useRoomDuel`) et reste jusqu'au départ (`stays`), puis
   s'ouvre sur l'annonce de la manche 1 (`release` ; `handOver` par l'arène seulement si elle arrive en retard) ; adversaire absent ou échec, il
-  s'ouvre sur « Duel abandonné » (`/matchmaking/aborted`), qui lit la raison sur le salon (`duelAbortOf`, sur la partie s'il y en a une). Contre le robot (fiche, résultat, repli après une recherche), même chemin : `startFromRoom`.
+  s'ouvre sur « Duel abandonné » (`/matchmaking/aborted`), qui lit la raison sur le salon (`duelAbortOf`, sur la partie s'il y en a une). Contre le robot (fiche, résultat, « S'entraîner » pendant ou après une recherche, que `useSearchStop` annule d'abord), même chemin : `startFromRoom`.
 - **Départ d'un duel** : même chemin depuis un salon visible (défi, lien partagé). `useRoomDuel`, et l'arène après un
   rechargement (`useDuelReady`), disent le joueur prêt une fois le « VS » en place, le duel lu et la première image
   chargée (`loadImage`) ; partie annulée faute de préparation (`PLAYERS_NOT_READY`) : « Duel abandonné ».

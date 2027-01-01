@@ -1,4 +1,4 @@
-import { quotaProblemOf, useSettingsScreen, useUpdateAutoTrain } from '@joutio/client/account'
+import { quotaProblemOf } from '@joutio/client/account'
 import { BOT_DIFFICULTIES, useCreateRoom, useIssueChallenge, useCreateMatchmaking, type BotDifficulty } from '@joutio/client/game'
 import { useVersusTransition } from '@/features/duel/lib/versus-transition'
 import { openRoom } from '../lib/open-room'
@@ -45,19 +45,6 @@ void getItem(DIFFICULTY_KEY).then((stored) => {
   const difficulty = BOT_DIFFICULTIES.find((value) => value === stored)
   if (difficulty) useBotDifficulty.setState({ difficulty })
 })
-
-/* ───────────────────────── Préférence « entraînement si aucun adversaire » (réglages) ───────────────────────── */
-
-/** Lue dans les réglages, vraie par défaut ; un refus s'affiche en toast, les réglages se relisent sur `SETTINGS`. */
-export function useAutoTrain() {
-  const settings = useSettingsScreen()
-  const command = useUpdateAutoTrain()
-  return {
-    enabled: settings.data?.autoTrainOnTimeout ?? true,
-    pending: command.isPending,
-    set: (enabled: boolean) => command.mutate({ body: { enabled } }, { onError: (error) => toastError(error, t('play.settingError')) }),
-  }
-}
 
 /* ───────────────────────── Lancements ───────────────────────── */
 

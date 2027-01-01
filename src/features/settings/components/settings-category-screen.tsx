@@ -22,7 +22,6 @@ import {
   ListRow,
   PackageIcon,
   ProhibitIcon,
-  RobotIcon,
   ShieldCheckIcon,
   showDialog,
   SpeakerHighIcon,
@@ -40,7 +39,6 @@ import {
   type NotificationCategory,
 } from '@joutio/client/account'
 import { PushPermissionRow } from '@/features/notifications/components/push-permission-row'
-import { useAutoTrain } from '@/features/play/hooks/use-play'
 import { usePremiumSheet } from '@/features/premium/premium-store'
 import { config } from '@/lib/config'
 import { appVersion, clientVersion } from '@/shared/utils/app-info'
@@ -177,7 +175,6 @@ function NotificationsPage() {
 function GamePage() {
   const t = useT()
   const device = useDeviceSettings()
-  const autoTrain = useAutoTrain()
   return (
     <SettingsFrame title={t('settings.game')}>
       <Group title={t('pending.duel')}>
@@ -189,17 +186,6 @@ function GamePage() {
           control="toggle"
           on={device.answerDetails}
           onToggle={(answerDetails) => device.set({ answerDetails })}
-          last
-        />
-      </Group>
-      <Group title={t('game.matchmaking')}>
-        <ListRow
-          icon={RobotIcon}
-          label={t('settings.autoTrain')}
-          control="toggle"
-          on={autoTrain.enabled}
-          loading={autoTrain.pending}
-          onToggle={autoTrain.set}
           last
         />
       </Group>

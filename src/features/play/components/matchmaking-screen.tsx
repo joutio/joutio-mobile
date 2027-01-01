@@ -11,6 +11,7 @@ import {
   useDuelScreen,
   useRoomScreen,
   useSearchStart,
+  useSearchStop,
 } from '@joutio/client/game'
 import { useLocalSearchParams } from 'expo-router'
 import { useEffect, useRef, useState } from 'react'
@@ -25,7 +26,6 @@ import {
   EmptyState,
   haptic,
   MatchmakingMap,
-  Notice,
   PlayerName,
   RobotIcon,
   Text,
@@ -46,7 +46,7 @@ import { useSessionUserId } from '@/features/auth'
 import { router } from '@/shared/navigation/router'
 import { playerAvatar } from '@/shared/utils/avatar'
 import { tierOf } from '@/shared/utils/tier'
-import { botRoomError, useAutoTrain, useBotDifficulty } from '../hooks/use-play'
+import { botRoomError, useBotDifficulty } from '../hooks/use-play'
 import { useServerNow } from '../lib/countdown'
 import { searchPlayers } from '../lib/search-players'
 import { toastError } from '@/lib/errors'
@@ -64,8 +64,6 @@ const FOUND_CARD = new Keyframe({
   0: { opacity: 0, transform: [{ translateY: 48 }] },
   100: { opacity: 1, transform: [{ translateY: 0 }], easing: FOUND_EASING },
 }).duration(tokens.motion.exit.duration)
-/** Annonce de l'entraînement automatique avant son lancement : le temps de la lire, et de l'annuler. */
-const AUTO_TRAINING_MS = 4000
 
 /** Mode et sujet de la partie, en haut : toutes les actions sont en bas, à portée de pouce. Sans `topic`, le panneau de l'état dit déjà le sujet, et monte jusque-là. */
 function Chrome({ topic }: { topic?: { name: string; category: CategoryCode } }) {
@@ -87,8 +85,8 @@ function Chrome({ topic }: { topic?: { name: string; category: CategoryCode } })
 /**
  * Recherche d'adversaire (`matchmaking.md`) : plein écran, carte en fond. L'écran vient du serveur
  * (`useMatchmakingScreen`) ; la recherche démarre une fois l'écran montré (`useSearchStart`) et quitter l'écran
- * l'annule. Le décompte suit l'échéance serveur (`deadlineAt`). À l'expiration, le serveur ne bascule
- * jamais seul vers un bot : l'entraînement automatique (réglage du joueur) ou les choix.
+ * l'annule. Le décompte suit l'échéance serveur (`deadlineAt`). « S'entraîner » à tout
+ * moment, par le choix du niveau ; rien ne part seul, et un adversaire trouvé referme la feuille.
  */
 export function MatchmakingScreen() {
   const t = useT()
@@ -110,9 +108,9 @@ export function MatchmakingScreen() {
   const now = useServerNow(250)
   const seconds = screen ? searchSecondsLeftOf(screen.state, now) : null
   const duration = screen ? searchSecondsOf(screen.state) : null
-  const autoTrain = useAutoTrain()
   const [players] = useState(searchPlayers)
-  const training = useTrainingAfterSearch()
+  const training = useTrainingInstead()
+  const stop = useSearchStop(matchmakingId, search)
   const restart = useCreateMatchmaking()
   const [pickerOpen, setPickerOpen] = useState(false)
   const [levelOpen, setLevelOpen] = useState(false)
@@ -128,15 +126,20 @@ export function MatchmakingScreen() {
     .filter(Boolean)
     .join(' · ')
 
-  // La carte file vers l'adversaire : il est présenté à l'arrivée. Pendant le trajet, le décompte reste où il en était.
+  // La carte file vers l'adversaire : il est présenté à l'arrivée. Pendant le trajet, ou le
+  // temps que l'entraînement se prépare, le décompte reste où il en était.
   const [arrivedFor, setArrivedFor] = useState<string | null>(null)
   const presented = status === 'COMPLETED' && arrivedFor === matchmakingId
   // Le temps pour annuler part une fois l'épingle posée.
   const [pinnedFor, setPinnedFor] = useState<string | null>(null)
   const settled = presented && pinnedFor === matchmakingId
   const [lastSeconds, setLastSeconds] = useState<number | null>(null)
-  if (status !== 'COMPLETED' && seconds !== lastSeconds) setLastSeconds(seconds)
-  const shownSeconds = status === 'COMPLETED' ? lastSeconds : seconds
+  const running = status === 'PREPARING' || status === 'SEARCHING'
+  if (running && seconds !== lastSeconds) setLastSeconds(seconds)
+  const shownSeconds = running ? seconds : lastSeconds
+  // La feuille du niveau est ouverte par-dessus la recherche : un adversaire trouvé la referme.
+  const found = status === 'COMPLETED'
+  if (found && levelOpen) setLevelOpen(false)
 
   // Adversaire présenté : un temps sur sa carte, puis le face-à-face, qui se ferme sur elle. La partie annulée, il ne vient pas.
   const startFromRoom = useVersusTransition((versus) => versus.startFromRoom)
@@ -154,18 +157,6 @@ export function MatchmakingScreen() {
     if (roomId) cancelRoom.mutate({ path: { roomId } }, { onSuccess: () => router.back(), onError: (error) => toastError(error, t('mm.cancelMatchFailed')) })
   }
 
-  // Expirée, réglage activé : l'entraînement démarre seul, après son annonce.
-  const train = useRef(training.start)
-  useEffect(() => {
-    train.current = training.start
-  })
-  const topicId = topic?.topicId
-  useEffect(() => {
-    if (status !== 'EXPIRED' || !autoTrain.enabled || !topicId) return
-    const timer = setTimeout(() => train.current(topicId), AUTO_TRAINING_MS)
-    return () => clearTimeout(timer)
-  }, [status, autoTrain.enabled, topicId])
-
   const retry = (topicId: string) =>
     restart.mutate(
       { body: { topicId } },
@@ -176,9 +167,10 @@ export function MatchmakingScreen() {
     )
 
   const bottom = { position: 'absolute' as const, left: tokens.space[5], right: tokens.space[5], bottom: insets.bottom + tokens.space[5] }
-  const found = status === 'COMPLETED'
   const failure = status === 'PREPARING' ? start.failure : null
-  const searching = (status === 'PREPARING' && !failure) || status === 'SEARCHING'
+  // Recherche arrêtée pour s'entraîner : elle reste à l'écran jusqu'au face-à-face.
+  const searching = (running && !failure) || (status === 'CANCELLED' && training.isPending)
+  const scene = searching || found
   // Ticket disparu : « Réessayer » en crée un autre ; sujet retiré : il n'y a plus rien à réessayer.
   const retrying = failure === 'GONE' ? restart.isPending : start.retrying
   const again = () => (failure === 'GONE' && topic ? retry(topic.topicId) : start.retry())
@@ -190,16 +182,15 @@ export function MatchmakingScreen() {
           width={width}
           height={height}
           state={found ? 'found' : 'search'}
-          // L'entraînement automatique garde les joueurs qui apparaissent (2026-11-15), comme la recherche.
-          pins={searching || found || (status === 'EXPIRED' && autoTrain.enabled) ? players : []}
+          pins={scene ? players : []}
           opponent={found ? { name: opponentName, src: playerAvatar(opponent?.player), ...countryPosition(opponent?.country), label: opponent?.player.pseudonym } : undefined}
           onArrive={() => setArrivedFor(matchmakingId)}
           onPinned={() => setPinnedFor(matchmakingId)}
         />
-        <Chrome topic={searching || found || (status === 'EXPIRED' && autoTrain.enabled) ? topic : undefined} />
+        <Chrome topic={scene ? topic : undefined} />
 
-        {(searching || found) && (
-          // Même hauteur que l'entraînement automatique (2026-11-15) : le bouton Annuler au même endroit.
+        {scene && (
+          // Même hauteur dans les deux états : le bouton Annuler ne bouge pas.
           <View style={[bottom, { bottom: insets.bottom + tokens.space[8], alignItems: 'center', gap: tokens.space[4] }]}>
             {presented ? (
               <>
@@ -269,7 +260,12 @@ export function MatchmakingScreen() {
                     </Text>
                   )}
                 </View>
-                {/* Les deux boutons Annuler : au-dessus de la carte qui monte, et opaque : elle passe dessous sans gêner l'appui. */}
+                {/* Au-dessus de la carte qui monte, et opaques : elle passe dessous sans gêner l'appui. */}
+                <View style={{ zIndex: 1, alignSelf: 'stretch', borderRadius: radius.sm, backgroundColor: colors.bg }}>
+                  <Button full size="L" variant="tinted" icon={RobotIcon} loading={training.isPending} disabled={found || !topic} onPress={() => setLevelOpen(true)}>
+                    {t('play.modeTraining')}
+                  </Button>
+                </View>
                 {/* Adversaire déjà apparié, carte encore en route : annuler, c'est annuler la partie. */}
                 <View style={{ zIndex: 1, alignSelf: 'stretch', borderRadius: radius.sm, backgroundColor: colors.bg }}>
                   <Button full size="L" variant="tinted" tone="destructive" loading={found && cancelling} onPress={found ? cancelMatch : () => router.back()}>
@@ -278,16 +274,6 @@ export function MatchmakingScreen() {
                 </View>
               </>
             )}
-          </View>
-        )}
-
-        {status === 'EXPIRED' && autoTrain.enabled && (
-          // Plus haut et plus espacé (2026-11-15) : « Annuler l'entraînement » à portée de pouce, loin du bord.
-          <View style={[bottom, { bottom: insets.bottom + tokens.space[8], gap: tokens.space[6] }]}>
-            <Notice tone="training" title={t('mm.autoTitle')} message={t('mm.autoText')} />
-            <CountdownButton countdown={AUTO_TRAINING_MS} full size="L" variant="tinted" tone="destructive" onPress={() => router.back()}>
-              {t('mm.cancelTraining')}
-            </CountdownButton>
           </View>
         )}
 
@@ -324,7 +310,7 @@ export function MatchmakingScreen() {
           </View>
         )}
 
-        {status === 'EXPIRED' && !autoTrain.enabled && (
+        {!scene && !failure && (
           <View
             style={[
               bottom,
@@ -374,7 +360,7 @@ export function MatchmakingScreen() {
             topicName={topic.name}
             onStart={() => {
               setLevelOpen(false)
-              training.start(topic.topicId)
+              void training.start(topic.topicId, stop)
             }}
           />
         )}
@@ -409,7 +395,7 @@ export function AbortedDuelScreen() {
   const playerId = useSessionUserId() ?? ''
   const { data: room, isError } = useRoomScreen(roomId)
   const restart = useCreateMatchmaking()
-  const training = useTrainingAfterSearch()
+  const training = useTrainingInstead()
   const [levelOpen, setLevelOpen] = useState(false)
   // Partie créée puis annulée : c'est elle qui dit pourquoi.
   const gameId = room?.state.gameId ?? null
@@ -485,7 +471,7 @@ export function AbortedDuelScreen() {
             topicName={again.name}
             onStart={() => {
               setLevelOpen(false)
-              training.start(again.topicId)
+              void training.start(again.topicId)
             }}
           />
         )}
@@ -495,14 +481,15 @@ export function AbortedDuelScreen() {
 }
 
 /**
- * Entraînement après une recherche vaine : le salon bot, puis le duel à la place de la recherche. Écran quitté
- * entre-temps (« Annuler l'entraînement ») : le salon créé trop tard est fermé.
+ * L'entraînement à la place de la recherche : `stop` l'arrête d'abord (`false` : un adversaire est trouvé, rien ne
+ * part), puis le salon bot s'ouvre. Écran quitté entre-temps : le salon créé trop tard est fermé.
  */
-function useTrainingAfterSearch() {
+function useTrainingInstead() {
   const startFromRoom = useVersusTransition((versus) => versus.startFromRoom)
   const create = useCreateRoom()
   const cancel = useCancelRoom()
   const difficulty = useBotDifficulty((state) => state.difficulty)
+  const [starting, setStarting] = useState(false)
   const mounted = useRef(true)
   useEffect(() => {
     mounted.current = true
@@ -511,12 +498,19 @@ function useTrainingAfterSearch() {
     }
   }, [])
   return {
-    isPending: create.isPending || create.isSuccess,
-    // `mutateAsync` : les rappels de `mutate` ne sont pas joués une fois l'écran quitté.
-    start: (topicId: string) =>
-      void create.mutateAsync({ body: { topicId, type: 'BOT', difficulty } }).then(({ roomId }) => {
+    /** Du choix du niveau au face-à-face : le bouton charge jusque-là. */
+    isPending: starting,
+    start: async (topicId: string, stop: () => Promise<boolean> = () => Promise.resolve(true)) => {
+      setStarting(true)
+      try {
+        if (!(await stop()) || !mounted.current) return setStarting(false)
+        const { roomId } = await create.mutateAsync({ body: { topicId, type: 'BOT', difficulty } })
         if (mounted.current) startFromRoom(roomId, { replace: true })
         else cancel.mutate({ path: { roomId } })
-      }, botRoomError),
+      } catch (error) {
+        setStarting(false)
+        botRoomError(error)
+      }
+    },
   }
 }
