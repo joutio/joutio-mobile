@@ -1,3 +1,11 @@
+## [0.55.0](https://github.com/joutio/joutio-mobile/compare/v0.54.0...v0.55.0) (2027-01-01)
+
+### Features
+
+* **duel:** show the pictogram and the official badge in the topic chip ([26d21c9](https://github.com/joutio/joutio-mobile/commit/26d21c9405d7b00e85cd974f3d041dfcaa314b3a))
+* **topics:** end the ranking with my row after the skipped ranks ([5584aa1](https://github.com/joutio/joutio-mobile/commit/5584aa18b1e16d25451cb08ddcebfac8785a77e2))
+* **ui:** add the swipe deck and the seeker card ([056e2d1](https://github.com/joutio/joutio-mobile/commit/056e2d1e4d90441800e2b4ba0b2544c525339034))
+
 ## [0.54.0](https://github.com/joutio/joutio-mobile/compare/v0.53.0...v0.54.0) (2027-01-01)
 
 ### Features
