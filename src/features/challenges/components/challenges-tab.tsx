@@ -1,13 +1,13 @@
 import { router } from '@/shared/navigation/router'
 import { View } from 'react-native'
-import { Button, EmptyState, ListGroup, ListRow, SectionHeader, SwordIcon, TabScrollView, tokens } from '@/design-system'
+import { Button, EmptyState, ListGroup, SectionHeader, SeeAllRow, SwordIcon, TabScrollView, tokens } from '@/design-system'
 import { useT } from '@/lib/i18n'
 import type { ChallengeList } from '../hooks/use-challenge-list'
 import { ChallengeRow } from './challenge-row'
 
 const PAGE = { flexGrow: 1, gap: tokens.space[6], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[2], paddingBottom: tokens.space[7] }
 
-/** Les reçus n'ont pas de plafond : l'onglet en montre quelques-uns, « Tout voir » ouvre la liste. */
+/** Les reçus n'ont pas de plafond : l'onglet en montre quelques-uns, et ouvre la liste. */
 const RECEIVED_PREVIEW = 3
 
 const openAll = () => router.push('/social/challenges')
@@ -18,7 +18,8 @@ const openAll = () => router.push('/social/challenges')
  */
 export function ChallengesTab({ list: { received, counts, sent, actions, now }, onPlayers }: { list: ChallengeList; onPlayers: () => void }) {
   const t = useT()
-  const more = (counts?.received ?? 0) > RECEIVED_PREVIEW
+  const total = counts?.received ?? 0
+  const more = total > RECEIVED_PREVIEW
   const preview = received.slice(0, RECEIVED_PREVIEW)
   return (
     <TabScrollView showsVerticalScrollIndicator={false} contentContainerStyle={PAGE}>
@@ -50,7 +51,7 @@ export function ChallengesTab({ list: { received, counts, sent, actions, now }, 
             {preview.map((challenge, index) => (
               <ChallengeRow key={challenge.challengeId} challenge={challenge} kind="received" last={!more && index === preview.length - 1} now={now} actions={actions} />
             ))}
-            {more && <ListRow label={t('home.seeAll')} control="chevron" onPress={openAll} last />}
+            <SeeAllRow attached total={total} shown={RECEIVED_PREVIEW} of="challenges" onPress={openAll} />
           </ListGroup>
         </View>
       )}

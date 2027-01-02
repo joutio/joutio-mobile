@@ -1,4 +1,5 @@
 import { roomRecap } from '@joutio/client/chat'
+import { playerName } from '@joutio/client/player'
 import { opponentPlaceOf, roomRefusalOf, useRoomScreen } from '@joutio/client/game'
 import { useLocalSearchParams } from 'expo-router'
 import { useEffect, useRef } from 'react'
@@ -22,7 +23,10 @@ export function RoomChatScreen() {
     router.back()
   }, [over])
   if (!room?.chat) return null
-  const nameOf = (id: string | undefined) => room.players.find(({ player }) => player.playerId === id)?.player.pseudonym
+  const nameOf = (id: string | undefined) => {
+    const card = room.players.find(({ player }) => player.playerId === id)
+    return card && playerName(card.player, t)
+  }
   return (
     <ChatScreen
       place={{ roomId }}

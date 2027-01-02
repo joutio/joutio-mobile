@@ -104,7 +104,7 @@ function Bugs({
         )}
         ListFooterComponent={
           bugs.length > 0 ? (
-            <FeedFooter style={{ marginTop: tokens.space[4], marginHorizontal: GUTTER }} {...feedFooterProps(pagedQuery(list))} endLabel={t('moderation.bugsEnd')} />
+            <FeedFooter style={{ marginTop: tokens.space[4], marginHorizontal: GUTTER }} {...feedFooterProps(pagedQuery(list, (page) => page.bugs))} endLabel={t('moderation.bugsEnd')} />
           ) : null
         }
       />

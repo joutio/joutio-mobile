@@ -161,10 +161,18 @@ export const DuelReview = memo(function DuelReview({
   const questionId = round?.question.questionId ?? null
   const done = questionId !== null && reported.includes(questionId)
   const report = () => {
-    if (!questionId) return
+    if (!questionId || !round) return
+    const { text, answers, imageUrl } = round.question
     router.push({
       pathname: '/report/question/[questionId]',
-      params: { questionId, gameId, hasImage: round?.question.imageUrl ? '1' : '', subtitle: t('result.questionOf', { index: index + 1, total: count }) },
+      params: {
+        questionId,
+        gameId,
+        subtitle: t('result.questionOf', { index: index + 1, total: count }),
+        text,
+        answer: answers[round.correctAnswer] ?? '',
+        imageUrl: imageUrl ?? undefined,
+      },
     })
   }
 

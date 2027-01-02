@@ -1,4 +1,5 @@
 import { useAcceptChallenge, useDeclineChallenge } from '@joutio/client/game'
+import { playerName } from '@joutio/client/player'
 import { useShellScreen } from '@joutio/client/home'
 import { View } from 'react-native'
 import { RematchPrompt, tokens, useTheme, useToastStore } from '@/design-system'
@@ -41,7 +42,7 @@ export function IncomingRematch() {
       }}
     >
       <RematchPrompt
-        name={request.challenger.pseudonym}
+        name={playerName(request.challenger, t)}
         premium={request.challenger.premium}
         src={playerAvatar(request.challenger)}
         topic={request.topic.name}

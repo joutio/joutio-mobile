@@ -128,7 +128,7 @@ export function Screen({
   const screenTop = useScreenTopInset()
   const safeBottom = useBottomInset()
   const bottom = bottomBar ? 0 : safeBottom
-  const floatingBottom = useFloatingInset(bottom, Boolean(bottomBar))
+  const floatingBottom = useFloatingInset(bottom)
   // Dans les onglets, une liste portée par l'écran va jusque derrière la barre, et rend elle-même la place en fin de contenu.
   const scrollEnd = useAboveTabBar() ? bottom : 0
   const reserved = bottom - scrollEnd
@@ -295,9 +295,7 @@ export function Screen({
         {/* Le contenu passe sous le grand titre, dont le bloc collé garde la place. */}
         {hasSticky ? <View style={{ flex: 1, marginTop: -overlap }}>{content}</View> : content}
         <View style={{ height: 0, zIndex: 10 }}>
-          <FloatingSlot bottom={bottom} aboveBar={Boolean(bottomBar)}>
-            {floating}
-          </FloatingSlot>
+          <FloatingSlot bottom={bottom}>{floating}</FloatingSlot>
         </View>
         {extras}
       </KeyboardGapContext.Provider>

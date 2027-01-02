@@ -29,7 +29,7 @@ export function ModerationStorageScreen() {
   const language = useLanguage()
   const stats = useStaffMediaStats()
   const usage = useStaffMediaUsageScreen()
-  const source = pagedQuery(usage)
+  const source = pagedQuery(usage, (page) => page)
   // Un envoi entre deux pages décale la suivante : une seule ligne par joueur.
   const players = useMemo(() => [...new Map(contentOfPages(usage.data?.pages, (page) => page).map((item) => [item.playerId, item])).values()], [usage.data])
   // Un échec de chargement ou de rafraîchissement remplace la page ; seul l'échec de la page suivante la garde.

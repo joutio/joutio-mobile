@@ -55,9 +55,8 @@ export function CountryPicker({
   const [presented, setPresented] = useState(false)
   const results = useMemo(() => searchCountries(query), [query])
   const visible = useMemo(() => results.slice(0, pages * PAGE_SIZE), [results, pages])
-  const hasMore = visible.length < results.length
   // Même forme qu'une liste paginée : le pied annonce la page suivante, puis la fin (2026-11-14).
-  const source = clientSource(pages, setPages, hasMore)
+  const source = clientSource(pages, setPages, results.length - visible.length)
   const suggested = useMemo(() => suggestedCountries(deviceRegion()), [])
 
   const search = (next: string) => {
@@ -94,7 +93,7 @@ export function CountryPicker({
       onDidPresent={() => setPresented(true)}
       onDismissed={() => setPresented(false)}
       stickyHeader={<SearchField value={query} onChange={search} placeholder={t('settings.countrySearch')} label={t('settings.countrySearch')} />}
-      loadMore={{ enabled: hasMore, resetKey: query, onLoadMore: () => source.fetchNextPage() }}
+      loadMore={{ enabled: source.hasNextPage, resetKey: query, onLoadMore: () => source.fetchNextPage() }}
     >
       {!presented ? (
         <View style={{ gap: tokens.space[3] }}>

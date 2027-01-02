@@ -33,28 +33,17 @@ export function BeyondRow({ beyond }: { beyond: RankBeyond }) {
   )
 }
 
-/** Onglet Classement : Top 10 depuis toujours (`TopicScreen.leaderboard`), podium, rangs 4 à 10, puis le joueur s'il est plus loin. */
-export function BoardTab({
-  topicId,
-  topicName,
-  rows,
-  me,
-  rankingsPath,
-}: {
+type TopicBoardProps = {
   topicId: string
   topicName: string
   /** `undefined` : l'écran se charge. */
   rows: readonly LeaderboardRowItem[] | undefined
   me: LeaderboardRowItem | null
   rankingsPath: '/home/rankings' | '/topics/rankings' | '/profile/rankings' | '/social/rankings'
-}) {
-  const t = useT()
-  const openPlayer = useOpenPlayer()
-  const entries = rows ?? []
-  const [first, second, third, ...rest] = entries
-  const beyond = rankBeyond(entries, me)
-  const podium = [first, second, third].filter((entry): entry is LeaderboardRowItem => entry !== undefined)
+}
 
+/** Onglet Classement de la fiche sujet. */
+export function BoardTab(props: TopicBoardProps) {
   return (
     <TabScrollView
       showsVerticalScrollIndicator={false}
@@ -66,6 +55,22 @@ export function BoardTab({
         paddingBottom: tokens.space[7],
       }}
     >
+      <TopicBoard {...props} />
+    </TabScrollView>
+  )
+}
+
+/** Top 10 depuis toujours (`TopicScreen.leaderboard`) : podium, rangs 4 à 10, puis le joueur s'il est plus loin. */
+export function TopicBoard({ topicId, topicName, rows, me, rankingsPath }: TopicBoardProps) {
+  const t = useT()
+  const openPlayer = useOpenPlayer()
+  const entries = rows ?? []
+  const [first, second, third, ...rest] = entries
+  const beyond = rankBeyond(entries, me)
+  const podium = [first, second, third].filter((entry): entry is LeaderboardRowItem => entry !== undefined)
+
+  return (
+    <>
       <SectionHeader
         title={t('topic.top10')}
         action={
@@ -110,6 +115,6 @@ export function BoardTab({
           )}
         </>
       )}
-    </TabScrollView>
+    </>
   )
 }

@@ -1,9 +1,11 @@
-import type { NotificationItem } from '@joutio/client/account'
+import { seekerNotice, type NotificationItem } from '@joutio/client/account'
 import { messageText } from '@joutio/client/chat'
 import { t } from '@/lib/i18n'
 
-/** Libellés de `joutio-web` (`notifications.row`). */
-export function notificationTitle(notification: Pick<NotificationItem, 'type' | 'gameId' | 'topic' | 'emote' | 'quickReply'>, name: string) {
+export function notificationTitle(
+  notification: Pick<NotificationItem, 'type' | 'gameId' | 'actor' | 'topic' | 'emote' | 'quickReply' | 'seekers'>,
+  name: string,
+) {
   switch (notification.type) {
     case 'FOLLOW':
       return t('mobile.notifications.followed', { name })
@@ -15,8 +17,8 @@ export function notificationTitle(notification: Pick<NotificationItem, 'type' | 
       return t('notifications.accepted', { name })
     case 'WIZZ':
       return t('notifications.wizz', { name })
-    case 'OPPONENT_WAITING':
-      return t('notifications.opponentWaiting', { name })
+    case 'PLAYER_SEEKING':
+      return seekerNotice(notification, t).title
     case 'CHAT_MESSAGE':
       return notification.emote ? t('notifications.emote', { name }) : t('notifications.message', { name, message: messageText(notification, t) })
     case 'QUESTION_REPORTED':

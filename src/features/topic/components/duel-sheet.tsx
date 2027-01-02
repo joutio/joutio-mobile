@@ -111,7 +111,7 @@ export function ContactPickerSheet({
   const [presented, setPresented] = useState(false)
   const list = useSocialScreen(contacts, { sort: 'RECENT', enabled: presented })
   const players = contentOfPages(list.data?.pages, (page) => page.players)
-  const paged = pagedQuery(list)
+  const paged = pagedQuery(list, (page) => page.players)
 
   return (
     <MobileSheet open={open} onClose={onClose} title={t('play.playerTitle')} subtitle={subtitle} tall onDidPresent={() => setPresented(true)} onDismissed={() => setPresented(false)} loadMore={loadMoreOptions(paged)}>

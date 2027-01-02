@@ -421,9 +421,7 @@ export function CollapsibleTabsScreen<T extends string>({
         centered={hero.centered}
       />
 
-      <FloatingSlot bottom={bottomBarContent ? bottomBarHeight : bottomInset} aboveBar={Boolean(bottomBarContent)}>
-        {floatingContent}
-      </FloatingSlot>
+      <FloatingSlot bottom={bottomBarContent ? bottomBarHeight : bottomInset}>{floatingContent}</FloatingSlot>
       {bottomBarContent && (
         <BottomBar onLayout={(event) => setBottomBarHeight(event.nativeEvent.layout.height)} style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}>
           {bottomBarContent}

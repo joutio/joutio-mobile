@@ -18,7 +18,7 @@ export interface TopicChipProps {
   style?: StyleProp<ViewStyle>
 }
 
-/** Le sujet d'un duel, partout le même : la pastille d'un univers sur `joutio.com`, l'icône teintée, puis le nom sur deux lignes au plus. */
+/** Le sujet d'un duel, partout le même : la pastille d'un univers sur `joutio.com`, l'icône teintée, puis le nom sur une ligne, coupé par « … » s'il manque de place. */
 export function TopicChip({ topic, category, official = false, detail, glass = false, style }: TopicChipProps) {
   const { colors, radius, categoryColor } = useTheme()
   return (
@@ -54,7 +54,7 @@ export function TopicChip({ topic, category, official = false, detail, glass = f
         <CategoryIcon category={category} size={18} weight="fill" color={mix(categoryColor(category), colors.text, 0.7)} />
       </View>
       <View style={{ flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: tokens.space[2] }}>
-        <Text variant="callout" weight="600" numberOfLines={2} style={{ flexShrink: 1, lineHeight: 20 }}>
+        <Text variant="callout" weight="600" numberOfLines={1} style={{ flexShrink: 1 }}>
           {topic}
         </Text>
         {official && <OfficialBadge size={16} />}

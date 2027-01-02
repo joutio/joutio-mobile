@@ -205,7 +205,7 @@ export function RankingsScreen() {
                         <BeyondRow beyond={beyond} />
                       </ListGroupCell>
                     )}
-                    <FeedFooter style={{ marginHorizontal: GUTTER }} {...feedFooterProps(pagedQuery(list))} endLabel={t('board.end')} />
+                    <FeedFooter style={{ marginHorizontal: GUTTER }} {...feedFooterProps(pagedQuery(list, (page) => page.rows))} endLabel={t('board.end')} />
                   </>
                 }
                 renderItem={({ item: entry, index }) => {

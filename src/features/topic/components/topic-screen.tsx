@@ -12,6 +12,7 @@ import {
   HeartIcon,
   IconButton,
   LightningIcon,
+  ParallaxScreen,
   DotsThreeVerticalIcon,
   FlagIcon,
   Menu,
@@ -30,12 +31,14 @@ import {
   WarningCircleIcon,
 } from '@/design-system'
 import { useSessionScreen } from '@joutio/client/account'
-import { useTopicScreen, type TopicItem } from '@joutio/client/topics'
+import { useTopicScreen, type TopicItem, type TopicScreen as TopicScreenData } from '@joutio/client/topics'
+import { useAskAccount, useIsGuest } from '@/features/auth'
+import { useBotDifficulty, useStartTraining } from '@/features/play/hooks/use-play'
 import { useFollowTopic } from '../hooks/use-topic'
 import { formatNumber, tierLabel } from '../lib/format'
 import type { WallPostMock } from '../lib/wall-mocks'
-import { BoardTab } from './board-tab'
-import { DuelSheet } from './duel-sheet'
+import { BoardTab, TopicBoard } from './board-tab'
+import { BotLevelSheet, DuelSheet } from './duel-sheet'
 import { GamesTab } from './games-tab'
 import { ProgressTab } from './progress-tab'
 import { CommentsSheet, PostSheet, useWall, WallTab } from './wall-tab'
@@ -86,18 +89,155 @@ function Loading() {
   )
 }
 
-/**
- * Fiche sujet (`design/specs/screens/fiche-sujet.md`) : image en parallaxe, actions et chiffres du sujet, onglets
- * Parties, Classement et Progression (Mur conservé, désactivé pour le MVP), tous lus sur `TopicScreen`. Tirer relit
- * l'écran.
- */
-export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
+/** Ce que les deux fiches ont en commun : l'écran, son image, son titre et ses actions. */
+function useTopicPage(stack: TopicStack) {
   const t = useT()
   const params = useLocalSearchParams<TopicRouteParams>()
   const topicId = params.id
-  const pseudonym = useSessionScreen().data?.player?.pseudonym ?? t('mobile.authoring.me')
   // L'écran s'ouvre tout de suite (titre et image viennent de la navigation), des squelettes à la place du contenu.
   const screen = useTopicScreen(topicId)
+  const shareLink = useShare()
+  const data = screen.data
+  // Nom et description dans la langue du joueur, repli français (serveur).
+  const name = data?.name ?? params.name ?? ''
+  const category = data?.category ?? toCategoryCode(params.category)
+  const header = {
+    image: data ? (data.bannerUrl ?? undefined) : params.image,
+    title: name,
+    official: data?.official ?? false,
+    eyebrow: <Pill category={category}>{t(categoryKey(category))}</Pill>,
+    onBack: () => router.back(),
+    onRefresh: () => screen.refetch(),
+    actions: (
+      <>
+        {data && data.actions.length > 0 && (
+          <BarButton icon={PencilSimpleIcon} label={t('topic.edit')} onPress={() => router.push({ pathname: '/workshop/[id]', params: { id: topicId } })} />
+        )}
+        <BarButton
+          icon={ShareNetworkIcon}
+          label={t('profile.share')}
+          onPress={() => shareLink({ kind: 'topic', id: topicId, message: t('share.topicText', { topic: name }), title: t('share.topicTitle') })}
+        />
+        {data && (
+          <Menu
+            items={[
+              {
+                label: t('topicReport.action'),
+                icon: FlagIcon,
+                onPress: () => router.push({ pathname: '/report/topic/[topicId]', params: { topicId, name } }),
+              },
+            ]}
+          >
+            {(open) => <BarButton icon={DotsThreeVerticalIcon} label={t('player.more')} onPress={open} />}
+          </Menu>
+        )}
+      </>
+    ),
+  }
+  return { topicId, screen, data, name, category, description: data?.description ?? null, header, rankingsPath: RANKINGS_PATH[stack] }
+}
+
+function TopicError({ screen }: { screen: ReturnType<typeof useTopicScreen> }) {
+  const t = useT()
+  return (
+    <View style={{ flex: 1, justifyContent: 'center', padding: tokens.space[5] }}>
+      <EmptyState
+        icon={WarningCircleIcon}
+        title={t('topic.errorTitle')}
+        description={errorText(screen.error)}
+        action={
+          <View style={{ alignSelf: 'center', flexDirection: 'row', gap: tokens.space[3] }}>
+            <Button variant="gray" tone="neutral" onPress={() => router.back()}>
+              {t('topic.back')}
+            </Button>
+            <Button loading={screen.isRefetching} onPress={() => void screen.refetch()}>
+              {t('callback.retry')}
+            </Button>
+          </View>
+        }
+      />
+    </View>
+  )
+}
+
+/** Les chiffres du sujet ; un invité ne progresse pas, il n'a pas de maîtrise. */
+function TopicStats({ data, guest = false }: { data: TopicScreenData | undefined; guest?: boolean }) {
+  const t = useT()
+  const stats = [
+    ...(guest ? [] : [{ label: t('topic.mastery'), value: data ? tierLabel(data.mastery.tier) : '—' }]),
+    { label: t('topic.followers'), value: data ? formatNumber(data.followers) : '—' },
+    { label: t('topic.questions'), value: data ? formatNumber(data.questions) : '—' },
+  ]
+  return (
+    <View style={{ flexDirection: 'row', gap: tokens.space[3] }}>
+      {data
+        ? stats.map((stat) => <Stat key={stat.label} {...stat} compact />)
+        : stats.map((stat) => <Skeleton key={stat.label} shape="card" style={{ flex: 1, height: 76 }} />)}
+    </View>
+  )
+}
+
+/** Fiche sujet (`design/specs/screens/fiche-sujet.md`), celle du joueur ou celle d'un invité. */
+export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
+  return useIsGuest() ? <GuestTopic stack={stack} /> : <PlayerTopic stack={stack} />
+}
+
+/** La fiche d'un invité : s'entraîner, les chiffres du sujet et son classement, sans onglets. Suivre demande un compte. */
+function GuestTopic({ stack }: { stack: TopicStack }) {
+  const t = useT()
+  const ask = useAskAccount()
+  const { topicId, screen, data, name, category, description, header, rankingsPath } = useTopicPage(stack)
+  const training = useStartTraining()
+  const difficulty = useBotDifficulty((state) => state.difficulty)
+  const [levelOpen, setLevelOpen] = useState(false)
+  if (screen.isError) return <TopicError screen={screen} />
+  return (
+    <>
+      <ParallaxScreen
+        {...header}
+        intro={
+          <View style={{ gap: tokens.space[4] }}>
+            {!!description && <Text color="muted">{description}</Text>}
+            <View style={{ flexDirection: 'row', gap: tokens.space[3] }}>
+              <Button full icon={LightningIcon} style={{ flex: 65 }} disabled={!data || data.closed} onPress={() => setLevelOpen(true)}>
+                {t('guest.train')}
+              </Button>
+              <Button
+                full
+                variant="tinted"
+                style={{ flex: 35 }}
+                onPress={() => ask('follow', { pathname: TOPIC_PATH[stack], params: { id: topicId, name, category } })}
+              >
+                {t('topic.follow')}
+              </Button>
+            </View>
+            <TopicStats data={data} guest />
+          </View>
+        }
+      >
+        <View style={{ flexGrow: 1, gap: tokens.space[4], paddingHorizontal: tokens.space[5], paddingTop: tokens.space[2], paddingBottom: tokens.space[7] }}>
+          <TopicBoard topicId={topicId} topicName={name} rows={data?.leaderboard} me={null} rankingsPath={rankingsPath} />
+        </View>
+      </ParallaxScreen>
+      <BotLevelSheet
+        open={levelOpen}
+        onClose={() => setLevelOpen(false)}
+        topicName={name}
+        pending={training.isPending}
+        onStart={() => training.mutate({ topicId, difficulty }, { onSuccess: () => setLevelOpen(false) })}
+      />
+    </>
+  )
+}
+
+/**
+ * La fiche d'un joueur : image en parallaxe, actions et chiffres du sujet, onglets Parties, Classement et Progression (Mur conservé,
+ * désactivé pour le MVP), tous lus sur `TopicScreen`. Tirer relit l'écran.
+ */
+function PlayerTopic({ stack }: { stack: TopicStack }) {
+  const t = useT()
+  const { topicId, screen, data, name, category, description, header, rankingsPath } = useTopicPage(stack)
+  const pseudonym = useSessionScreen().data?.player?.pseudonym ?? t('mobile.authoring.me')
   const follow = useFollowTopic(topicId)
   const wall = useWall(pseudonym)
 
@@ -105,12 +245,6 @@ export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
   const [postOpen, setPostOpen] = useState(false)
   const [commented, setCommented] = useState<WallPostMock>()
 
-  const data = screen.data
-  // Nom et description dans la langue du joueur, repli français (serveur).
-  const description = data?.description ?? null
-  const name = data?.name ?? params.name ?? ''
-  const category = data?.category ?? toCategoryCode(params.category)
-  const image = data ? (data.bannerUrl ?? undefined) : params.image
   const followed = data?.following ?? false
 
   const toggleFollow = () => {
@@ -129,66 +263,12 @@ export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
       ],
     })
   }
-  const shareLink = useShare()
-  const share = () => shareLink({ kind: 'topic', id: topicId, message: t('share.topicText', { topic: name }), title: t('share.topicTitle') })
-
-  if (screen.isError) {
-    return (
-      <View style={{ flex: 1, justifyContent: 'center', padding: tokens.space[5] }}>
-        <EmptyState
-          icon={WarningCircleIcon}
-          title={t('topic.errorTitle')}
-          description={errorText(screen.error)}
-          action={
-            <View style={{ alignSelf: 'center', flexDirection: 'row', gap: tokens.space[3] }}>
-              <Button variant="gray" tone="neutral" onPress={() => router.back()}>
-                {t('topic.back')}
-              </Button>
-              <Button loading={screen.isRefetching} onPress={() => void screen.refetch()}>
-                {t('callback.retry')}
-              </Button>
-            </View>
-          }
-        />
-      </View>
-    )
-  }
-
-  const stats = [
-    { label: t('topic.mastery'), value: data ? tierLabel(data.mastery.tier) : '—' },
-    { label: t('topic.followers'), value: data ? formatNumber(data.followers) : '—' },
-    { label: t('topic.questions'), value: data ? formatNumber(data.questions) : '—' },
-  ]
+  if (screen.isError) return <TopicError screen={screen} />
 
   return (
     <>
       <CollapsibleTabsScreen<Tab>
-        image={image}
-        title={name}
-        official={data?.official ?? false}
-        eyebrow={<Pill category={category}>{t(categoryKey(category))}</Pill>}
-        onBack={() => router.back()}
-        actions={
-          <>
-            {data && data.actions.length > 0 && (
-              <BarButton icon={PencilSimpleIcon} label={t('topic.edit')} onPress={() => router.push({ pathname: '/workshop/[id]', params: { id: topicId } })} />
-            )}
-            <BarButton icon={ShareNetworkIcon} label={t('profile.share')} onPress={share} />
-            {data && (
-              <Menu
-                items={[
-                  {
-                    label: t('topicReport.action'),
-                    icon: FlagIcon,
-                    onPress: () => router.push({ pathname: '/report/topic/[topicId]', params: { topicId, name } }),
-                  },
-                ]}
-              >
-                {(open) => <BarButton icon={DotsThreeVerticalIcon} label={t('player.more')} onPress={open} />}
-              </Menu>
-            )}
-          </>
-        }
+        {...header}
         intro={
           <View style={{ gap: tokens.space[4] }}>
             {/* Description du sujet, sous le titre de l'image (2026-11-13), saisie dans l'atelier. */}
@@ -212,11 +292,7 @@ export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
                 {followed ? t('topic.followed') : t('topic.follow')}
               </Button>
             </View>
-            <View style={{ flexDirection: 'row', gap: tokens.space[3] }}>
-              {data
-                ? stats.map((stat) => <Stat key={stat.label} {...stat} compact />)
-                : stats.map((stat) => <Skeleton key={stat.label} shape="card" style={{ flex: 1, height: 76 }} />)}
-            </View>
+            <TopicStats data={data} />
             {/* Questions déjà jouées sur le total du sujet, en carte comme les sections Bilan, sans titre (`fiche-sujet.md`
                 § 1, 2026-11-07) : « Progression » seul ne disait pas ce qui progressait. */}
             {data && <PlayedQuestions done={data.playedQuestions} total={data.questions} />}
@@ -228,7 +304,7 @@ export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
           {
             value: 'games',
             label: t('topic.tabGames'),
-            content: <GamesTab topicId={topicId} topicName={name} games={data?.recentGames} historyPath={HISTORY_PATH[stack]} />,
+            content: <GamesTab topicId={topicId} topicName={name} games={data?.recentGames} total={data?.totalGames ?? 0} historyPath={HISTORY_PATH[stack]} />,
           },
           {
             value: 'board',
@@ -239,7 +315,7 @@ export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
                 topicName={name}
                 rows={data?.leaderboard}
                 me={data?.me ?? null}
-                rankingsPath={RANKINGS_PATH[stack]}
+                rankingsPath={rankingsPath}
               />
             ),
           },
@@ -262,7 +338,6 @@ export function TopicScreen({ stack = 'home' }: { stack?: TopicStack }) {
             />
           ) : undefined
         }
-        onRefresh={() => screen.refetch()}
       />
       <DuelSheet open={duelOpen} onClose={() => setDuelOpen(false)} topic={{ topicId, name, category }} />
       <PostSheet open={postOpen} onClose={() => setPostOpen(false)} topic={name} onPublish={wall.publish} />

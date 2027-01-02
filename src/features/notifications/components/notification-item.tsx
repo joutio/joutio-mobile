@@ -12,7 +12,8 @@ import {
   XIcon,
   type Icon,
 } from '@/design-system'
-import { opensScreen, useDeleteNotification, type NotificationItem as Notification, type NotificationType } from '@joutio/client/account'
+import { opensScreen, useDeleteNotification, type NotificationItem as Notification, type NotificationType, seekerNotice } from '@joutio/client/account'
+import { playerName } from '@joutio/client/player'
 import { notificationEmoteOf } from '@joutio/client/chat'
 import { duration } from '@/features/challenges/lib/duration'
 import { useT } from '@/lib/i18n'
@@ -30,7 +31,7 @@ const ICONS: Record<NotificationType, Icon> = {
   CHALLENGE_DECLINED: XIcon,
   CHALLENGE_ACCEPTED: CheckIcon,
   WIZZ: LightningIcon,
-  OPPONENT_WAITING: LightningIcon,
+  PLAYER_SEEKING: LightningIcon,
   CHAT_MESSAGE: ChatCircleIcon,
   QUESTION_REPORTED: FlagIcon,
   TOPIC_UNPUBLISHED: WarningIcon,
@@ -55,14 +56,16 @@ export function NotificationItem({ notification, last }: { notification: Notific
   const open = useOpenNotification()
   const remove = useDeleteNotification()
   const { actor, topic } = notification
-  const name = actor?.pseudonym ?? t('notifications.somePlayer')
+  const name = actor ? playerName(actor, t) : t('notifications.somePlayer')
   const now = readServerNow()
   const when =
     awaitingAnswer(notification, now) && notification.expiresAt
       ? t('challenges.expiresIn', { duration: duration(Date.parse(notification.expiresAt) - now) })
       : relativeTime(notification.createdAt, now)
-  // Le titre d'un ajout à une équipe nomme déjà le sujet.
-  const sub = topic && notification.type !== 'TOPIC_MEMBER_ADDED' ? t('common.dotPair', { a: topic.name, b: when }) : when
+  // Le titre d'un ajout à une équipe nomme déjà le sujet ; ceux qui cherchent peuvent en avoir deux.
+  const context =
+    notification.type === 'PLAYER_SEEKING' ? seekerNotice(notification, t).body : notification.type === 'TOPIC_MEMBER_ADDED' ? undefined : topic?.name
+  const sub = context ? t('common.dotPair', { a: context, b: when }) : when
 
   return (
     <NotificationRow

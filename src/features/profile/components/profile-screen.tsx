@@ -25,6 +25,7 @@ import {
 } from '@/design-system'
 import { useProfileScreen, useStreakScreen } from '@joutio/client/player'
 import { useSessionScreen } from '@joutio/client/account'
+import { GuestTab, useIsGuest } from '@/features/auth'
 import { ModerationButton } from '@/features/moderation/components/moderation-button'
 import { NotificationButton } from '@/features/notifications/components/notification-button'
 import { formatNumber, tierLabel } from '@/features/topic/lib/format'
@@ -50,6 +51,10 @@ type Tab = 'games' | 'stats' | 'streak' | 'badges' | 'titles' | 'collection'
  * le Coffre, qui ont leur écran. C'est un onglet : pas de retour.
  */
 export function ProfileScreen() {
+  return useIsGuest() ? <GuestTab tab="profile" /> : <PlayerProfile />
+}
+
+function PlayerProfile() {
   const t = useT()
   const language = useLanguage()
   const staff = useSessionScreen().data?.staff ?? false
@@ -178,7 +183,7 @@ export function ProfileScreen() {
           {
             value: 'games',
             label: t('profile.tabGames'),
-            content: <GamesTab games={data?.recentGames} />,
+            content: <GamesTab games={data?.recentGames} total={data?.totalGames ?? 0} />,
           },
           {
             value: 'stats',
@@ -211,7 +216,7 @@ export function ProfileScreen() {
           {
             value: 'titles',
             label: t('workshop.titles'),
-            content: <TitlesTab titles={data?.recentTitles} equipped={worn} onAll={() => router.push('/profile/titles')} />,
+            content: <TitlesTab titles={data?.recentTitles} total={data?.totalTitles ?? 0} equipped={worn} onAll={() => router.push('/profile/titles')} />,
           },
           {
             value: 'collection',

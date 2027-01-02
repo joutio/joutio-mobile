@@ -1,4 +1,5 @@
 import { resultRecap } from '@joutio/client/chat'
+import { playerName } from '@joutio/client/player'
 import { useResultScreen } from '@joutio/client/game'
 import { useLocalSearchParams } from 'expo-router'
 import { ChatScreen } from '@/features/chat'
@@ -16,7 +17,7 @@ export function ResultChatScreen() {
       place={{ gameId }}
       chat={data.chat}
       playerId={data.me.player.playerId}
-      names={{ me: data.me.player.pseudonym, opponent: data.opponent?.player.pseudonym ?? t('topic.opponent') }}
+      names={{ me: playerName(data.me.player, t), opponent: data.opponent ? playerName(data.opponent.player, t) : t('topic.opponent') }}
       recap={resultRecap(data, t)}
       back={t('pending.result')}
       onBack={() => router.back()}

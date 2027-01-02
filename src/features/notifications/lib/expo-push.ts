@@ -6,6 +6,7 @@ import { create } from 'zustand'
 import { api } from '@/lib/api'
 import { getAccessToken, getUserId } from '@/lib/auth'
 import { config } from '@/lib/config'
+import { t } from '@/lib/i18n'
 import { getItem, setItem } from '@/lib/storage'
 
 /** L'appareil du joueur, par son installation (`docs/api/compte.md`) : inscrit par `PUT`, retiré par `DELETE`. */
@@ -58,13 +59,23 @@ export async function refreshPushPermission() {
   return granted
 }
 
+/**
+ * Les canaux Android que le serveur nomme ([push](docs/api/compte.md)) : ceux qui cherchent sonnent une fois, puis leur notification se
+ * met à jour en silence. Recréer un canal ne change que son nom.
+ */
+export async function createPushChannels() {
+  if (Platform.OS !== 'android') return
+  const { HIGH, LOW } = Notifications.AndroidImportance
+  await Promise.all([
+    Notifications.setNotificationChannelAsync('challenges', { name: t('mobile.notifications.channel.challenges'), importance: HIGH }),
+    Notifications.setNotificationChannelAsync('seekers', { name: t('mobile.notifications.channel.seekers'), importance: HIGH }),
+    Notifications.setNotificationChannelAsync('seekers-silent', { name: t('mobile.notifications.channel.seekersSilent'), importance: LOW }),
+  ])
+}
+
 export async function requestPushPermission() {
-  if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync('challenges', {
-      name: 'Défis et relances',
-      importance: Notifications.AndroidImportance.HIGH,
-    })
-  }
+  // Android 13 ne montre la demande que si un canal existe.
+  await createPushChannels()
   await Notifications.requestPermissionsAsync()
   await refreshPushPermission()
   await syncExpoPush()
@@ -90,12 +101,6 @@ export function syncExpoPush(): Promise<void> {
           clearTimeout(timeout)
         }
         return
-      }
-      if (Platform.OS === 'android') {
-        await Notifications.setNotificationChannelAsync('challenges', {
-          name: 'Défis et relances',
-          importance: Notifications.AndroidImportance.HIGH,
-        })
       }
       const token = await new Promise<string>((resolve, reject) => {
         const timeout = setTimeout(() => reject(new Error('Push registration timeout')), 8000)

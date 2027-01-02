@@ -12,12 +12,12 @@ import {
   useSearchStart,
   useSearchStop,
 } from '@joutio/client/game'
+import { playerName } from '@joutio/client/player'
 import { useLocalSearchParams } from 'expo-router'
 import { useEffect, useRef, useState } from 'react'
 import { View } from 'react-native'
 import { Button, EmptyState, MagnifyingGlassIcon, RobotIcon, Text, tokens, useTheme, useToastSuppression, WarningCircleIcon } from '@/design-system'
 import { BotLevelSheet, PlayerPickerSheet } from '@/features/topic/components/duel-sheet'
-import { useBusyScreen } from '@/lib/busy'
 import { useT } from '@/lib/i18n'
 import { useServerClock } from '@/lib/realtime/server-clock'
 import { useSessionUserId } from '@/features/auth'
@@ -37,7 +37,6 @@ import { useVersusTransition } from '@/features/duel/lib/versus-transition'
  * moment, par le choix du niveau ; rien ne part seul, et un adversaire trouvé referme la feuille.
  */
 export function MatchmakingScreen() {
-  useBusyScreen()
   const t = useT()
   useToastSuppression()
   useServerClock()
@@ -267,7 +266,7 @@ export function AbortedDuelScreen() {
   const content =
     reason &&
     {
-      ABSENT: { title: t('mm.abortAbsent', { name: opponent?.player.pseudonym ?? t('topic.opponent') }), description: t('mm.abortAbsentText') },
+      ABSENT: { title: t('mm.abortAbsent', { name: opponent ? playerName(opponent.player, t) : t('topic.opponent') }), description: t('mm.abortAbsentText') },
       CANCELLED: { title: t('mm.abortCancelled'), description: t('mm.abortCancelledText') },
       UNAVAILABLE: { title: t('mm.abortFailed'), description: t('mm.withdrawnText', { topic: topic?.name ?? '' }) },
       FAILED: { title: t('mm.abortFailed'), description: t('mm.abortFailedText') },

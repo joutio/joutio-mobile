@@ -1,5 +1,6 @@
 import { errorText } from '@/lib/errors'
 import { isBonusRound, ROUNDS, useResultPresence, useResultScreen, type ResultScreen, type ReviewRound } from '@joutio/client/game'
+import { playerName } from '@joutio/client/player'
 import { useEffect, useRef, useState } from 'react'
 import { useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -23,12 +24,15 @@ import {
   useScreenTopInset,
   WithoutTopBanner,
   useTheme,
+  TrophyIcon,
+  UserCircleIcon,
   WarningCircleIcon,
   XIcon,
   type MatchOutcome,
   type RoundResult,
   type TierCode,
 } from '@/design-system'
+import { useAskAccount, useIsGuest } from '@/features/auth'
 import { useChat } from '@/features/chat'
 import { useOpenPlayer } from '@/features/me'
 import { useStartMatchmaking, useStartTraining, useBotDifficulty } from '@/features/play/hooks/use-play'
@@ -52,6 +56,8 @@ const COMPACT_RESULT_HEIGHT = 690
 const SHORT_RESULT_HEIGHT = 600
 /** Largeur de la rangée d'actions qui loge cette icône ; plus étroite, Message mène aux mêmes emotes. */
 const ICON_ROW_WIDTH = 420
+
+const SECONDARY = { variant: 'gray', tone: 'neutral' } as const
 
 /** Pastilles des manches d'un joueur, d'après la revue (manches closes). */
 function streakOf(rounds: readonly ReviewRound[], side: 'myAnswer' | 'opponentAnswer'): RoundResult[] {
@@ -120,6 +126,8 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
   const insets = useSafeAreaInsets()
   const screenTop = useScreenTopInset()
   const openPlayer = useOpenPlayer()
+  const guest = useIsGuest()
+  const ask = useAskAccount()
   const training = useStartTraining({ replace: true })
   const matchmaking = useStartMatchmaking({ replace: true })
   const difficulty = useBotDifficulty((state) => state.difficulty)
@@ -137,8 +145,8 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
   const cancelled = data.outcome === 'CANCELLED'
   // Une partie annulée n'a rien à revoir : Détails du duel le dit.
   const reviewRounds = cancelled ? [] : data.rounds
-  const myName = me.player.pseudonym
-  const opponentName = bot ? t('topic.bot') : (opponent?.player.pseudonym ?? t('topic.opponent'))
+  const myName = playerName(me.player, t)
+  const opponentName = bot ? t('topic.bot') : opponent ? playerName(opponent.player, t) : t('topic.opponent')
   const myScore = data.myScore
   const theirScore = data.opponentScore
   const outcome: MatchOutcome = data.forfeiterId === myId ? 'forfeit' : data.outcome === 'WIN' ? 'win' : data.outcome === 'LOSS' ? 'loss' : 'draw'
@@ -175,6 +183,27 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
   const iconRow = width - 2 * tokens.space[5] >= ICON_ROW_WIDTH
   const pendingGains = data.gains === null
   const { tier, floor, next } = rankOf(rating)
+  // Secondaire pour un invité, dont la première action est de garder son score.
+  const again = bot ? (
+    <Button
+      full
+      icon={LightningIcon}
+      {...(guest && SECONDARY)}
+      loading={training.isPending}
+      disabled={matchmaking.isPending}
+      onPress={() => training.mutate({ topicId: topic.topicId, difficulty })}
+    >
+      {t('result.replay')}
+    </Button>
+  ) : (
+    <Button full icon={LightningIcon} {...(guest && SECONDARY)} loading={rematch.sending} disabled={rematch.state !== 'idle' || !opponentId} onPress={rematch.send}>
+      {rematch.state === 'pending' && rematch.countdown
+        ? t('result.rematchWaiting', { countdown: rematch.countdown })
+        : rematch.state === 'refused'
+          ? t('result.rematchRefused')
+          : t('result.rematch')}
+    </Button>
+  )
 
   return (
     <>
@@ -199,7 +228,7 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
                             name: opponentName,
                             gameId,
                             subtitle: t('result.reportContext', { topic: topicName }),
-                            canBlock: '1',
+                            canBlock: guest || opponent?.player.guest ? '' : '1',
                           },
                         })
                       }
@@ -242,8 +271,8 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
                       premium: !bot && (opponent?.player.premium ?? false),
                       here: chat ? data.opponentPresent : undefined,
                       bubble: chat?.bubbles.opponent,
-                      // Le robot et un compte supprimé n'ont pas de fiche.
-                      onOpen: bot ? undefined : openPlayer(opponentId),
+                      // Le robot, un compte supprimé et un invité n'ont pas de fiche.
+                      onOpen: bot || opponent?.player.guest ? undefined : openPlayer(opponentId),
                     }}
                   />
                   {bot || cancelled ? (
@@ -252,6 +281,10 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
                       title={cancelled ? t('result.cancelled') : t('room.training')}
                       message={cancelled ? t('result.cancelledText') : t('result.trainingText')}
                     />
+                  ) : guest ? (
+                    <Notice tone="live" icon={TrophyIcon} title={t('guest.keepTitle')} message={t('guest.keepText')} />
+                  ) : data.friendly ? (
+                    <Notice tone="info" title={t('result.friendly')} message={t('result.friendlyText')} />
                   ) : (
                     <ResultProgress
                       rank={{
@@ -272,51 +305,40 @@ function DuelResultContent({ gameId, data, celebrate }: { gameId: string; data: 
                   )}
                   {/* Actions collées au bandeau : un seul bloc en bas, l'espace libre va aux autres. */}
                   <View style={{ gap: tokens.space[3] }}>
-                    <View style={{ gap: tokens.space[3] }}>
-                      {chat && !short && (
-                        <Button full variant="gray" tone="neutral" icon={SmileyIcon} {...chat.interact}>
-                          {t('chat.interact')}
+                    {guest ? (
+                      <View style={{ gap: tokens.space[3] }}>
+                        <Button full icon={UserCircleIcon} onPress={() => ask('keep')}>
+                          {t('guest.createAccount')}
                         </Button>
-                      )}
-                      <View style={{ flexDirection: 'row', gap: tokens.space[3] }}>
-                        {chat && short && iconRow && <IconButton size="L" variant="gray" icon={SmileyIcon} label={t('chat.interact')} {...chat.interact} />}
-                        <View style={{ flex: 1 }}>
-                          {bot ? (
+                        {again}
+                      </View>
+                    ) : (
+                      <View style={{ gap: tokens.space[3] }}>
+                        {chat && !short && (
+                          <Button full variant="gray" tone="neutral" icon={SmileyIcon} {...chat.interact}>
+                            {t('chat.interact')}
+                          </Button>
+                        )}
+                        <View style={{ flexDirection: 'row', gap: tokens.space[3] }}>
+                          {chat && short && iconRow && <IconButton size="L" variant="gray" icon={SmileyIcon} label={t('chat.interact')} {...chat.interact} />}
+                          <View style={{ flex: 1 }}>{again}</View>
+                          <View style={{ flex: 1 }}>
                             <Button
                               full
-                              icon={LightningIcon}
-                              loading={training.isPending}
-                              disabled={matchmaking.isPending}
-                              onPress={() => training.mutate({ topicId: topic.topicId, difficulty })}
+                              variant="gray"
+                              tone="neutral"
+                              // Le libellé tient sur la demi-largeur en prenant sur la marge, comme au lab (`nowrap`).
+                              style={{ paddingHorizontal: tokens.space[3] }}
+                              loading={matchmaking.isPending}
+                              disabled={training.isPending || rematch.sending}
+                              onPress={() => matchmaking.mutate(topic.topicId, { intro: true })}
                             >
-                              {t('result.replay')}
+                              {t('result.newOpponent')}
                             </Button>
-                          ) : (
-                            <Button full icon={LightningIcon} loading={rematch.sending} disabled={rematch.state !== 'idle' || !opponentId} onPress={rematch.send}>
-                              {rematch.state === 'pending' && rematch.countdown
-                                ? t('result.rematchWaiting', { countdown: rematch.countdown })
-                                : rematch.state === 'refused'
-                                  ? t('result.rematchRefused')
-                                  : t('result.rematch')}
-                            </Button>
-                          )}
-                        </View>
-                        <View style={{ flex: 1 }}>
-                          <Button
-                            full
-                            variant="gray"
-                            tone="neutral"
-                            // Le libellé tient sur la demi-largeur en prenant sur la marge, comme au lab (`nowrap`).
-                            style={{ paddingHorizontal: tokens.space[3] }}
-                            loading={matchmaking.isPending}
-                            disabled={training.isPending || rematch.sending}
-                            onPress={() => matchmaking.mutate(topic.topicId, { intro: true })}
-                          >
-                            {t('result.newOpponent')}
-                          </Button>
+                          </View>
                         </View>
                       </View>
-                    </View>
+                    )}
                     <SwipeHint
                       direction="up"
                       title={t('result.details')}

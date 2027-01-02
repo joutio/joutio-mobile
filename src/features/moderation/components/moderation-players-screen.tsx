@@ -77,7 +77,7 @@ export function ModerationPlayersScreen() {
   const titleRoom = useTitleRoom(useLargeTitleHeight())
 
   const players = useModerationPlayersScreen({ ...(q && { q }), ...moderationPlayerQuery(filter), sort })
-  const source = pagedQuery(players)
+  const source = pagedQuery(players, (page) => page)
 
   // Comme Sujets : un changement ramène en haut tout de suite, puis à l'arrivée des nouveaux résultats.
   const backToTop = useRef(false)

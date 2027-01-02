@@ -19,7 +19,7 @@ export function BlockedPlayersScreen() {
   const t = useT()
   const blocked = useBlockedPlayersScreen()
   const players = contentOfPages(blocked.data?.pages, (page) => page.players)
-  const source = pagedQuery(blocked)
+  const source = pagedQuery(blocked, (page) => page.players)
   return (
     <SettingsFrame title={t('privacy.blocked')} back={t('settings.privacyCategory')} loadMore={loadMoreOptions(source)}>
       {blocked.isPending ? (

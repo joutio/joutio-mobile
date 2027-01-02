@@ -20,7 +20,8 @@ export interface SessionTokens {
 export interface MobileSignIn {
   status: 'GRANTED' | 'ACTIONS_REQUIRED'
   userId: string
-  email: string
+  /** `null` pour un invité. */
+  email: string | null
   signInId: string | null
   actions: SignInAction[]
   termsVersion: string | null
@@ -92,21 +93,32 @@ export async function requestLoginCode(email: string): Promise<void> {
   if (!response.ok) throw await readError(response)
 }
 
-export async function loginWithCode(email: string, code: string): Promise<MobileSignIn> {
-  const response = await send(ENDPOINTS.auth.loginWithCode, 'POST', { email: email.trim(), code: code.trim() })
+/** Jouer sans compte : identity ouvre la session d'un invité. */
+export async function enterAsGuest(): Promise<MobileSignIn> {
+  return readSignIn(await send(ENDPOINTS.auth.guests, 'POST'))
+}
+
+/**
+ * L'invité qui se connecte, désigné par son jeton de renouvellement : une adresse inconnue en fait ce compte, une adresse connue ouvre
+ * l'autre ([compte](docs/api/compte.md#jouer-sans-compte)). Absent sans session.
+ */
+export type GuestToken = string | undefined
+
+export async function loginWithCode(email: string, code: string, guestToken: GuestToken): Promise<MobileSignIn> {
+  const response = await send(ENDPOINTS.auth.loginWithCode, 'POST', { email: email.trim(), code: code.trim(), guestToken })
   return readSignIn(response)
 }
 
 /** Échange un ID token Google natif contre une connexion. */
-export async function loginWithGoogle(idToken: string): Promise<MobileSignIn> {
-  const response = await send(ENDPOINTS.auth.loginWithGoogle, 'POST', { idToken })
+export async function loginWithGoogle(idToken: string, guestToken: GuestToken): Promise<MobileSignIn> {
+  const response = await send(ENDPOINTS.auth.loginWithGoogle, 'POST', { idToken, guestToken })
   return readSignIn(response)
 }
 
 /** Échange une identité Facebook native contre une connexion (iOS : ID token + nonce ; Android : access token). */
-export async function loginWithFacebook(credential: FacebookCredential): Promise<MobileSignIn> {
+export async function loginWithFacebook(credential: FacebookCredential, guestToken: GuestToken): Promise<MobileSignIn> {
   const body = 'idToken' in credential ? { idToken: credential.idToken, nonce: credential.nonce } : { accessToken: credential.accessToken }
-  const response = await send(ENDPOINTS.auth.loginWithFacebook, 'POST', body)
+  const response = await send(ENDPOINTS.auth.loginWithFacebook, 'POST', { ...body, guestToken })
   return readSignIn(response)
 }
 

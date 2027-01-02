@@ -1,4 +1,3 @@
-import { useBusyScreen } from '@/lib/busy'
 import { toastError } from '@/lib/errors'
 import {
   LATE_JOIN_MS,
@@ -99,7 +98,6 @@ const Held = memo(
  * (`sceneAt`) : face-à-face → manche → question → révélation → … → résultat. Le retour système ouvre l'abandon.
  */
 export function DuelScreen() {
-  useBusyScreen()
   const t = useT()
   const { gameId } = useLocalSearchParams<{ gameId: string }>()
   useServerClock()

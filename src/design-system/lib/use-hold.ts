@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
-import { cancelAnimation, Easing, ReduceMotion, useAnimatedReaction, useSharedValue, withDelay, withTiming, type SharedValue } from 'react-native-reanimated'
+import { useEffect } from 'react'
+import { usePanGesture } from 'react-native-gesture-handler'
+import { cancelAnimation, Easing, ReduceMotion, useAnimatedReaction, useSharedValue, withDelay, withTiming } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
 import { haptic } from '../haptics'
 import { PULL_HAPTIC_REST, pullHapticStep } from './pull-haptic-step'
 import { playPullTick } from './pull-haptics'
 
-/** Durée d'un appui long : assez pour sentir la vibration monter, et pour lâcher si on ne le voulait pas. */
+/** Durée d'un appui long : assez pour voir la bordure se remplir et sentir la vibration monter, et pour lâcher si on ne le voulait pas. */
 const HOLD_MS = 900
 
 /** Le temps d'un appui court, où rien ne se montre ni ne vibre. */
@@ -14,29 +15,28 @@ const HOLD_DELAY_MS = 200
 /** Lâché entre cette durée et `HOLD_MS`, l'appui est abandonné : ni court, ni long. */
 const PRESS_MAX_MS = 250
 
-export interface Hold {
-  /** De 0 à 1 pendant l'appui long, image par image ; revient à 0 quand le doigt se lève. */
-  progress: SharedValue<number>
-  /** Le doigt se pose : l'appui sera peut-être long. */
+/** Appui long qui se poursuit : le doigt reste posé et glisse pour choisir. Ces fonctions sont des worklets. */
+export interface HoldSlide {
+  /** Avancement de l'appui, de 0 à 1, à chaque image une fois passé `HOLD_DELAY_MS`. */
+  onProgress: (progress: number) => void
+  /** L'appui est allé au bout, doigt encore posé. */
   onStart: () => void
-  /** L'appui long est allé au bout, doigt encore posé. */
-  onHold: () => void
-  /** Le doigt se lève, avant la fin ou après. */
-  onEnd: () => void
+  /** Écart depuis le début de l'appui ; `dy` négatif vers le haut. */
+  onSlide: (dx: number, dy: number) => void
+  /** Le doigt se lève ; `cancelled` : avant le bout de l'appui, ou le système a repris le geste. */
+  onEnd: (cancelled: boolean) => void
 }
 
+/** Un appui trop long pour être court : reconnu, `Pressable` n'appelle pas `onPress` au relâcher. */
+const abandon = () => undefined
+
 /**
- * Appui court ou long sur un même bouton. La vibration monte par les crans du tiré pour rafraîchir ; l'appui long part au bout de
- * `HOLD_MS`, et le relâcher qui suit ne compte pas pour un appui court. `holding` : le doigt est posé. Sans `hold`, un bouton ordinaire.
+ * Appui court ou long sur un même bouton. L'appui long part au bout de `HOLD_MS`, doigt encore posé, puis son glissement est suivi ; la
+ * vibration monte par les crans du tiré pour rafraîchir. Un doigt qui bouge avant la fin l'abandonne. Sans `hold`, un bouton ordinaire.
  */
-export function useHold({ onPress, hold }: { onPress: () => void; hold?: Hold }) {
-  const own = useSharedValue(0)
-  const progress = hold?.progress ?? own
+export function useHold({ onPress, hold }: { onPress: () => void; hold?: HoldSlide }) {
+  const progress = useSharedValue(0)
   const ticks = useSharedValue(PULL_HAPTIC_REST)
-  const [holding, setHolding] = useState(false)
-  const pressedAt = useRef(0)
-  /** Le relâcher ne vaut pas un appui court : l'appui long est parti, ou abandonné. */
-  const consumed = useRef(false)
   useEffect(() => () => cancelAnimation(progress), [progress])
 
   useAnimatedReaction(
@@ -49,41 +49,45 @@ export function useHold({ onPress, hold }: { onPress: () => void; hold?: Hold })
       const next = pullHapticStep(ticks.value, value)
       ticks.value = next.state
       if (next.tick) scheduleOnRN(playPullTick, next.tick)
+      hold?.onProgress(value)
     },
+    [hold],
   )
 
-  const complete = () => {
-    consumed.current = true
-    hold?.onHold()
-  }
-  const handlers = {
-    onPressIn: () => {
-      consumed.current = false
-      if (!hold) return
-      pressedAt.current = performance.now()
-      setHolding(true)
-      hold.onStart()
+  const gesture = usePanGesture({
+    enabled: hold !== undefined,
+    activateAfterLongPress: HOLD_MS,
+    onBegin: () => {
+      'worklet'
       progress.value = withDelay(
         HOLD_DELAY_MS,
-        withTiming(1, { duration: HOLD_MS - HOLD_DELAY_MS, easing: Easing.linear, reduceMotion: ReduceMotion.Never }, (finished) => {
-          if (finished) scheduleOnRN(complete)
-        }),
+        withTiming(1, { duration: HOLD_MS - HOLD_DELAY_MS, easing: Easing.linear, reduceMotion: ReduceMotion.Never }),
         ReduceMotion.Never,
       )
     },
-    onPressOut: () => {
-      if (!hold) return
-      if (performance.now() - pressedAt.current > PRESS_MAX_MS) consumed.current = true
+    onActivate: () => {
+      'worklet'
+      hold?.onStart()
+    },
+    onUpdate: (event) => {
+      'worklet'
+      hold?.onSlide(event.translationX, event.translationY)
+    },
+    onFinalize: (event) => {
+      'worklet'
       cancelAnimation(progress)
       progress.value = 0
-      setHolding(false)
-      hold.onEnd()
+      hold?.onEnd(event.canceled)
     },
+  })
+
+  const handlers = {
+    delayLongPress: PRESS_MAX_MS,
+    onLongPress: hold && abandon,
     onPress: () => {
-      if (consumed.current) return
       haptic('selection')
       onPress()
     },
   }
-  return { holding, progress, handlers }
+  return { progress, gesture, handlers }
 }

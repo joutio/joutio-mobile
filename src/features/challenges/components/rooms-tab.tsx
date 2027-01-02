@@ -1,4 +1,5 @@
 import type { RoomItem } from '@joutio/client/game'
+import { playerName } from '@joutio/client/player'
 import { router } from '@/shared/navigation/router'
 import { View } from 'react-native'
 import { Button, DoorOpenIcon, EmptyState, ListGroup, ListRow, SectionHeader, SwordIcon, TabScrollView, tokens, useFloatingClearance } from '@/design-system'
@@ -13,7 +14,7 @@ const openRoom = (roomId: string) => router.push({ pathname: '/room/[roomId]', p
 /** Un salon qui attend les joueurs : ouvre le salon. */
 function RoomRow({ room, last, now }: { room: RoomItem; last: boolean; now: number }) {
   const t = useT()
-  const opponent = room.opponent ? t('challenges.roomWith', { name: room.opponent.pseudonym }) : t('challenges.roomWaiting')
+  const opponent = room.opponent ? t('challenges.roomWith', { name: playerName(room.opponent, t) }) : t('challenges.roomWaiting')
   const who = room.origin === 'REMATCH' ? `${t('result.rematch')} · ${opponent}` : opponent
   return (
     <ListRow

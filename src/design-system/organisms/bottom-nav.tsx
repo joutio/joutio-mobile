@@ -1,6 +1,7 @@
 import type { BottomTabBarProps } from 'expo-router/js-tabs'
 import { useEffect } from 'react'
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
+import { GestureDetector } from 'react-native-gesture-handler'
 import Animated, {
   Easing,
   ReduceMotion,
@@ -23,7 +24,7 @@ import { tokens } from '../tokens.generated'
 import { GlassBackground } from '../atoms/glass'
 import { useT } from '@/lib/i18n'
 import { useReducedMotion } from '../motion'
-import { useHold, type Hold } from '../lib/use-hold'
+import { useHold, type HoldSlide } from '../lib/use-hold'
 import { BOTTOM_NAV_HEIGHT, BOTTOM_NAV_OVERLAP, BOTTOM_NAV_RISE } from '../lib/tab-bar-inset'
 
 /** Même géométrie sur iOS et Android, celle du lab (`navigation.md` § BottomNav) ; seule la zone sûre basse diffère. */
@@ -43,7 +44,7 @@ export interface BottomNavItem<K extends string> {
 export interface BottomNavAction {
   label: string
   icon: Icon
-  /** Le joueur est partant : l'éclair clignote, du jaune au gris. Gris sinon. */
+  /** Le joueur a demandé à être prévenu : l'éclair clignote, du jaune au gris. Gris sinon. */
   ready?: boolean
   /** Joueurs qui attendent un adversaire, en pastille ; absente à 0. */
   count?: number
@@ -51,7 +52,7 @@ export interface BottomNavAction {
   description: string
   onPress: () => void
   /** Appui long ; ce qu'il fait doit aussi se trouver sur l'écran que l'appui court ouvre. */
-  hold?: Hold
+  hold?: HoldSlide
 }
 
 export interface BottomNavProps<K extends string> {
@@ -101,7 +102,7 @@ const AnimatedCircle = Animated.createAnimatedComponent(Circle)
 const HOLD_RADIUS = DISC / 2 + DISC_RING / 2
 const HOLD_LENGTH = 2 * Math.PI * HOLD_RADIUS
 
-/** Partant, l'éclair tient un instant chaque couleur, et passe de l'une à l'autre (`jo-ready` du lab). */
+/** Allumé, l'éclair tient un instant chaque couleur, et passe de l'une à l'autre (`jo-ready` du lab). */
 const BLINK_HOLD_MS = 240
 const BLINK_MS = 560
 
@@ -131,15 +132,16 @@ function ReadyBolt({ icon: IconComponent }: Pick<BottomNavAction, 'icon'>) {
 function CenterAction({ label, icon: IconComponent, ready = false, count = 0, description, onPress, hold }: BottomNavAction) {
   const { colors, radius } = useTheme()
   const ring = DISC + 2 * DISC_RING
-  const { holding, progress, handlers } = useHold({ onPress, hold })
-  const arc = useAnimatedProps(() => ({ strokeDashoffset: HOLD_LENGTH * (1 - progress.value) }))
-  return (
+  const { progress, gesture, handlers } = useHold({ onPress, hold })
+  // L'appui allé au bout, la bordure se vide : le doigt choisit.
+  const arc = useAnimatedProps(() => ({ strokeDashoffset: HOLD_LENGTH * (progress.value >= 1 ? 1 : 1 - progress.value) }))
+  const button = (
     <PressableScale
       accessibilityRole="button"
       accessibilityLabel={description}
       pressedScale={0.94}
       {...handlers}
-      style={{ flex: 1, height: BOTTOM_NAV_HEIGHT + BOTTOM_NAV_RISE, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 18 }}
+      style={{ height: BOTTOM_NAV_HEIGHT + BOTTOM_NAV_RISE, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 18 }}
     >
       <View
         style={{
@@ -156,7 +158,7 @@ function CenterAction({ label, icon: IconComponent, ready = false, count = 0, de
         }}
       >
         <GlassBackground />
-        {holding && (
+        {hold && (
           <Svg width={ring} height={ring} style={{ position: 'absolute', transform: [{ rotate: '-90deg' }] }}>
             <AnimatedCircle
               cx={ring / 2}
@@ -189,6 +191,13 @@ function CenterAction({ label, icon: IconComponent, ready = false, count = 0, de
         {label}
       </Text>
     </PressableScale>
+  )
+  return (
+    <GestureDetector gesture={gesture}>
+      <View collapsable={false} style={{ flex: 1 }}>
+        {button}
+      </View>
+    </GestureDetector>
   )
 }
 
@@ -272,10 +281,14 @@ export function JoTabBar({
   icons,
   reports,
   action,
+  hidden = false,
 }: BottomTabBarProps & {
   icons: Record<string, Icon>
   action: BottomNavAction
-  /** Signalements par onglet, pour le staff. */ reports?: Partial<Record<string, number>>
+  /** Un écran de la pile prend sa place (recherche) ; elle reste montée. */
+  hidden?: boolean
+  /** Signalements par onglet, pour le staff. */
+  reports?: Partial<Record<string, number>>
 }) {
   const items = state.routes.map((route) => {
     const options = descriptors[route.key]?.options
@@ -295,6 +308,7 @@ export function JoTabBar({
       items={items}
       active={active}
       action={action}
+      style={hidden && { display: 'none' }}
       onChange={(key) => {
         const route = state.routes.find((candidate) => candidate.key === key)
         if (!route) return

@@ -52,7 +52,7 @@ export function TopicPickerSheet({
   const [presented, setPresented] = useState(false)
   const topics = useTopicsScreen({ q: search || undefined }, { enabled: presented })
   const list = contentOfPages(topics.data?.pages, (page) => page.topics)
-  const paged = pagedQuery(topics)
+  const paged = pagedQuery(topics, (page) => page.topics)
 
   // Vidée à l'ouverture, comme le lab.
   useEffect(() => {

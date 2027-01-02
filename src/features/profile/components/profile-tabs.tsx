@@ -22,11 +22,12 @@ import {
   TopicsDonut,
   useTheme,
   BadgeFamilyRow,
+  SeeAllRow,
   useTabPageActive,
   type TierCode,
-  ListRow,
 } from '@/design-system'
 import type { MatchItem } from '@joutio/client/game'
+import { playerName } from '@joutio/client/player'
 import type { EquippedTitleItem, ProfileScreen, TitleItem } from '@joutio/client/player'
 import { useWearTitle } from '@/features/topic/hooks/use-topic'
 import { dayLabel, formatNumber } from '@/features/topic/lib/format'
@@ -205,6 +206,7 @@ const BadgeRow = memo(function BadgeRow({ family, onOpen }: { family: BadgeFamil
 export interface TitlesTabProps {
   /** Les 5 derniers titres débloqués ; `undefined` : l'écran se charge. */
   titles: readonly TitleItem[] | undefined
+  total: number
   equipped: EquippedTitleItem | null
   onAll: () => void
 }
@@ -213,7 +215,7 @@ const sameTitle = (a: { topicId: string; tier: string }, b: { topicId: string; t
   b !== null && a.topicId === b.topicId && a.tier === b.tier
 
 /** Les 5 derniers titres débloqués (`ProfileScreen.recentTitles`), groupés par date de déblocage (`profil.md` § 2). */
-export function TitlesTab({ titles, equipped, onAll }: TitlesTabProps) {
+export function TitlesTab({ titles, total, equipped, onAll }: TitlesTabProps) {
   const t = useT()
   const language = useLanguage()
   const wear = useWearTitle()
@@ -264,9 +266,7 @@ export function TitlesTab({ titles, equipped, onAll }: TitlesTabProps) {
           </ListGroup>
         </View>
       ))}
-      <ListGroup surface="surface">
-        <ListRow label={t('home.seeAll')} last onPress={onAll} />
-      </ListGroup>
+      <SeeAllRow total={total} shown={titles.length} of="titles" onPress={onAll} />
     </TabScrollView>
   )
 }
@@ -276,9 +276,10 @@ export function TitlesTab({ titles, equipped, onAll }: TitlesTabProps) {
 export interface GamesTabProps {
   /** Les 10 dernières parties ; `undefined` : l'écran se charge. */
   games: readonly MatchItem[] | undefined
+  total: number
 }
 
-export function GamesTab({ games }: GamesTabProps) {
+export function GamesTab({ games, total }: GamesTabProps) {
   const t = useT()
   if (!games) return <Loading />
   const finished = finishedMatches(games)
@@ -317,7 +318,7 @@ export function GamesTab({ games }: GamesTabProps) {
                 category={game.topic?.category ?? 'GENERAL'}
                 pictogram={game.topic?.pictogramUrl ?? undefined}
                 image={game.topic?.bannerUrl ?? undefined}
-                sub={game.opponentType === 'BOT' ? t('room.training') : (game.opponent?.pseudonym ?? t('topic.opponent'))}
+                sub={game.opponentType === 'BOT' ? t('room.training') : game.opponent ? playerName(game.opponent, t) : t('topic.opponent')}
                 outcome={matchOutcome(game) ?? 'draw'}
                 score={matchScore(game)}
                 bot={game.opponentType === 'BOT'}
@@ -328,9 +329,7 @@ export function GamesTab({ games }: GamesTabProps) {
           </ListGroup>
         </View>
       ))}
-      <ListGroup surface="surface">
-        <ListRow label={t('home.seeAll')} last onPress={openAll} />
-      </ListGroup>
+      <SeeAllRow total={total} shown={games.length} of="games" onPress={openAll} />
     </TabScrollView>
   )
 }

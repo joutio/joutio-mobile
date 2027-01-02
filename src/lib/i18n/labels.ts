@@ -6,7 +6,7 @@ export const REASON_LABEL: Record<QuestionReportReason, MessageKey> = {
   QUESTION: 'workshop.reasonQuestion',
   IMAGE: 'workshop.reasonImage',
   ANSWERS: 'workshop.reasonAnswers',
-  COPYRIGHT: 'workshop.reasonCopyright',
+  IMAGE_RIGHTS: 'workshop.reasonImageRights',
 }
 
 export const STATUS_LABEL: Record<QuestionStatus, MessageKey> = {

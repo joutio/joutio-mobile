@@ -1,7 +1,7 @@
 # Push Expo — activation et validation
 
-Le lot envoie les invitations (`CHALLENGE_RECEIVED`, dont les revanches) et les relances
-(`WIZZ`). Au premier plan, Joutio affiche des toasts cliquables depuis STOMP (secours Expo), sans bannière ni son système. Les toasts sont dédupliqués et exclus pendant le duel ; les revanches conservent leur modale.
+Le lot envoie les invitations (`CHALLENGE_RECEIVED`, dont les revanches), les relances
+(`WIZZ`) et les joueurs qui cherchent un adversaire (`PLAYER_SEEKING`, « Me prévenir »). Un invité n'inscrit pas son appareil. Au premier plan, Joutio affiche des toasts cliquables depuis STOMP (secours Expo), sans bannière ni son système. Les toasts sont dédupliqués et exclus pendant le duel ; les revanches conservent leur modale.
 Les préférences serveur `ROOM` et `REMATCH` sont respectées, relues à l'envoi.
 Rangs/badges restent hors de ce lot ; leur réglage actuel ne déclenche aucun push.
 
@@ -30,6 +30,17 @@ Configurer la variable de dépôt **`EXPO_PUBLIC_EAS_PROJECT_ID`** et le secret
 **`GOOGLE_SERVICES_JSON_BASE64`** (contenu base64 de `google-services.json`). Le workflow
 release fournit le fichier à Expo avant le prebuild et refuse une configuration push partielle.
 Les identifiants FCM privés restent chez Expo, jamais dans les secrets publics de l'app.
+
+### Canaux Android
+
+Créés à chaque lancement (`createPushChannels`), avant toute demande d'autorisation ; le serveur les nomme dans chaque push. Un canal absent
+du téléphone ferait perdre la notification.
+
+| Canal | Contenu | Importance |
+| --- | --- | --- |
+| `challenges` | Défis et relances | Haute |
+| `seekers` | Le premier joueur qui cherche, pendant une alerte : il sonne | Haute |
+| `seekers-silent` | Les suivants, qui mettent cette notification à jour | Basse, sans son |
 
 ## 2. Serveur
 
@@ -96,7 +107,7 @@ Le reçu confirme le transfert à FCM/APNs, pas l'affichage sur l'appareil. Un c
 Expo mais avant persistance du ticket peut produire un doublon : la livraison n'est pas exactly-once.
 Un push déjà transmis à l'OS ne peut pas être retiré par une suppression d'inbox. Une déconnexion
 hors ligne ne garantit pas la révocation serveur ; la prochaine inscription réaffecte le token.
-Les bannières portent un texte générique, sans pseudonyme ni contenu privé.
+Les bannières portent un texte générique, sans pseudonyme ni contenu privé, sauf `PLAYER_SEEKING`, dont le titre nomme ceux qui cherchent.
 
 Référence : [tickets, reçus et erreurs Expo](https://docs.expo.dev/push-notifications/sending-notifications/).
 
@@ -129,14 +140,14 @@ Les entrées de la boîte de réception, les toasts et les push utilisent la mê
 | CHALLENGE_RECEIVED (dont revanche) | Défis |
 | CHALLENGE_ACCEPTED, CHALLENGE_DECLINED | Aucun : informative, marquée lue |
 | WIZZ | Salle ; elle décide ensuite du passage vers le duel |
-| OPPONENT_WAITING | Jouer ; revenir suffit à remontrer sa carte |
+| PLAYER_SEEKING | Jouer ; son toast, un seul par alerte, ne s'affiche pas devant Jouer |
 | QUESTION_REPORTED | Modération du sujet, onglet Signalements |
 | TOPIC_UNPUBLISHED | Édition du sujet |
 | TOPIC_MEMBER_ADDED | Le sujet dans l'atelier (`sourceId`) |
 | ACCOUNT_SUSPENDED | Session suspendue |
 | PLAYER_REGISTERED (staff) | Fiche du nouveau joueur (`sourceId`) |
 
-Les push sont limités à CHALLENGE_RECEIVED, WIZZ, OPPONENT_WAITING, TOPIC_MEMBER_ADDED, CHAT_MESSAGE et, pour le staff, PLAYER_REGISTERED.
+Les push sont limités à CHALLENGE_RECEIVED, WIZZ, PLAYER_SEEKING, TOPIC_MEMBER_ADDED, CHAT_MESSAGE et, pour le staff, PLAYER_REGISTERED.
 Une cible absente ou expirée affiche une explication puis Défis pour une invitation, ou l’inbox sinon.
 Une lecture initiale vérifie les cibles joueur/auteur ; un échec réseau propose de réessayer via l’inbox.
 

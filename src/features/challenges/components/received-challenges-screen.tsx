@@ -36,7 +36,7 @@ export function ReceivedChallengesScreen() {
   const [sortOpen, setSortOpen] = useState(false)
   const { screen, received, counts, actions, now } = useChallengeList({ sort, size: PAGE_SIZE })
   const total = counts?.received ?? 0
-  const source = pagedQuery(screen)
+  const source = pagedQuery(screen, (page) => page.received)
 
   // Un refus par défi, envoyés ensemble ; l'écran se relit sur `CHALLENGES`.
   const [decliningAll, setDecliningAll] = useState(false)

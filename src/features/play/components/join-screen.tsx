@@ -1,7 +1,7 @@
+import { playerName } from '@joutio/client/player'
 import type { TopicItem } from '@joutio/client/topics'
 import { countdownOf, useRoomScreen, type DuelPlayerCard } from '@joutio/client/game'
 import { useLocalSearchParams } from 'expo-router'
-import { useEffect } from 'react'
 import { View } from 'react-native'
 import {
   Avatar,
@@ -20,11 +20,11 @@ import {
   XIcon,
   tokens,
 } from '@/design-system'
-import { useSessionStore } from '@/features/auth'
-import { errorText } from '@/lib/errors'
+import { GuestLegalNotice, usePlayAsGuest, useSessionStore } from '@/features/auth'
+import { errorText, toastError } from '@/lib/errors'
 import { useT } from '@/lib/i18n'
 import { router } from '@/shared/navigation/router'
-import { usePendingJoin } from '@/shared/stores/pending-join-store'
+import { useAfterSignIn } from '@/shared/stores/after-sign-in-store'
 import { playerAvatar } from '@/shared/utils/avatar'
 import { tierOf } from '@/shared/utils/tier'
 import { useServerNow } from '../lib/countdown'
@@ -42,8 +42,8 @@ function close() {
 /**
  * Rejoindre un salon (`lancer-partie.md` § 2, lab `rejoindre.tsx`), ouvert par un lien partagé (`joutio://join/{roomId}`), hors
  * onglets : l'image du sujet en grand, l'hôte dessus, ce qu'il propose en une phrase et un seul bouton. L'aperçu se lit sans
- * entrer dans le salon (`useRoomScreen`) ; on y entre en ouvrant le salon. Sans compte, rien ne se lit du salon : l'invitation
- * seule, et la connexion ramène ici.
+ * entrer dans le salon (`useRoomScreen`) ; on y entre en ouvrant le salon. Sans session, rien ne se lit du salon : l'invitation
+ * seule ; « Jouer sans compte » crée l'invité et entre dans le salon, « J'ai déjà un compte » ramène ici une fois connecté.
  */
 export function JoinScreen() {
   const authenticated = useSessionStore((state) => state.authenticated)
@@ -82,25 +82,47 @@ interface SignedInView {
   expiresAt?: string
 }
 
+/** Sans session : jouer tout de suite en invité, ou se connecter et revenir à l'invitation. */
+function SignedOutActions({ roomId }: { roomId: string }) {
+  const t = useT()
+  const guest = usePlayAsGuest()
+  const openAfter = useAfterSignIn((state) => state.set)
+  const opening = guest.isPending || Boolean(guest.data)
+  return (
+    <>
+      <Button
+        full
+        icon={LightningIcon}
+        loading={opening}
+        onPress={() => {
+          openAfter({ pathname: '/room/[roomId]', params: { roomId } })
+          guest.mutate(undefined, { onError: (error) => toastError(error, t('guest.playError')) })
+        }}
+      >
+        {t('guest.play')}
+      </Button>
+      <Button
+        full
+        variant="plain"
+        tone="neutral"
+        disabled={opening}
+        onPress={() => {
+          openAfter({ pathname: '/join/[roomId]', params: { roomId } })
+          router.push('/login')
+        }}
+      >
+        {t('guest.haveAccount')}
+      </Button>
+      <GuestLegalNotice />
+    </>
+  )
+}
+
 function JoinContent({ roomId, signedIn }: { roomId: string; signedIn?: SignedInView }) {
   const t = useT()
   const now = useServerNow()
-  const setPending = usePendingJoin((state) => state.set)
   const unavailable = signedIn?.unavailable ?? false
-  // Salon disparu ou déjà pris : le lien en attente est oublié (`partage.md` § 3).
-  useEffect(() => {
-    if (unavailable) setPending(null)
-  }, [unavailable, setPending])
   const countdown = countdownOf(signedIn?.expiresAt, now, t)
-  const join = () => {
-    if (!signedIn) {
-      setPending(roomId)
-      router.push('/login')
-      return
-    }
-    setPending(null)
-    router.replace({ pathname: '/room/[roomId]', params: { roomId } })
-  }
   const header = (
     <View style={{ height: TOP_BAR_HEIGHT, alignItems: 'flex-end', justifyContent: 'center', paddingHorizontal: tokens.space[4] }}>
       <BarButton icon={XIcon} label={t('join.close')} onPress={close} />
@@ -126,13 +148,12 @@ function JoinContent({ roomId, signedIn }: { roomId: string; signedIn?: SignedIn
   const actions = (
     <BottomActions>
       <View style={[COLUMN, { gap: tokens.space[3] }]}>
-        <Button full icon={LightningIcon} disabled={signedIn?.loading} onPress={join}>
-          {signedIn ? t('join.join') : t('join.signIn')}
-        </Button>
-        {!signedIn && (
-          <Text variant="caption" color="muted" align="center">
-            {t('join.noAccount')}
-          </Text>
+        {signedIn ? (
+          <Button full icon={LightningIcon} disabled={signedIn.loading} onPress={() => router.replace({ pathname: '/room/[roomId]', params: { roomId } })}>
+            {t('join.join')}
+          </Button>
+        ) : (
+          <SignedOutActions roomId={roomId} />
         )}
         {countdown && (
           <Text variant="caption" color="muted" align="center">
@@ -165,7 +186,7 @@ function JoinContent({ roomId, signedIn }: { roomId: string; signedIn?: SignedIn
         <View style={{ marginBottom: tokens.space[5] }}>
           {host ? (
             <Avatar
-              name={host.player.pseudonym}
+              name={playerName(host.player, t)}
               src={playerAvatar(host.player)}
               tier={host.rating != null ? tierOf(host.rating) : undefined}
               size="preview"
@@ -176,7 +197,7 @@ function JoinContent({ roomId, signedIn }: { roomId: string; signedIn?: SignedIn
           )}
         </View>
       }
-      title={host?.player.pseudonym ?? ''}
+      title={host ? playerName(host.player, t) : ''}
       premium={host?.player.premium}
       actions={<BarButton icon={XIcon} label={t('join.close')} onPress={close} />}
       intro={

@@ -25,7 +25,7 @@ export function ModerationPlayerReportsScreen() {
   const pseudonym = file?.profile?.player.pseudonym
   const closable = file?.actions.includes('CLOSE_REPORTS') ?? false
   const list = useStaffPlayerReportsScreen(userId, { closed: tab === 'closed', ...(reason && { reason }) })
-  const source = pagedQuery(list)
+  const source = pagedQuery(list, (page) => page.reports)
   // Un échec de chargement ou de rafraîchissement remplace la liste ; seul l'échec de la page suivante la garde.
   const failed = list.isError && !list.isFetchNextPageError
   // Un signalement clos entre deux pages décale la suite : une seule carte par signalement.

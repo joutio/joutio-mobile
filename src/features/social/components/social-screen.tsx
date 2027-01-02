@@ -40,6 +40,7 @@ import { ChallengePlayerSheet } from './challenge-player-sheet'
 import { playerAvatar } from '@/shared/utils/avatar'
 import { feedFooterProps, pagedQuery } from '@/shared/utils/paging'
 import { SortSheet } from '@/shared/components/sort-sheet'
+import { GuestTab, useIsGuest } from '@/features/auth'
 import { useT, type MessageKey } from '@/lib/i18n'
 import { useDebounced } from '@/shared/hooks/use-debounced'
 import { errorText } from '@/lib/errors'
@@ -194,7 +195,7 @@ function PeopleList({
             // Espace au-dessus du filet du pied (et non sous lui) : il ne colle pas à la liste.
             <View style={{ gap: tokens.space[4], marginTop: tokens.space[4] }}>
               {!list.hasNextPage && bridge}
-              {players.length > 0 && <FeedFooter style={{ marginHorizontal: GUTTER }} {...feedFooterProps(pagedQuery(list))} endLabel={t('play.playersEnd')} />}
+              {players.length > 0 && <FeedFooter style={{ marginHorizontal: GUTTER }} {...feedFooterProps(pagedQuery(list, (page) => page.players))} endLabel={t('play.playersEnd')} />}
             </View>
           ) : null
         }
@@ -236,6 +237,10 @@ function Unread({ section, screen }: { section: 'challenges' | 'rooms'; screen: 
  * abonnements ou abonnés, en ligne d'abord ou par date, recherche par pseudonyme, et défi par l'épée de chaque ligne.
  */
 export function SocialScreen() {
+  return useIsGuest() ? <GuestTab tab="social" /> : <PlayerSocial />
+}
+
+function PlayerSocial() {
   const t = useT()
   const challenges = useChallengeList()
   const waiting = useShellScreen().data?.challengesBadge

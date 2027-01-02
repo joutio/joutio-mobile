@@ -1,4 +1,5 @@
 import { useSessionScreen } from '@joutio/client/account'
+import { playerName } from '@joutio/client/player'
 import {
   countdownOf,
   opponentPlaceOf,
@@ -44,7 +45,7 @@ import {
 import { useSessionUserId } from '@/features/auth'
 import { useChat } from '@/features/chat'
 import { useShare } from '@/features/share'
-import { useBusyScreen } from '@/lib/busy'
+import type { Translator } from '@joutio/client/core/i18n'
 import { useT } from '@/lib/i18n'
 import { readServerNow, useServerClock } from '@/lib/realtime/server-clock'
 import { router } from '@/shared/navigation/router'
@@ -71,7 +72,6 @@ const FAILURE_TEXT = {
  * dans le salon tant que l'écran est ouvert (`useRoomPresence`).
  */
 export function RoomScreen() {
-  useBusyScreen()
   const { roomId, fromPush } = useLocalSearchParams<{ roomId: string; fromPush?: string }>()
   const t = useT()
   const { colors } = useTheme()
@@ -161,19 +161,19 @@ function Salon({
   const mine = placeOf(state, playerId)
   const opponentPlace = opponentPlaceOf(state, playerId)
   const opponentCard = cardOf(opponentPlace?.playerId)
-  const opponentName = bot ? t('topic.bot') : (opponentCard?.player.pseudonym ?? null)
+  const opponentName = bot ? t('topic.bot') : opponentCard ? playerName(opponentCard.player, t) : null
 
   // Avant d'être assis (lien partagé), le joueur se voit sous la carte de sa session.
   const meCard = cardOf(playerId)
   const meSeat: RoomPlayer = {
-    ...seatOf(meCard ?? (self ? { player: self, rating: null, country: null } : undefined)),
+    ...seatOf(meCard ?? (self ? { player: self, rating: null, country: null } : undefined), t),
     away: !mine?.present,
     status: mine?.present ? t('room.inRoom') : t('room.connecting'),
   }
   const opponentSeat: RoomPlayer | undefined = bot
     ? { name: t('topic.bot'), tier: room.botDifficulty ? botTier(room.botDifficulty) : undefined, status: t('room.ready') }
     : opponentPlace
-      ? { ...seatOf(opponentCard), name: opponentName ?? t('topic.opponent'), away: !opponentPlace.present }
+      ? { ...seatOf(opponentCard, t), name: opponentName ?? t('topic.opponent'), away: !opponentPlace.present }
       : undefined
 
   const reminder = reminderState(room, playerId, now)
@@ -292,10 +292,10 @@ function Salon({
 }
 
 /** Le siège d'un joueur : pseudonyme, avatar, palier de son Elo, Premium. */
-function seatOf(card: DuelPlayerCard | undefined): RoomPlayer {
+function seatOf(card: DuelPlayerCard | undefined, t: Translator): RoomPlayer {
   if (!card) return { name: '' }
   return {
-    name: card.player.pseudonym,
+    name: playerName(card.player, t),
     src: playerAvatar(card.player),
     tier: card.rating === null ? undefined : tierOf(card.rating),
     premium: card.player.premium,

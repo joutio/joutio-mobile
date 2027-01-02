@@ -11,15 +11,17 @@ import { useAdmit } from './use-login'
  */
 export function useSessionLifecycle() {
   const endSession = useSessionStore((state) => state.endSession)
+  const setSession = useSessionStore((state) => state.setSession)
   const admit = useAdmit()
   useEffect(() => onSessionEnded((reason, suspension) => endSession(reason, suspension)), [endSession])
   useEffect(
     () =>
       onSignInActionsRequired((refreshToken) => {
+        setSession(false)
         resumeSignIn(refreshToken)
           .then(admit)
           .catch(() => endSession('expired'))
       }),
-    [admit, endSession],
+    [admit, endSession, setSession],
   )
 }

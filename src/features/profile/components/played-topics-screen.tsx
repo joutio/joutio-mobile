@@ -35,7 +35,7 @@ export function PlayedTopicsScreen() {
   const topics = usePlayedTopicsScreen()
   const showPremium = usePremiumSheet((state) => state.show)
   const shown = contentOfPages(topics.data?.pages, (page) => page)
-  const source = pagedQuery(topics)
+  const source = pagedQuery(topics, (page) => page)
 
   const content = () => {
     if (topics.isPending)

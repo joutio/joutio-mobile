@@ -2,7 +2,7 @@ import { NotificationButton } from '@/features/notifications/components/notifica
 import { useScrollToTop } from 'expo-router'
 import { router } from '@/shared/navigation/router'
 import { useMemo, useRef, useState, type ReactNode } from 'react'
-import { ScrollView, View } from 'react-native'
+import { ScrollView, View, type ScrollViewInstance } from 'react-native'
 import {
   Button,
   Chip,
@@ -39,8 +39,9 @@ import { useFollowedTopicsScreen, useHomeScreen, useShellScreen } from '@joutio/
 import type { TopicCategory, TopicItem } from '@joutio/client/topics'
 import { useWorkshopScreen } from '@joutio/client/workshop'
 import { CreateTopicButton, MyTopicsList } from '@/features/authoring'
+import { useIsGuest } from '@/features/auth'
 import { openTopic } from '@/features/topic'
-import { categoryKey, t, tierKey, useT } from '@/lib/i18n'
+import { categoryKey, tierKey, useT } from '@/lib/i18n'
 import { feedFooterProps, pagedQuery } from '@/shared/utils/paging'
 import { tierOf } from '@/shared/utils/tier'
 import { errorText } from '@/lib/errors'
@@ -57,7 +58,6 @@ const TABS = [
 type Tab = (typeof TABS)[number]['value']
 
 const imageOf = (topic: TopicItem) => topic.bannerUrl ?? undefined
-const remainingFollowed = (count: number) => t(count > 1 ? 'home.remainingMany' : 'home.remainingOne', { count })
 
 /** Rail de cartes paysage, sans « Tout voir » (2026-11-13 : la sélection est courte, le catalogue est dans Sujets). */
 function TopicRail({ title, topics }: { title: string; topics: TopicItem[] }) {
@@ -127,8 +127,6 @@ function FollowedPage({
   const universes = (first?.universes ?? []).map((universe) => universe.category)
   // Une référence par lecture : `extraData` fait rendre de nouveau les lignes visibles quand la liste change.
   const topics = useMemo(() => contentOfPages(list.data?.pages, (page) => page.topics), [list.data])
-  // Sujets des univers choisis : le compteur « N autres sujets ».
-  const total = first?.topics.totalElements
   const toggle = (category: TopicCategory) => onSelect(selected.includes(category) ? selected.filter((item) => item !== category) : [...selected, category])
 
   const header = (
@@ -191,9 +189,8 @@ function FollowedPage({
           list.isPending ? null : (
             <FeedFooter
               style={{ marginTop: tokens.space[4], marginHorizontal: GUTTER }}
-              {...feedFooterProps(pagedQuery(list))}
+              {...feedFooterProps(pagedQuery(list, (page) => page.topics))}
               endLabel={t('home.followedEnd')}
-              remainingLabel={list.hasNextPage && total !== undefined ? remainingFollowed(Math.max(0, total - topics.length)) : undefined}
             />
           )
         }
@@ -240,7 +237,11 @@ function TabPage({
 }) {
   if (tab === 'creation') return <MyTopicsList workshop={workshop} gutter={GUTTER} />
   if (tab === 'followed') return <FollowedTab {...followed} />
-  return <ForYouTab home={home} />
+  return (
+    <StatePage>
+      <ForYouContent home={home} />
+    </StatePage>
+  )
 }
 
 /** Une page d'onglet sans liste : chargement, erreur ou vide, puis le contenu. */
@@ -288,19 +289,14 @@ function ExploreState({ title, description }: { title: string; description: stri
   )
 }
 
-/** Onglet Pour toi : Top 10 des tendances et nouveaux sujets (`HomeScreen`). */
-function ForYouTab({ home }: { home: ReturnType<typeof useHomeScreen> }) {
+/** Top 10 des tendances et nouveaux sujets (`HomeScreen`) : l'onglet Pour toi, ou tout l'Accueil d'un invité. */
+function ForYouContent({ home }: { home: ReturnType<typeof useHomeScreen> }) {
   const t = useT()
   const data = home.data
-  if (home.isError) return <StatePage>{<ErrorState error={home.error} retrying={home.isRefetching} onRetry={() => void home.refetch()} />}</StatePage>
-  if (!data) return <StatePage>{<Loading />}</StatePage>
-  if (data.trending.length === 0 && data.fresh.length === 0)
-    return <StatePage>{<ExploreState title={t('home.emptyTitle')} description={t('home.emptyText')} />}</StatePage>
-  return (
-    <StatePage>
-      <ForYou trending={data.trending} fresh={data.fresh} />
-    </StatePage>
-  )
+  if (home.isError) return <ErrorState error={home.error} retrying={home.isRefetching} onRetry={() => void home.refetch()} />
+  if (!data) return <Loading />
+  if (data.trending.length === 0 && data.fresh.length === 0) return <ExploreState title={t('home.emptyTitle')} description={t('home.emptyText')} />
+  return <ForYou trending={data.trending} fresh={data.fresh} />
 }
 
 /** Onglet Suivis : la liste des sujets suivis, ou l'invitation à explorer sans aucun suivi. */
@@ -313,12 +309,39 @@ function FollowedTab({ list, selected, onSelect }: Followed) {
   return <FollowedPage list={list} selected={selected} onSelect={onSelect} />
 }
 
+const openSearch = () => router.push('/home/search')
+
+/** Accueil (`design/specs/screens/accueil.md`), celui du joueur ou celui d'un invité. */
+export function HomeScreen() {
+  return useIsGuest() ? <GuestHome /> : <PlayerHome />
+}
+
+/** L'Accueil d'un invité : les sujets seuls, sans rang, ni onglets, ni cloche. */
+function GuestHome() {
+  const t = useT()
+  const home = useHomeScreen()
+  const scrollRef = useRef<ScrollViewInstance>(null)
+  useScrollToTop(scrollRef)
+  return (
+    <Screen
+      title={t('guest.hello')}
+      brand={<Logo variant="lockup" size={28} />}
+      actions={<BarButton icon={MagnifyingGlassIcon} label={t('search.label')} onPress={openSearch} />}
+      scrollRef={scrollRef}
+      onRefresh={() => home.refetch()}
+      contentStyle={{ flexGrow: 1, gap: tokens.space[7], paddingHorizontal: 0, paddingTop: tokens.space[5], paddingBottom: tokens.space[7] }}
+    >
+      <ForYouContent home={home} />
+    </Screen>
+  )
+}
+
 /**
- * Accueil (`design/specs/screens/accueil.md`) : le bonjour est le grand titre (`MorphingHeader`), rang et série se
+ * L'Accueil d'un joueur : le bonjour est le grand titre (`MorphingHeader`), rang et série se
  * replient, onglets « Pour toi » / « Suivis » collés dessous et balayables (`TabsScrollView`). Toucher Accueil dans la
  * bottom nav remonte en haut.
  */
-export function HomeScreen() {
+function PlayerHome() {
   const t = useT()
   const home = useHomeScreen()
   const moderation = useShellScreen().data?.moderationBadge
@@ -346,7 +369,7 @@ export function HomeScreen() {
       brand={<Logo variant="lockup" size={28} />}
       actions={
         <>
-          <BarButton icon={MagnifyingGlassIcon} label={t('search.label')} onPress={() => router.push('/home/search')} />
+          <BarButton icon={MagnifyingGlassIcon} label={t('search.label')} onPress={openSearch} />
           <NotificationButton />
         </>
       }

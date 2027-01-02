@@ -2,6 +2,7 @@ import { useLocalSearchParams } from 'expo-router'
 import { router } from '@/shared/navigation/router'
 import { useState } from 'react'
 import { ScrollView, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
   Button,
   ClockCounterClockwiseIcon,
@@ -19,7 +20,6 @@ import {
   WarningCircleIcon,
   WifiSlashIcon,
   TopBannerFrame,
-  useBottomInset,
   useScreenTopInset,
 } from '@/design-system'
 import type { PlayerRowItem } from '@joutio/client/player'
@@ -81,7 +81,8 @@ export function SearchScreen({ stack }: { stack: SearchStack }) {
   const t = useT()
   const { colors } = useTheme()
   const screenTop = useScreenTopInset()
-  const bottomInset = useBottomInset()
+  // Sans barre d'onglets : le clavier en prend la place.
+  const bottomInset = useSafeAreaInsets().bottom
   const online = useOnline()
   const { q } = useLocalSearchParams<{ q?: string }>()
   const [query, setQuery] = useState(q ?? '')

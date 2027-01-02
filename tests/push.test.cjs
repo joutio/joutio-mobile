@@ -27,6 +27,8 @@ function load(path, mocks = {}, fetch) {
 const targets = load('src/features/notifications/lib/push-target.ts')
 // La politique des notifications est celle de la lib, chargée comme les sources de l'app.
 const policy = load('node_modules/@joutio/client/dist/features/account/domain/notification-target.js')
+const seekers = load('node_modules/@joutio/client/dist/features/account/domain/seeker-notice.js')
+const names = load('node_modules/@joutio/client/dist/features/player/domain/name.js')
 // Les opérations du contrat, telles que `request` de la lib les adresse : la méthode et le chemin rempli.
 const pathOf = (path, parameters) => path.replace(/\{(\w+)\}/g, (_, name) => encodeURIComponent(String(parameters[name])))
 const INSTALLATION = '12345678-1234-1234-1234-123456789012'
@@ -44,7 +46,7 @@ test('validates payloads and only accepts known notification types', () => {
   assert.deepEqual(targets.parsePushNotice(notice), notice)
   assert.deepEqual(targets.parsePushNotice({ ...notice, type: 'TOPIC_MEMBER_ADDED' }), { ...notice, type: 'TOPIC_MEMBER_ADDED' })
   assert.deepEqual(targets.parsePushNotice({ ...notice, type: 'PLAYER_REGISTERED' }), { ...notice, type: 'PLAYER_REGISTERED' })
-  assert.deepEqual(targets.parsePushNotice({ ...notice, type: 'OPPONENT_WAITING' }), { ...notice, type: 'OPPONENT_WAITING' })
+  assert.deepEqual(targets.parsePushNotice({ ...notice, type: 'PLAYER_SEEKING' }), { ...notice, type: 'PLAYER_SEEKING' })
   const message = { ...notice, type: 'CHAT_MESSAGE', roomId: 'r' }
   assert.deepEqual(targets.parsePushNotice(message), message)
   assert.equal(targets.parsePushNotice({ ...message, roomId: {} }), null)
@@ -80,9 +82,9 @@ function runtime({ granted = true, configured = true } = {}) {
           permission = true
         },
         IosAuthorizationStatus: { PROVISIONAL: 3 },
-        AndroidImportance: { HIGH: 4 },
-        setNotificationChannelAsync: async () => {
-          events.push('channel')
+        AndroidImportance: { HIGH: 4, LOW: 2 },
+        setNotificationChannelAsync: async (id, channel) => {
+          events.push(`${id}:${channel.importance}`)
         },
         getExpoPushTokenAsync: () => token(),
       },
@@ -173,11 +175,10 @@ test('revoked permissions remove the subscription', async () => {
   assert.equal(r.requests[0].method, 'UNREGISTER')
   assert.equal(r.requests[0].path, DEVICE_PATH)
 })
-test('Android channel exists before the permission prompt', async () => {
+test('Android channels exist before the permission prompt: seekers ring once, then update silently', async () => {
   const r = runtime({ granted: false })
   await r.module.requestPushPermission()
-  assert.equal(r.events[0], 'channel')
-  assert.equal(r.events[1], 'permission')
+  assert.deepEqual(r.events, ['challenges:4', 'seekers:4', 'seekers-silent:2', 'permission'])
 })
 test('account switches during token retrieval cannot register the previous account', async () => {
   const r = runtime()
@@ -319,7 +320,6 @@ function pushRuntime() {
     clearLastNotificationResponseAsync: async () => {
       clears.push(true)
     },
-    addPushTokenListener: () => ({ remove() {} }),
   }
   const open = async (...args) => {
     opened.push(args)
@@ -338,7 +338,6 @@ function pushRuntime() {
     },
     react: h.react,
     '@joutio/client/account': policy,
-    'react-native': { AppState: { addEventListener: () => ({ remove() {} }) } },
     '@/features/auth/session-store': { useSessionStore: (select) => select(state) },
     '@/lib/auth': {
       getUserId: () => 'u',
@@ -348,7 +347,7 @@ function pushRuntime() {
       },
     },
     '../hooks/use-open-notification': { useOpenNotification: () => open },
-    '../lib/expo-push': { syncExpoPush: async () => {}, unregisterExpoPush: async () => {}, devicePushTokenChanged: () => true },
+    '../lib/expo-push': { createPushChannels: async () => {} },
     '../lib/push-target': targets,
   })
   const response = (data = notice) => ({ actionIdentifier: 'default', notification: { request: { content: { data } } } })
@@ -470,11 +469,37 @@ test('opening a notification marks read and routes at once, without a preliminar
   assert.equal(routes.length, count) // destinataire d'un autre compte : rien ne s'ouvre
 })
 
+/** Ce que dit un toast, avec les vrais textes. */
+const toasts = load('src/features/notifications/lib/notification-toast.ts', {
+  '@joutio/client/account': seekers,
+  '@joutio/client/player': names,
+  './notification-presentation': { notificationTitle: (_notification, actor) => `title ${actor}` },
+})
+
+test('a player seeking an opponent has one toast per alert, and none in front of Jouer', () => {
+  const topic = { name: 'Rois de France' }
+  const ada = { player: { pseudonym: 'Ada', guest: false }, topic }
+  const bob = { player: { pseudonym: 'Bob', guest: false }, topic: null }
+  const alert = { ...notice, type: 'PLAYER_SEEKING', actor: ada.player, topic, seekers: [ada] }
+  const first = toasts.notificationToast(alert, false)
+  assert.equal(first.id, 'seekers:s')
+  assert.match(first.title, /Ada/)
+  assert.equal(first.description, 'Rois de France')
+  const second = toasts.notificationToast({ ...alert, notificationId: 'other', seekers: [ada, bob] }, false)
+  assert.equal(second.id, first.id)
+  assert.match(second.title, /Ada.*Bob/)
+  assert.equal(toasts.notificationToast(alert, true), null)
+  // Les autres notifications s'annoncent aussi devant Jouer ; un invité y porte son nom.
+  const message = { ...notice, type: 'CHAT_MESSAGE', actor: { pseudonym: 'x', guest: true } }
+  assert.deepEqual(toasts.notificationToast(message, true), { id: 'notification:n', title: 'title Invité' })
+})
+
 test('notification toasts are announced only in the foreground and outside the duel', () => {
   const shown = []
   let visible, announce
   let active = true,
-    suspended = 0
+    suspended = 0,
+    pathname = '/home'
   const runtime = load('src/features/notifications/components/notifications-runtime.tsx', {
     '@joutio/client/account': {
       useNotificationToasts: (isVisible, toast) => {
@@ -486,7 +511,8 @@ test('notification toasts are announced only in the foreground and outside the d
     '@/design-system': { toast: { show: (toast) => shown.push(toast) }, useToastStore: (select) => select({ suspended }) },
     '@/lib/visibility': { useAppVisible: () => active },
     '../hooks/use-open-notification': { useOpenNotification: () => async () => {} },
-    '../lib/notification-presentation': { notificationTitle: (_notification, actor) => `title ${actor}` },
+    'expo-router': { usePathname: () => pathname },
+    '../lib/notification-toast': toasts,
   })
   runtime.NotificationsRuntime()
   assert.equal(visible, true)
@@ -495,6 +521,10 @@ test('notification toasts are announced only in the foreground and outside the d
   assert.equal(shown[0].id, 'notification:n')
   assert.equal(shown[0].title, 'title Ada')
   assert.equal(typeof shown[0].onPress, 'function')
+  pathname = '/quick-match/presence'
+  runtime.NotificationsRuntime()
+  announce({ ...notice, type: 'PLAYER_SEEKING', actor: null, topic: null, seekers: [] })
+  assert.equal(shown.length, 1) // ceux qui cherchent sont déjà à l'écran
   suspended = 1
   runtime.NotificationsRuntime()
   assert.equal(visible, false) // duel : toasts suspendus

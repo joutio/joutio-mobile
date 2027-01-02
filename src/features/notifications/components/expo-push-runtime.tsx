@@ -3,17 +3,17 @@ import * as Notifications from 'expo-notifications'
 import { useRootNavigationState, useSegments } from 'expo-router'
 import { router } from '@/shared/navigation/router'
 import { useEffect, useRef, useState } from 'react'
-import { AppState } from 'react-native'
 import { useSessionStore } from '@/features/auth/session-store'
 import { getUserId, onBeforeSessionClear } from '@/lib/auth'
 import { useOpenNotification } from '../hooks/use-open-notification'
-import { devicePushTokenChanged, syncExpoPush, unregisterExpoPush } from '../lib/expo-push'
+import { createPushChannels } from '../lib/expo-push'
 import { parsePushNotice, type PushNotice } from '../lib/push-target'
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({ shouldShowBanner: false, shouldShowList: false, shouldPlaySound: false, shouldSetBadge: false }),
 })
 
+/** Les push touchés, avant même qu'une session ne soit ouverte. L'inscription de l'appareil suit le joueur : `PushRegistration`. */
 export function ExpoPushRuntime() {
   const ready = useSessionStore((state) => state.ready)
   const authenticated = useSessionStore((state) => state.authenticated)
@@ -23,11 +23,10 @@ export function ExpoPushRuntime() {
 
   useEffect(
     () =>
-      onBeforeSessionClear(async (reason) => {
+      onBeforeSessionClear(async () => {
         responseEpoch.current++
         setPending(null)
         await Notifications.clearLastNotificationResponseAsync().catch(() => undefined)
-        await unregisterExpoPush(reason === undefined)
       }),
     [],
   )
@@ -57,24 +56,10 @@ export function ExpoPushRuntime() {
     }
   }, [])
 
+  // Au lancement : Android ne montre rien sur un canal qui n'existe pas.
   useEffect(() => {
-    if (!ready || !authenticated) return
-    const sync = () => {
-      void syncExpoPush().catch(() => undefined)
-    }
-    sync()
-    const state = AppState.addEventListener('change', (next) => {
-      if (next === 'active') sync()
-    })
-    // Seul un jeton réellement renouvelé relance l'inscription (le listener reçoit aussi nos propres lectures).
-    const token = Notifications.addPushTokenListener((next) => {
-      if (devicePushTokenChanged(next)) sync()
-    })
-    return () => {
-      state.remove()
-      token.remove()
-    }
-  }, [ready, authenticated])
+    void createPushChannels().catch(() => undefined)
+  }, [])
 
   if (!pending || !ready || !authenticated) return null
   return <PendingPush pending={pending} onOpened={() => setPending(null)} />

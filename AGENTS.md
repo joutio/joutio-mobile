@@ -92,9 +92,11 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
   - La barre reste sur toute la consultation (piles `(tabs)/*`) ; les **tâches ciblées** et le plein
     écran vivent dans `(app)` et la recouvrent : duel, matchmaking, salon, résultat, éditeurs,
     atelier, suppression de compte, modération.
-  - **L'éclair** (`action` de `BottomNav`) : une action, jamais un onglet ; l'appui court ouvre `/quick-match`, l'appui long (`useHold`, `ReadyPeek`) rend partant ou non. Son état est lu dans la barre, pas dans le layout.
+  - **L'éclair** (`action` de `BottomNav`) : une action, jamais un onglet ; l'appui court ouvre `/quick-match`. L'appui long (`usePresencePeek`, 900 ms) fait sortir la carte du joueur
+    (`PresencePeek`), à glisser : à gauche ni visible ni prévenu, en haut ses réglages, à droite visible et prévenu (`lib/peek-side.ts`). Il clignote tant que « Me prévenir » est
+    actif (`alerted`), jamais pour « Visible » seul ; son état est lu dans la barre, pas dans le layout.
   - La scène descend de 44 pt derrière la barre (`BOTTOM_NAV_OVERLAP`), pour se voir dans l'encoche de l'éclair. `useBottomInset()` donne la place basse à réserver, dans
-    les onglets comme ailleurs (zone sûre) : déjà comptée par `Screen`, `ParallaxScreen`, `CollapsibleTabsScreen`. Une liste portée par l'écran (`scroll={false}`) la rend elle-même en fin de
+    les onglets comme ailleurs (zone sûre, et ce dont l'éclair dépasse : `BOTTOM_NAV_RISE`) : déjà comptée par `Screen`, `ParallaxScreen`, `CollapsibleTabsScreen`. Une liste portée par l'écran (`scroll={false}`) la rend elle-même en fin de
     contenu (`ScrollEndContext`) : toujours `LoadMoreScrollView`, `TabScrollView`, `TabList` ou `TabFlashList` ; un `ScrollView` nu dans un onglet ajoute `useBottomInset()`.
   - **Bouton flottant** : toujours à la hauteur qu'il a au-dessus de la barre d'onglets, présente ou non
     (`FloatingSlot`). Une page d'onglets réserve sa place par `useFloatingClearance()`.
@@ -112,7 +114,7 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
   - Recherche d'un écran : `search` de `Screen`. Une loupe s'étend sur toute la barre (`SearchBar`, transformations et opacités
     seules) ; « Trier et filtrer » n'apparaît que là, le total et le tri restent en tête de liste (`ListSummary`, avec le nombre de
     filtres actifs). Ouverture, focus, clavier et retour d'Android : `lib/search-opening.ts` (`tests/search-opening.test.cjs`).
-  - Recherche globale : loupe de l'Accueil, ou ligne « Chercher « … » partout » de Sujets (`/topics/search?q=`) et de Social (`/social/search?q=`).
+  - Recherche globale, sans barre d'onglets (`hidden` de `JoTabBar` : elle reste montée) : loupe de l'Accueil, ou ligne « Chercher « … » partout » de Sujets (`/topics/search?q=`) et de Social (`/social/search?q=`).
   - `TabsScrollView` (`intro` défile au-dessus des onglets) et `LoadMoreScrollView` se branchent seuls sur le grand titre ;
     une liste (`ListHeaderComponent`) ou un état hors défilement (squelette, erreur) pose `LargeTitleSpacer` en tête.
   - Sur une image, `ParallaxScreen` et `CollapsibleTabsScreen` font monter le nom dans la barre
@@ -164,7 +166,7 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
   (`FormScreen` `footer`), jamais dans la barre du haut ; contenu par langue : `FormScreen` `tabs`, libellés nommant la
   langue ; barre ‹ › OK : `fieldToolbar`.
 - **Listes** :
-  - toute liste non bornée finit par `FeedFooter` ;
+  - toute liste non bornée finit par `FeedFooter`, qui dit ce qui reste (`feedFooterProps` et `pagedQuery` de `shared/utils/paging`, seul endroit où il se compte) ; un aperçu finit par `SeeAllRow` ;
   - le chargement de la suite passe par `DragToLoadMore` (geste et pastille natifs, `modules/joutio-refresh`, posés par `FeedFooter` autour de son annonce : `LoadMoreZone`) ;
   - un rail horizontal possède le geste dès le toucher ; ne jamais désactiver le pager par un état
     React en cours de geste ;
@@ -234,8 +236,12 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
 - **Jouer** (`quick-match-screen`, `/quick-match`) : ceux qui attendent (`useSearchesScreen`) en cartes (`useSeekerDeck`, `SwipeDeck`). Une carte choisie montre l'adversaire trouvé sur le même écran
   (`FoundMatch`, sur `MatchmakingStage`, la scène partagée avec la recherche), puis `startFromRoom`. Sujet `null` : au hasard, sans entraînement ni défi. Retour d'iOS par le bord seulement
   (`fullScreenGestureEnabled: false`) : au milieu, glisser à droite joue.
-- **Partie rapide** (`features/quick-match`) : `useMyQuickMatch` dit et change si le joueur est partant. `QuickMatchHost`, dans le layout `(app)`, suit la partie dans toute l'app et ouvre l'adversaire
-  depuis l'éclair (`FromBolt`). Un écran qui occupe le joueur appelle `useBusyScreen()` (`lib/busy` ; déjà dans `FormScreen`) ; `lib/touches` dit chaque toucher. App quittée : le push `OPPONENT_WAITING` ramène à Jouer.
+- **Partie rapide** (`features/quick-match`) : `useMyQuickMatch` dit et change sa présence et « Me prévenir », chaque contrôle attendant sa réponse (`QuickPlayControls`, aussi aux pages
+  `/quick-match/{presence,notify,settings}`). Le joueur n'est présent que Jouer devant lui (`useQuickMatchPresence`) ; `lib/touches` dit chaque toucher. Choisi par un autre, il le voit sur ce même écran.
+  App quittée ou ailleurs : `PLAYER_SEEKING`, en push ou en toast, ramène à Jouer. Autorisation coupée : « Activer » ouvre la demande ou les réglages du téléphone (`usePushPermission`).
+- **Invité** (`docs/api/compte.md` § Jouer sans compte) : `useIsGuest()` sous session, `useAskAccount()(raison, retour)` pour tout ce qui demande un compte. Une seule page, `(app)/account` : Connexion poussée, qui
+  s'efface à l'inscription (même joueur, `registered` du store de session) ; un compte déjà connu change de session et l'app repart sur `retour`. L'invité n'appelle **aucune route fermée** : ses écrans sont à part
+  (`GuestHome`, `GuestTopic`, `GuestTab`), sans les lectures du joueur, et push, toasts et arrivées ne sont pas montés. Un joueur qui peut être un invité se nomme par `playerName` et n'a pas de fiche.
 - **Départ d'un duel** : même chemin depuis un salon visible (défi, lien partagé). `useRoomDuel`, et l'arène après un
   rechargement (`useDuelReady`), disent le joueur prêt une fois le « VS » en place, le duel lu et la première image
   chargée (`loadImage`) ; partie annulée faute de préparation (`PLAYERS_NOT_READY`) : « Duel abandonné ».
@@ -246,8 +252,8 @@ modules/          modules Expo locaux (joutio-refresh)   patches/  patch-package
 - **Chat de partie** (`features/chat`) : `useChat` donne au salon et au résultat le bouton de la barre, les bulles, Interagir et sa feuille ; `ChatScreen` est
   le fil. Routes `room/[roomId]/chat` et `result/[gameId]/chat`, poussées sur l'écran, qui reste monté : le joueur y est toujours présent.
   Le chat du salon se ferme quand `chat` redevient nul ; le salon, qui retrouve le focus, lance alors la partie.
-- **Lien partagé** : `pendingJoin` garde `/join/{roomId}` pendant la connexion, vidé à l'usage ou quand le salon a
-  disparu.
+- **Après la connexion** : `useAfterSignIn` garde l'écran demandé (`/join/{roomId}`, ou celui d'où vient un invité), ouvert une fois par `app/index.tsx`. Sans session, un salon partagé propose « Jouer sans
+  compte » : l'invité est créé, puis entre dans le salon.
 - **Temps réel** : Une connexion (`lib/realtime`, `createRealtime`), fermée en
   arrière-plan (l'état iOS `inactive` compte comme premier plan, `lib/visibility`). Pour le reste :
   [architecture](../../docs/frontend/architecture.md#temps-réel).

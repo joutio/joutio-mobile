@@ -93,7 +93,7 @@ export function ModerationMediaScreen() {
   const titleRoom = useTitleRoom(useLargeTitleHeight())
 
   const media = useStaffMediaScreen({ ...(q && { q }), ...staffMediaQuery(filter), sort, size: pageSizeFor(columns) })
-  const source = pagedQuery(media)
+  const source = pagedQuery(media, (page) => page.media)
 
   // Comme Sujets : un changement ramène en haut tout de suite, puis à l'arrivée des nouveaux résultats.
   const backToTop = useRef(false)

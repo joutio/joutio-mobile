@@ -24,6 +24,7 @@ import {
   Pill,
   ProhibitIcon,
   SectionHeader,
+  SeeAllRow,
   ShieldCheckIcon,
   Skeleton,
   Stat,
@@ -33,7 +34,6 @@ import {
   tokens,
   useTheme,
   WarningCircleIcon,
-  ListRow,
 } from '@/design-system'
 import { presenceLine, usePlayerScreen } from '@joutio/client/player'
 import { useSessionUserId } from '@/features/auth'
@@ -284,11 +284,7 @@ export function PlayerProfileScreen() {
                     ))}
                   </ListGroup>
                 )}
-                {latest.length > 0 && (
-                  <ListGroup surface="surface">
-                    <ListRow label={t('home.seeAll')} last onPress={openHistory} />
-                  </ListGroup>
-                )}
+                {head && <SeeAllRow total={head.played} shown={latest.length} of="games" onPress={openHistory} />}
               </View>
             )}
           </View>

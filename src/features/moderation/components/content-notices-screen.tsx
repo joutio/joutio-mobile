@@ -116,7 +116,7 @@ function Notices({
         )}
         ListFooterComponent={
           notices.length > 0 ? (
-            <FeedFooter style={{ marginTop: tokens.space[4], marginHorizontal: GUTTER }} {...feedFooterProps(pagedQuery(list))} endLabel={t('workshop.reportsEnd')} />
+            <FeedFooter style={{ marginTop: tokens.space[4], marginHorizontal: GUTTER }} {...feedFooterProps(pagedQuery(list, (page) => page.notices))} endLabel={t('workshop.reportsEnd')} />
           ) : null
         }
       />

@@ -169,7 +169,7 @@ export function QuestionsScreen() {
   const sorts = SORTS.filter((option) => !draft || option.value !== 'MOST_REPORTED')
   const activeFilters = Number(status !== 'ALL') + Number(translation !== 'ALL') + Number(image !== 'ALL')
   const searching = q !== '' || activeFilters > 0
-  const source = pagedQuery(list)
+  const source = pagedQuery(list, (page) => page.page)
   const reset = () => {
     setStatus('ALL')
     setTranslation('ALL')

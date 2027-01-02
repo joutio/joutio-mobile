@@ -1,60 +1,68 @@
-import { useCloseQuickMatch, useOpenQuickMatch, useQuickMatch } from '@joutio/client/home'
+import { useQuickMatch, useStartSeekerAlert, useStopSeekerAlert, useUpdateQuickMatchPreferences, type AlertDuration } from '@joutio/client/home'
 import type { TopicItem } from '@joutio/client/topics'
 import { useCallback } from 'react'
 import { toastError } from '@/lib/errors'
 import { useT } from '@/lib/i18n'
-import { useQuickMatchStore } from '../lib/quick-match-store'
+
+/** Ce que l'éclair et Jouer montrent avant la première lecture. */
+const UNKNOWN = { card: null, visible: false, topic: null, alerted: false, alertDuration: 'HALF_HOUR', waiting: 0 } as const
 
 /**
- * Sa partie rapide, telle que l'éclair et Jouer la montrent et la changent : partant ou non, et sur quel sujet (`null` au hasard). Le
- * sujet choisi avant d'être partant est gardé pour l'ouverture.
+ * Sa présence dans Jouer et « Me prévenir », telles que l'éclair, Jouer et leurs pages les montrent et les changent. Chaque réglage a son
+ * action : seul le contrôle touché charge.
  */
 export function useMyQuickMatch() {
   const t = useT()
   const served = useQuickMatch()
-  const chosen = useQuickMatchStore((state) => state.topic)
-  const { mutate: open, isPending: opening } = useOpenQuickMatch()
-  const { mutate: close, isPending: closing } = useCloseQuickMatch()
-  const ready = served?.ready ?? false
-  const topic = ready ? (served?.topic ?? null) : chosen
+  const { card, visible, topic, alerted, alertDuration, waiting } = served ?? UNKNOWN
+  const { mutate: updateVisible, isPending: changingVisible } = useUpdateQuickMatchPreferences()
+  const { mutate: updateTopic, isPending: changingTopic } = useUpdateQuickMatchPreferences()
+  const { mutate: start, isPending: starting } = useStartSeekerAlert()
+  const { mutate: stop, isPending: stopping } = useStopSeekerAlert()
+  const { mutate: extend, isPending: extending, variables: extension } = useStartSeekerAlert()
+  const topicId = topic?.topicId ?? null
 
-  const launch = useCallback(
-    (next: TopicItem | null) =>
-      open(
-        { body: { topicId: next?.topicId ?? null } },
-        {
-          onSuccess: ({ quickMatchId }) => useQuickMatchStore.setState({ opened: quickMatchId }),
-          onError: (error) => toastError(error, t('quickMatch.readyError')),
-        },
-      ),
-    [open, t],
-  )
-  const setReady = useCallback(
-    (next: boolean) => {
-      if (next) {
-        launch(topic)
-        return
-      }
-      useQuickMatchStore.setState({ opened: null })
-      close(undefined, { onError: (error) => toastError(error, t('quickMatch.readyError')) })
-    },
-    [close, launch, t, topic],
+  const setVisible = useCallback(
+    (next: boolean) => updateVisible({ body: { visible: next, topicId } }, { onError: (error) => toastError(error, t('quickMatch.presenceError')) }),
+    [t, topicId, updateVisible],
   )
   const setTopic = useCallback(
-    (next: TopicItem | null) => {
-      useQuickMatchStore.setState({ topic: next })
-      if (ready) launch(next)
+    (next: TopicItem | null) =>
+      updateTopic({ body: { visible, topicId: next?.topicId ?? null } }, { onError: (error) => toastError(error, t('quickMatch.presenceError')) }),
+    [t, updateTopic, visible],
+  )
+  const setAlerted = useCallback(
+    (next: boolean) => {
+      const onError = (error: unknown) => toastError(error, t('quickMatch.alertError'))
+      if (next) start({ body: { duration: alertDuration } }, { onError })
+      else stop(undefined, { onError })
     },
-    [launch, ready],
+    [alertDuration, start, stop, t],
+  )
+  const setDuration = useCallback(
+    (duration: AlertDuration) => extend({ body: { duration } }, { onError: (error) => toastError(error, t('quickMatch.alertError')) }),
+    [extend, t],
   )
   return {
-    card: served?.card ?? null,
-    waiting: served?.waiting ?? 0,
     known: served !== undefined,
-    ready,
+    /** Sa carte, telle que les autres la voient ; `null` pour un invité. */
+    card,
+    visible,
+    /** `null` : au hasard. */
     topic,
-    pending: opening || closing,
-    setReady,
+    alerted,
+    alertDuration,
+    waiting,
+    changingVisible,
+    changingTopic,
+    changingAlert: starting || stopping,
+    /** La durée en cours d'envoi. */
+    changingDuration: extending ? extension?.body.duration : undefined,
+    setVisible,
     setTopic,
+    setAlerted,
+    setDuration,
   }
 }
+
+export type MyQuickMatch = ReturnType<typeof useMyQuickMatch>

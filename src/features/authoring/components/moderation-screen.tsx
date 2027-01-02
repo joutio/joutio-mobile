@@ -72,8 +72,8 @@ export function ModerationScreen() {
   const pendingTotal = first?.pending.totalElements ?? 0
   const reported = first?.reported ?? []
   const shownReports = reported.slice(0, reportPages * PAGE_SIZE)
-  const pendingSource = pagedQuery(moderation)
-  const reportSource = clientSource(reportPages, setReportPages, shownReports.length < reported.length)
+  const pendingSource = pagedQuery(moderation, (page) => page.pending)
+  const reportSource = clientSource(reportPages, setReportPages, reported.length - shownReports.length)
   const author = (item: ModerationQuestionItem) => (item.mine ? (pseudonym ?? t('mobile.authoring.me')) : t('workshop.roleWriter'))
   const summary = (total: number) => (
     <ListSummary

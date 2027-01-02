@@ -25,7 +25,7 @@ import {
 import { dayLabel, formatNumber } from '@/features/topic/lib/format'
 import { contentOfPages } from '@joutio/client/core'
 import type { MatchItem } from '@joutio/client/game'
-import { useHistoryScreen } from '@joutio/client/player'
+import { useHistoryScreen, playerName } from '@joutio/client/player'
 import { DEFAULT_HISTORY_FILTERS, HistoryFiltersSheet, HISTORY_SORTS, type HistoryFilterState } from './history-filters-sheet'
 import { feedFooterProps, pagedQuery } from '@/shared/utils/paging'
 import { finishedMatches, groupByDay, matchOutcome, matchScore, openMatchResult } from '@/shared/utils/match'
@@ -229,7 +229,9 @@ export function HistoryScreen() {
                     {summary}
                   </>
                 }
-                ListFooterComponent={<FeedFooter style={{ marginHorizontal: GUTTER }} {...feedFooterProps(pagedQuery(list))} endLabel={t('history.end')} />}
+                ListFooterComponent={
+                  <FeedFooter style={{ marginHorizontal: GUTTER }} {...feedFooterProps(pagedQuery(list, (page) => page.matches))} endLabel={t('history.end')} />
+                }
                 renderItem={({ item: group }) => (
                   <View style={{ gap: tokens.space[3], paddingHorizontal: GUTTER, paddingBottom: tokens.space[4] }}>
                     <Text variant="caption" weight="600" color="muted">
@@ -243,7 +245,7 @@ export function HistoryScreen() {
                           category={game.topic?.category ?? 'GENERAL'}
                           pictogram={game.topic?.pictogramUrl ?? undefined}
                           image={game.topic?.bannerUrl ?? undefined}
-                          sub={game.opponentType === 'BOT' ? t('room.training') : (game.opponent?.pseudonym ?? t('topic.opponent'))}
+                          sub={game.opponentType === 'BOT' ? t('room.training') : game.opponent ? playerName(game.opponent, t) : t('topic.opponent')}
                           outcome={matchOutcome(game) ?? 'draw'}
                           score={matchScore(game)}
                           bot={game.opponentType === 'BOT'}

@@ -126,7 +126,7 @@ export function MyTopicsList({ workshop, gutter }: { workshop: ReturnType<typeof
             {rows(written)}
           </View>
         )}
-        <FeedFooter {...feedFooterProps(pagedQuery(workshop))} endLabel={t('profile.topicsEnd')} />
+        <FeedFooter {...feedFooterProps(pagedQuery(workshop, (page) => page.topics))} endLabel={t('profile.topicsEnd')} />
       </View>
     )
   }

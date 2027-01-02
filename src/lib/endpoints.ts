@@ -7,6 +7,7 @@ import { config } from './config'
  */
 export const ENDPOINTS = {
   auth: {
+    guests: `${config.identityUrl}/api/auth/mobile/guests`,
     requestLoginCode: `${config.identityUrl}/api/auth/mobile/request-login-code`,
     loginWithCode: `${config.identityUrl}/api/auth/mobile/login-with-code`,
     loginWithGoogle: `${config.identityUrl}/api/auth/mobile/login-with-google`,

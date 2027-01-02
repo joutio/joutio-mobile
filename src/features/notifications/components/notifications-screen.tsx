@@ -139,7 +139,7 @@ export function NotificationsScreen() {
                       </ListGroup>
                     </View>
                   ))}
-                  <FeedFooter {...feedFooterProps(pagedQuery(list))} endLabel={t('notifications.end')} />
+                  <FeedFooter {...feedFooterProps(pagedQuery(list, (page) => page.notifications))} endLabel={t('notifications.end')} />
                 </View>
               )}
             </LoadMoreScrollView>

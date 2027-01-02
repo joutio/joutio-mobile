@@ -1,9 +1,12 @@
 import { useCommand } from '@joutio/client/core'
 import { useCallback } from 'react'
-import { logout, persistSession } from '@/lib/auth'
+import { currentRefreshToken, logout, persistSession } from '@/lib/auth'
+import { realtime } from '@/lib/realtime'
+import { useAfterSignIn } from '@/shared/stores/after-sign-in-store'
 import {
   acceptTerms,
   completeBirthDate,
+  enterAsGuest,
   IdentityAuthError,
   loginWithCode,
   loginWithFacebook,
@@ -17,7 +20,8 @@ import { useSessionStore } from '../session-store'
 
 /**
  * Connexion par identity (hors du contrat de la lib) : des commandes de l'app (`useCommand`). Une connexion admise ouvre la
- * session (un cache par session, `JoutioRoot`) ; une connexion en attente présente ses actions.
+ * session (un cache par session, `JoutioRoot`) ; une connexion en attente présente ses actions. Un invité qui s'inscrit garde sa session
+ * et son cache : la connexion temps réel repart avec ses nouveaux droits, et relit les écrans.
  */
 export function useAdmit() {
   const setSession = useSessionStore((state) => state.setSession)
@@ -31,7 +35,11 @@ export function useAdmit() {
       }
       if (!signIn.tokens) return
       await persistSession({ ...signIn.tokens, userId: signIn.userId })
+      const wasOpen = useSessionStore.getState().authenticated
       setSession(true)
+      if (wasOpen) realtime.restart()
+      // Inscrit, l'invité retrouve son écran : aucun autre ne s'ouvrira.
+      if (useSessionStore.getState().registered) useAfterSignIn.getState().set(null)
     },
     [setPendingSignIn, setSession],
   )
@@ -39,15 +47,15 @@ export function useAdmit() {
 
 /**
  * Une connexion chez identity. La session ne s'ouvre (ou les actions ne se présentent) qu'après la durée minimale, encore
- * en attente. Un compte suspendu (`403` d'identity) termine la session avec sa fin et son motif.
+ * en attente. Un compte suspendu (`403` d'identity) est refusé avec sa fin et son motif.
  */
 function useSignInCommand<Variables = void>(login: (variables: Variables) => Promise<MobileSignIn | null>) {
   const admit = useAdmit()
-  const endSession = useSessionStore((state) => state.endSession)
+  const refuseSignIn = useSessionStore((state) => state.refuseSignIn)
   return useCommand<Variables, MobileSignIn | null, IdentityAuthError>(login, {
     onSuccess: admit,
     onError: (error) => {
-      if (error.statusCode === 403 && error.type?.includes('accountSuspended')) endSession('suspended', error.suspension)
+      if (error.statusCode === 403 && error.type?.includes('accountSuspended')) refuseSignIn(error.suspension)
     },
   })
 }
@@ -56,16 +64,24 @@ export function useRequestLoginCode() {
   return useCommand<string, void, IdentityAuthError>((email) => requestLoginCode(email))
 }
 
+/** L'invité qui se connecte ; `undefined` sans session. */
+const guestToken = async () => (await currentRefreshToken()) ?? undefined
+
+/** Jouer sans compte. */
+export function usePlayAsGuest() {
+  return useSignInCommand(enterAsGuest)
+}
+
 /** Vérifie le code, puis ouvre la session ou présente les actions demandées. */
 export function useLoginWithCode() {
-  return useSignInCommand<{ email: string; code: string }>(({ email, code }) => loginWithCode(email, code))
+  return useSignInCommand<{ email: string; code: string }>(async ({ email, code }) => loginWithCode(email, code, await guestToken()))
 }
 
 /** Sélecteur de compte Google natif, puis connexion identity. Annuler ne fait rien. */
 export function useLoginWithGoogle() {
   return useSignInCommand(async () => {
     const idToken = await signInWithGoogle()
-    return idToken ? loginWithGoogle(idToken) : null
+    return idToken ? loginWithGoogle(idToken, await guestToken()) : null
   })
 }
 
@@ -73,7 +89,7 @@ export function useLoginWithGoogle() {
 export function useLoginWithFacebook() {
   return useSignInCommand(async () => {
     const credential = await signInWithFacebook()
-    return credential ? loginWithFacebook(credential) : null
+    return credential ? loginWithFacebook(credential, await guestToken()) : null
   })
 }
 

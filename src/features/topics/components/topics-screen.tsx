@@ -199,8 +199,6 @@ export function TopicsScreen() {
   // Rien n'attend : ni un autre mot ni d'autres filtres n'y changeraient rien.
   const nothingToDo = staff && (staffFilter.todo || staffFilter.reported) && !search && categories.length === 0 && scope === 'ALL'
 
-  const remaining = first ? count - items.length : 0
-  const remainingLabel = remaining > 0 ? `${remaining} ${remaining > 1 ? 'autres sujets' : 'autre sujet'}` : undefined
   const sortLabel = t(TOPIC_SORTS.find((option) => option.value === sort)?.label ?? 'topics.sortPlayed')
 
   // La recherche de l'écran s'arrête aux sujets : le pont vers la recherche globale, une fois tout parcouru.
@@ -377,7 +375,7 @@ export function TopicsScreen() {
                   items.length > 0 || (bridge && topics.isSuccess) ? (
                     <View style={{ gap: tokens.space[4], marginHorizontal: TILE_GUTTER }}>
                       {!topics.hasNextPage && bridge}
-                      {items.length > 0 && <FeedFooter {...feedFooterProps(pagedQuery(topics))} endLabel={t('topics.end')} remainingLabel={remainingLabel} />}
+                      {items.length > 0 && <FeedFooter {...feedFooterProps(staff ? pagedQuery(every, (page) => page.topics) : pagedQuery(catalog, (page) => page.topics))} endLabel={t('topics.end')} />}
                     </View>
                   ) : undefined
                 }

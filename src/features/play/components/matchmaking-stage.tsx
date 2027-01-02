@@ -1,4 +1,5 @@
 import { countryName, countryPosition } from '@joutio/client/core/geo'
+import { playerName } from '@joutio/client/player'
 import type { DuelPlayerCard } from '@joutio/client/game'
 import type { TopicItem } from '@joutio/client/topics'
 import { useEffect, useEffectEvent, useState, type ReactNode } from 'react'
@@ -151,7 +152,7 @@ export function MatchmakingStage({
     return () => clearTimeout(timer)
   }, [settled, cancelling])
 
-  const name = opponent?.player.pseudonym ?? t('topic.opponent')
+  const name = opponent ? playerName(opponent.player, t) : t('topic.opponent')
   const src = playerAvatar(opponent?.player)
   const tier = opponent?.rating == null ? undefined : tierOf(opponent.rating)
   const meta = [
@@ -170,7 +171,7 @@ export function MatchmakingStage({
           height={height}
           state={found ? 'found' : 'search'}
           pins={pins}
-          opponent={found ? { name, src, ...countryPosition(opponent?.country), label: opponent?.player.pseudonym } : undefined}
+          opponent={found ? { name, src, ...countryPosition(opponent?.country), label: opponent ? name : undefined } : undefined}
           onArrive={() => setArrived(true)}
           onPinned={() => setPinned(true)}
         />

@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import type { SearchResponse } from '@joutio/client/core'
 import type { FeedFooterState, LoadMoreOptions } from '@/design-system'
 
-/** Ce que `FeedFooter` et `DragToLoadMore` lisent d'une liste paginée (`useInfiniteQuery` ou `useClientPages`). */
+/** Ce que `FeedFooter` et `DragToLoadMore` lisent d'une liste paginée (`useInfiniteQuery` ou `clientSource`). */
 export interface PagedSource {
   hasNextPage: boolean
   isFetchingNextPage: boolean
@@ -9,23 +9,35 @@ export interface PagedSource {
   fetchNextPage: () => unknown
   /** Pages affichées (`data.pages.length`). */
   pages: number
+  /** Éléments qui suivent la dernière page affichée. */
+  remaining: number
   resetKey?: unknown
 }
 
-/** Une `useInfiniteQuery` vue comme `PagedSource`. */
-export function pagedQuery(query: {
-  hasNextPage: boolean
-  isFetchingNextPage: boolean
-  isFetchNextPageError: boolean
-  fetchNextPage: () => unknown
-  data?: { pages: unknown[] }
-}): PagedSource {
+type Page = Pick<SearchResponse<unknown>, 'pageNumber' | 'pageSize' | 'totalElements'>
+
+/** Compté depuis le rang de la dernière page lue : les premières peuvent avoir quitté la mémoire (`MAX_PAGES`). */
+const remainingAfter = ({ pageNumber, pageSize, totalElements }: Page) => Math.max(0, totalElements - (pageNumber + 1) * pageSize)
+
+/** Une `useInfiniteQuery` vue comme `PagedSource` ; `pageOf` est celui de `contentOfPages`. */
+export function pagedQuery<S>(
+  query: {
+    hasNextPage: boolean
+    isFetchingNextPage: boolean
+    isFetchNextPageError: boolean
+    fetchNextPage: () => unknown
+    data?: { pages: S[] }
+  },
+  pageOf: (screen: S) => Page,
+): PagedSource {
+  const last = query.data?.pages.at(-1)
   return {
     hasNextPage: query.hasNextPage,
     isFetchingNextPage: query.isFetchingNextPage,
     isFetchNextPageError: query.isFetchNextPageError,
     fetchNextPage: query.fetchNextPage,
     pages: query.data?.pages.length ?? 0,
+    remaining: last === undefined ? 0 : remainingAfter(pageOf(last)),
     resetKey: query.data?.pages[0],
   }
 }
@@ -40,6 +52,7 @@ export function feedFooterProps(source: PagedSource) {
   return {
     state: feedState(source),
     pages: source.pages,
+    remaining: source.remaining,
     onLoadMore: () => source.fetchNextPage(),
     onRetry: () => source.fetchNextPage(),
   }
@@ -55,25 +68,14 @@ export function loadMoreOptions(source: PagedSource): LoadMoreOptions {
   }
 }
 
-/**
- * Pagination locale (liste déjà en mémoire) avec la même forme qu'une `useInfiniteQuery`, pour le même geste. Revient
- * à la première page quand `resetKey` change (recherche, filtre, tri).
- */
-export function useClientPages<T>(items: readonly T[], pageSize: number, resetKey?: unknown) {
-  const [pages, setPages] = useState(1)
-  useEffect(() => setPages(1), [resetKey])
-  const visible = items.slice(0, pages * pageSize)
-  const source: PagedSource = {
-    hasNextPage: visible.length < items.length,
+/** Une liste déjà en mémoire, montrée par pages que l'écran tient (`pages`, `setPages`), vue comme `PagedSource`. */
+export function clientSource(pages: number, setPages: (update: (current: number) => number) => void, remaining: number): PagedSource {
+  return {
+    hasNextPage: remaining > 0,
     isFetchingNextPage: false,
     isFetchNextPageError: false,
     fetchNextPage: () => setPages((current) => current + 1),
     pages,
+    remaining,
   }
-  return { visible, remaining: items.length - visible.length, source }
-}
-
-/** Pagination locale déjà tenue par l'écran (`pages`, `setPages`) vue comme `PagedSource`. */
-export function clientSource(pages: number, setPages: (update: (current: number) => number) => void, hasNextPage: boolean): PagedSource {
-  return { hasNextPage, isFetchingNextPage: false, isFetchNextPageError: false, fetchNextPage: () => setPages((current) => current + 1), pages }
 }

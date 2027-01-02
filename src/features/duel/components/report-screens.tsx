@@ -1,11 +1,19 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { playerReportSchema, useReportPlayer, type PlayerReportReason } from '@joutio/client/player'
-import { MAX_REPORT_COMMENT, questionReportSchema, useReportQuestion, type QuestionReportReason } from '@joutio/client/workshop'
-import { Controller, useForm } from 'react-hook-form'
+import {
+  MAX_REPORT_COMMENT,
+  questionReportDetails,
+  questionReportReasons,
+  questionReportSchema,
+  useReportQuestion,
+  type QuestionReportReason,
+} from '@joutio/client/workshop'
+import { Image } from 'expo-image'
+import { Controller, useForm, useWatch } from 'react-hook-form'
 import { useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 import { View } from 'react-native'
-import { Button, Field, FormScreen, ListGroup, ListRow, Text, tokens } from '@/design-system'
+import { Button, Field, FormScreen, ListGroup, ListRow, Text, tokens, useTheme } from '@/design-system'
 import { BlockPlayerDialog } from '@/features/social/components/block-player-dialog'
 import { useBlockPlayer } from '@/features/social/hooks/use-social'
 import { currentLanguage, t, useT } from '@/lib/i18n'
@@ -20,12 +28,6 @@ const PLAYER_REASONS = (): { value: PlayerReportReason; label: string; sub: stri
   { value: 'CHEATING', label: t('report.player.CHEATING'), sub: t('report.player.CHEATING.sub') },
   { value: 'SPAM', label: t('report.player.SPAM'), sub: t('report.player.SPAM.sub') },
   { value: 'OTHER', label: t('report.player.OTHER'), sub: t('report.player.OTHER.sub') },
-]
-
-const QUESTION_REASONS = (): { value: QuestionReportReason; label: string; sub: string }[] => [
-  { value: 'QUESTION', label: t('report.question.QUESTION'), sub: t('report.question.QUESTION.sub') },
-  { value: 'IMAGE', label: t('report.question.IMAGE'), sub: t('report.question.IMAGE.sub') },
-  { value: 'ANSWERS', label: t('report.question.ANSWERS'), sub: t('report.question.ANSWERS.sub') },
 ]
 
 function Reasons<T extends string>({
@@ -163,18 +165,48 @@ export function ReportPlayerScreen() {
 export interface ReportQuestionParams {
   questionId: string
   gameId: string
-  hasImage?: string
   subtitle: string
+  /** La question telle que jouée. */
+  text: string
+  answer: string
+  imageUrl?: string
   [key: string]: string | undefined
+}
+
+/** La question signalée, et la réponse qu'elle attend. */
+function ReportedQuestion({ text, answer, imageUrl }: Pick<ReportQuestionParams, 'text' | 'answer' | 'imageUrl'>) {
+  const t = useT()
+  const { colors, radius } = useTheme()
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: tokens.space[4],
+        paddingHorizontal: tokens.space[5],
+        paddingVertical: tokens.space[4],
+        borderRadius: radius.lg,
+        backgroundColor: colors.surface,
+      }}
+    >
+      {imageUrl && <Image source={imageUrl} contentFit="cover" accessible={false} style={{ width: 64, height: 64, borderRadius: radius.md }} />}
+      <View style={{ flex: 1, minWidth: 0, gap: tokens.space[2] }}>
+        <Text variant="headline">{text}</Text>
+        <Text variant="caption" color="muted">
+          {t('report.expected', { answer })}
+        </Text>
+      </View>
+    </View>
+  )
 }
 
 /**
  * Signaler la question d'une manche (`POST /api/questions/{id}/reports`), ouvert depuis Détails du duel. Plusieurs
- * motifs ; « L'image » seulement si la question en a une.
+ * motifs, ceux de l'image seulement si la question en a une ; la précision demande ce qui aide à traiter le motif choisi.
  */
 export function ReportQuestionScreen() {
   const t = useT()
-  const { questionId, gameId, hasImage, subtitle } = useLocalSearchParams<ReportQuestionParams>()
+  const { questionId, gameId, subtitle, text, answer, imageUrl } = useLocalSearchParams<ReportQuestionParams>()
   const markReported = useReportedQuestions((state) => state.add)
   const form = useForm({ resolver: zodResolver(questionReportSchema), mode: 'onChange', defaultValues: { reasons: [] as QuestionReportReason[], comment: '' } })
   const [sent, setSent] = useState(false)
@@ -194,7 +226,8 @@ export function ReportQuestionScreen() {
       )
     },
   }
-  const items = QUESTION_REASONS().filter((item) => hasImage || item.value !== 'IMAGE')
+  const items = questionReportReasons(Boolean(imageUrl)).map((item) => ({ value: item.value, label: t(item.label), sub: t(item.sub) }))
+  const details = questionReportDetails(useWatch({ control: form.control, name: 'reasons' }))
   return (
     <FormScreen
       title={sent ? t('report.sent') : t('result.reportQuestion')}
@@ -225,17 +258,15 @@ export function ReportQuestionScreen() {
         </Text>
       ) : (
         <>
-          <Text variant="callout" color="muted" align="center">
-            {t('report.questionIntro')}
-          </Text>
+          <ReportedQuestion text={text} answer={answer} imageUrl={imageUrl} />
           <Controller control={form.control} name="reasons" render={({ field }) => <Reasons items={items} value={field.value} onChange={field.onChange} />} />
           <Controller
             control={form.control}
             name="comment"
             render={({ field }) => (
               <Field
-                label={t('report.details')}
-                placeholder={t('report.questionPlaceholder')}
+                label={t(details.label)}
+                placeholder={t(details.placeholder)}
                 multiline
                 value={field.value}
                 maxLength={MAX_REPORT_COMMENT}
@@ -244,6 +275,9 @@ export function ReportQuestionScreen() {
               />
             )}
           />
+          <Text variant="caption" color="muted" align="center">
+            {t('report.questionAnonymous')}
+          </Text>
         </>
       )}
     </FormScreen>

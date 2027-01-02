@@ -15,7 +15,12 @@ function loadEsm(file) {
 const shared = loadEsm(path.join(__dirname, '../node_modules/@joutio/client/dist/core/i18n/index.js'))
 const t = (key, values) => shared.translate('fr', key, values)
 const labels = {
-  REASON_LABEL: { QUESTION: 'workshop.reasonQuestion', IMAGE: 'workshop.reasonImage', ANSWERS: 'workshop.reasonAnswers' },
+  REASON_LABEL: {
+    QUESTION: 'workshop.reasonQuestion',
+    IMAGE: 'workshop.reasonImage',
+    ANSWERS: 'workshop.reasonAnswers',
+    IMAGE_RIGHTS: 'workshop.reasonImageRights',
+  },
   LANGUAGE_NAME: { fr: 'Français', en: 'English' },
 }
 

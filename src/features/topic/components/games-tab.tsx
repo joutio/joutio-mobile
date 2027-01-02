@@ -1,6 +1,7 @@
 import type { MatchItem } from '@joutio/client/game'
+import { playerName } from '@joutio/client/player'
 import { View } from 'react-native'
-import { Button, EmptyState, ListGroup, ListRow, MatchRow, SectionHeader, Skeleton, SwordIcon, TabScrollView, Text, tokens } from '@/design-system'
+import { Button, EmptyState, ListGroup, MatchRow, SectionHeader, SeeAllRow, Skeleton, SwordIcon, TabScrollView, Text, tokens } from '@/design-system'
 import { t, useT } from '@/lib/i18n'
 import { router } from '@/shared/navigation/router'
 import { finishedMatches, groupByDay, matchOutcome, matchScore, openMatchResult } from '@/shared/utils/match'
@@ -17,12 +18,14 @@ export function GamesTab({
   topicId,
   topicName,
   games,
+  total,
   historyPath,
 }: {
   topicId: string
   topicName: string
   /** `undefined` : l'écran se charge. */
   games: readonly MatchItem[] | undefined
+  total: number
   historyPath: '/home/history' | '/topics/history' | '/profile/history' | '/social/history'
 }) {
   const t = useT()
@@ -72,7 +75,7 @@ export function GamesTab({
               {group.items.map((game, index) => (
                 <MatchRow
                   key={game.gameId}
-                  topic={game.opponent?.pseudonym ?? (game.opponentType === 'BOT' ? t('topic.bot') : t('topic.opponent'))}
+                  topic={game.opponent ? playerName(game.opponent, t) : t(game.opponentType === 'BOT' ? 'topic.bot' : 'topic.opponent')}
                   category={game.topic?.category ?? 'GENERAL'}
                   pictogram={game.topic?.pictogramUrl ?? undefined}
                   image={game.topic?.bannerUrl ?? undefined}
@@ -88,11 +91,7 @@ export function GamesTab({
           </View>
         ))
       )}
-      {groups.length > 0 && (
-        <ListGroup surface="surface">
-          <ListRow label={t('home.seeAll')} last onPress={openAll} />
-        </ListGroup>
-      )}
+      {games && <SeeAllRow total={total} shown={games.length} of="games" onPress={openAll} />}
     </TabScrollView>
   )
 }

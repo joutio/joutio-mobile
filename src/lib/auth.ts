@@ -90,6 +90,12 @@ export function getUserId(): string | null {
   return userId
 }
 
+/** Le jeton de renouvellement en cours, après un renouvellement déjà parti : il le remplace. `null` sans session. */
+export async function currentRefreshToken(): Promise<string | null> {
+  await refreshPromise?.catch(() => undefined)
+  return refreshToken
+}
+
 const BASE64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
 
 /**

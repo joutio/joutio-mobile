@@ -1,4 +1,5 @@
 import { countryFlag, countryName } from '@joutio/client/core/geo'
+import { playerName } from '@joutio/client/player'
 import { ROUNDS, type DuelPlayerCard, type DuelScreen, type DuelSides } from '@joutio/client/game'
 import { titleLabel } from '@joutio/client/topics'
 import { useLanguage, useT } from '@/lib/i18n'
@@ -20,8 +21,8 @@ export function useDuelFaces(duel: DuelSides | null) {
   const topic = duel?.topic.name ?? t('pending.duel')
   const category = duel?.topic.category ?? 'GENERAL'
   const official = duel?.topic.official ?? false
-  const myName = duel?.me.player.pseudonym ?? t('common.me')
-  const opponentName = bot ? t('topic.bot') : (duel?.opponent?.player.pseudonym ?? t('topic.opponent'))
+  const myName = duel ? playerName(duel.me.player, t) : t('common.me')
+  const opponentName = bot ? t('topic.bot') : duel?.opponent ? playerName(duel.opponent.player, t) : t('topic.opponent')
   const mySeat = seatOf(duel?.me)
   const opponentCardSeat = seatOf(duel?.opponent)
   const opponentSeat = duel?.botDifficulty ? { ...opponentCardSeat, tier: botTier(duel.botDifficulty) } : opponentCardSeat

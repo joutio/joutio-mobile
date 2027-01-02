@@ -29,8 +29,6 @@ import {
 import { clientSource, feedFooterProps, loadMoreOptions } from '@/shared/utils/paging'
 import { t, useT } from '@/lib/i18n'
 
-const remainingPosts = (count: number) => t(count > 1 ? 'wall.remainingMany' : 'wall.remainingOne', { count })
-
 /** Signaler une publication ou un commentaire (mock : rien n'est envoyé). */
 export function report(what: 'publication' | 'commentaire') {
   showDialog({
@@ -105,7 +103,7 @@ export function WallTab({ wall, onComment }: { wall: Wall; onComment: (post: Wal
               onLoadMore={wall.loadMore}
               onRetry={wall.loadMore}
               endLabel={t('mobile.wall.allSeen')}
-              remainingLabel={wall.hasMore ? remainingPosts(wall.remaining) : undefined}
+              remaining={wall.remaining}
             />
           </>
         )}
@@ -144,8 +142,7 @@ export function CommentsSheet({ post, me, onClose }: { post: WallPostMock | unde
   const [pages, setPages] = useState(1)
   const all = [...WALL_COMMENTS_MOCK.slice(0, Math.max(post?.comments ?? 0, 3) + 20), ...mine]
   const visible = all.slice(0, pages * COMMENTS_PAGE_SIZE + mine.length)
-  const hasMore = visible.length < all.length
-  const source = clientSource(pages, setPages, hasMore)
+  const source = clientSource(pages, setPages, all.length - visible.length)
   const excerpt = post ? `${post.name} · ${post.text.length > 32 ? `${post.text.slice(0, 32).trimEnd()}…` : post.text}` : undefined
 
   return (

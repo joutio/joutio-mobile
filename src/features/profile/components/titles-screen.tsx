@@ -68,7 +68,7 @@ export function TitlesScreen() {
   const first = titles.data?.pages[0]
   const equipped = first?.equipped ?? null
   const count = failed ? 0 : (first?.titles.totalElements ?? 0)
-  const source = pagedQuery(titles)
+  const source = pagedQuery(titles, (page) => page.titles)
   const filters = tier === undefined ? 0 : 1
   // Sans aucun titre débloqué, il n'y a rien à chercher ni à filtrer ; la page d'une recherche effacée ne le dit pas encore.
   const none = titles.isSuccess && !titles.isPlaceholderData && typed === '' && q === '' && filters === 0 && count === 0

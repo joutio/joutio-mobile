@@ -1,4 +1,5 @@
 import type { ChallengeItem } from '@joutio/client/game'
+import { playerName } from '@joutio/client/player'
 import { ChallengeListRow, toast } from '@/design-system'
 import { useOpenPlayer } from '@/features/me'
 import { toastError } from '@/lib/errors'
@@ -42,9 +43,9 @@ export function ChallengeRow({
     accept.mutate({ path }, { onSuccess: () => follow(challengeId), onError: (error) => toastError(error, t('challenges.acceptError')) })
   return (
     <ChallengeListRow
-      name={opponent.pseudonym}
+      name={playerName(opponent, t)}
       premium={opponent.premium}
-      onPress={openPlayer(opponent.playerId)}
+      onPress={opponent.guest ? undefined : openPlayer(opponent.playerId)}
       src={playerAvatar(opponent)}
       sub={`${topic.name} · ${status}`}
       last={last}
